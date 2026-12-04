@@ -153,7 +153,7 @@ public class DifferenceHighlighterHelpersTests
             && _description == other._description;
 
         public override int GetHashCode() =>
-            _description != null ? _description.GetHashCode() : 0;
+            _description.GetHashCode();
     }
 
     private class NonEqualType

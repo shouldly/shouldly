@@ -40,7 +40,7 @@ public class ShouldThrowMethod
     {
         unchecked
         {
-            return ((Name != null ? Name.GetHashCode() : 0) * 397) ^ (Parameters != null ? Parameters.GetHashCode() : 0);
+            return (Name.GetHashCode() * 397) ^ Parameters.GetHashCode();
         }
     }
 }
