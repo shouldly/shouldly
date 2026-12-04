@@ -5,6 +5,7 @@ namespace Shouldly.Tests.ShouldBeEquivalentTo;
 public class FakeObject
 {
     public int Id { get; set; }
+    // ReSharper disable once NotAccessedField.Global
     public string? TitleField;
     public string? Name { get; set; }
     public FakeObject? Child { get; set; }

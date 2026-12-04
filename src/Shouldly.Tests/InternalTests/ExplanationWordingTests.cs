@@ -276,6 +276,7 @@ public class ExplanationWordingTests
     private struct Raw
     {
         public int Id;
+        // ReSharper disable once NotAccessedField.Local
         public List<int> Items;
 
         public override string ToString() => $"Raw({Id})";

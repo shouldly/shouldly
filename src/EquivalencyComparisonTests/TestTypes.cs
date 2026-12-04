@@ -28,6 +28,7 @@ public class Address
 public class FieldHolder
 {
     public string? PublicField;
+    // ReSharper disable once NotAccessedField.Local
     private string? _privateField;
 
     public FieldHolder(string? publicField, string? privateField)
