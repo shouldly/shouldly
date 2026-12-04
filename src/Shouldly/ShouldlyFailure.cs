@@ -55,7 +55,7 @@ public sealed class ShouldlyFailure : ShouldAssertException
     /// <c>at least 1 element</c>.
     /// </summary>
     /// <param name="description">What was expected. Null leaves the message as it was.</param>
-    public ShouldlyFailure ExpectedInWords(string description)
+    public ShouldlyFailure ExpectedInWords(string? description)
     {
         if (description != null)
             _lines = _lines.WithExpectedInWords(description);
@@ -67,7 +67,7 @@ public sealed class ShouldlyFailure : ShouldAssertException
     /// says more than the value would, such as <c>no value at '/items'</c>.
     /// </summary>
     /// <param name="description">What was found. Null leaves the message as it was.</param>
-    public ShouldlyFailure ActualInWords(string description)
+    public ShouldlyFailure ActualInWords(string? description)
     {
         if (description != null)
             _lines = _lines.WithActualInWords(description);
@@ -89,7 +89,7 @@ public sealed class ShouldlyFailure : ShouldAssertException
     /// <c>ShouldBeAwesome</c> reads <c>should be awesome</c>.
     /// </summary>
     /// <param name="phrase">The phrase. Null or empty leaves the message as it was.</param>
-    public ShouldlyFailure Phrase(string phrase)
+    public ShouldlyFailure Phrase(string? phrase)
     {
         if (!string.IsNullOrEmpty(phrase))
             _phrase = phrase;
