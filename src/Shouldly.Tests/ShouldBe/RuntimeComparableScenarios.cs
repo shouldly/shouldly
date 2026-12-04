@@ -14,12 +14,15 @@ public class RuntimeComparableScenarios
     [Fact]
     public void AsObject()
     {
+        // ReSharper disable once RedundantCast
         ((object)new Circle(1)).ShouldBe(new Circle(1));
+        // ReSharper disable once RedundantCast
         ((object)new Circle(1)).ShouldNotBe(new Circle(2));
     }
 
     [Fact]
     public void ASequenceAsObject() =>
+        // ReSharper disable once RedundantCast
         ((object)Shapes(1, 2)).ShouldBe(Shapes(1, 2));
 
     [Fact]
@@ -36,13 +39,16 @@ public class RuntimeComparableScenarios
     [Fact]
     public void RuntimeEquatableDecidesFirst() =>
         // IEquatable<IShape> says unequal, and is the type's own equality, so it decides before CompareTo (#1428).
+        // ReSharper disable once RedundantCast
         ((object)new EquatableCircle(1)).ShouldNotBe(new EquatableCircle(1));
 
     [Fact]
     public void TheMostDerivedComparableDecides()
     {
         // The expected judge's IComparable<IShape> says equal, and its IComparable<Circle> compares radii.
+        // ReSharper disable once RedundantCast
         ((object)new Circle(2)).ShouldNotBe(new Judge(1));
+        // ReSharper disable once RedundantCast
         ((object)new Circle(1)).ShouldBe(new Judge(1));
     }
 

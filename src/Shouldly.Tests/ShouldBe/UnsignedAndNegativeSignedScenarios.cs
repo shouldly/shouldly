@@ -72,20 +72,30 @@ public class UnsignedAndNegativeSignedScenarios
     public void ValuesThatLookAlikeBitwiseAreUnequal()
     {
         // These share a bit pattern, so a reinterpreting conversion would call them equal.
+        // ReSharper disable once RedundantCast
         ((object)ulong.MaxValue).ShouldNotBe(-1L);
+        // ReSharper disable once RedundantCast
         ((object)uint.MaxValue).ShouldNotBe(-1);
+        // ReSharper disable once RedundantCast
         ((object)(1ul << 63)).ShouldNotBe(long.MinValue);
+        // ReSharper disable once RedundantCast
         ((object)ulong.MaxValue).ShouldNotBe(long.MaxValue);
     }
 
     [Fact]
     public void EqualNonNegativeValuesAcrossSignednessStillMatch()
     {
+        // ReSharper disable once RedundantCast
         ((object)5ul).ShouldBe(5L);
+        // ReSharper disable once RedundantCast
         ((object)5u).ShouldBe(5);
+        // ReSharper disable once RedundantCast
         ((object)5L).ShouldBe(5ul);
+        // ReSharper disable once RedundantCast
         ((object)(sbyte)5).ShouldBe(5u);
+        // ReSharper disable once RedundantCast
         ((object)0ul).ShouldBe((sbyte)0);
+        // ReSharper disable once RedundantCast
         ((object)(ulong)long.MaxValue).ShouldBe(long.MaxValue);
         new object[] { 1ul }.ShouldContain(1);
         new List<object> { 1ul, 2u }.ShouldBe(new List<object> { 1, 2L });

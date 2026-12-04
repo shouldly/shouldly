@@ -30,10 +30,12 @@ public class EquatableElementScenario
 
     [Fact]
     public void ObjectTypedListsOfEqualElementsAreEqual() =>
+        // ReSharper disable once RedundantCast
         ((object)List(1, 2)).ShouldBe(List(1, 2));
 
     [Fact]
     public void ObjectTypedElementsAreEqual() =>
+        // ReSharper disable once RedundantCast
         ((object)new Equatable(1)).ShouldBe(new Equatable(1));
 
     [Fact]
@@ -84,10 +86,10 @@ public class EquatableElementScenario
         // Each judge (the expected value) implements IEquatable<Animal> answering false and IEquatable<Dog>
         // answering true, so the result shows which one was chosen for each runtime type of the actual value.
         // The same judge type is paired with each argument type in turn, so the lookups are cached separately.
-        ((object)new Animal()).ShouldNotBe(judge());
-        ((object)new Dog()).ShouldBe(judge());
-        ((object)new Puppy()).ShouldBe(judge());
-        ((object)new Animal()).ShouldNotBe(judge());
+        new Animal().ShouldNotBe(judge());
+        new Dog().ShouldBe(judge());
+        new Puppy().ShouldBe(judge());
+        new Animal().ShouldNotBe(judge());
     }
 
 #pragma warning disable CA1067 // These types deliberately implement IEquatable<T> without overriding Equals(object)

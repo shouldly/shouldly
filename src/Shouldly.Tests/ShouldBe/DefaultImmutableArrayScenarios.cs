@@ -34,7 +34,8 @@ public class DefaultImmutableArrayScenarios
     [Fact]
     public void BoxedDefaultShouldBeBoxedDefaultShouldPass()
     {
-        ((object)DefaultArray).ShouldBe((object)default(ImmutableArray<int>));
+        // ReSharper disable once RedundantCast
+        ((object)DefaultArray).ShouldBe(default(ImmutableArray<int>));
     }
 
     [Fact]
@@ -89,7 +90,8 @@ public class DefaultImmutableArrayScenarios
     public void BoxedDefaultShouldBeBoxedItemsShouldFail()
     {
         Verify.ShouldFail(() =>
-            ((object)DefaultArray).ShouldBe((object)ImmutableArray.Create(1), "Some additional context"));
+            // ReSharper disable once RedundantCast
+            ((object)DefaultArray).ShouldBe(ImmutableArray.Create(1), "Some additional context"));
     }
 
     [Fact]

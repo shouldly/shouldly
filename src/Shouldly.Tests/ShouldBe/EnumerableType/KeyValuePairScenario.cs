@@ -51,10 +51,12 @@ public class KeyValuePairScenario
     [Fact]
     public void ObjectTypedPairsAreComparedStructurally()
     {
+        // ReSharper disable once RedundantCast
         ((object)new KeyValuePair<string, int[]>("a", [1])).ShouldBe(new KeyValuePair<string, int[]>("a", [1]));
 
         // Components compare as ShouldBe<object> compares them, so numerics compare across types, as they do in a
         // List<int> compared with a long[].
+        // ReSharper disable once RedundantCast
         ((object)new KeyValuePair<string, int>("a", 1)).ShouldBe(new KeyValuePair<string, long>("a", 1L));
     }
 
@@ -139,6 +141,7 @@ public class KeyValuePairScenario
 
     [Fact]
     public void ObjectTypedDictionariesAreComparedStructurally() =>
+        // ReSharper disable once RedundantCast
         ((object)new Dictionary<string, int[]> { ["a"] = [1] }).ShouldBe(new Dictionary<string, int[]> { ["a"] = [1] });
 
     [Fact]

@@ -17,7 +17,8 @@ public class ShouldBeEqualityScenario
 
     [Fact]
     public void CrossTypeNumerics() =>
-        ((object)1).ShouldBeOneOf([(object)1L]);
+        // ReSharper disable once RedundantCast
+        ((object)1).ShouldBeOneOf([1L]);
 
     [Fact]
     public void CollectionValuesAreComparedStructurally() =>

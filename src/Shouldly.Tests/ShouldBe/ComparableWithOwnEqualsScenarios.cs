@@ -28,6 +28,7 @@ public class ComparableWithOwnEqualsScenarios
     [Fact]
     public void StaticTypeDoesNotChangeTheAnswer()
     {
+        // ReSharper disable once RedundantCast
         ((object)Bob30).ShouldNotBe(Bob40);
         ((IComparable<Person>)Bob30).ShouldNotBe(Bob40);
     }
@@ -52,6 +53,7 @@ public class ComparableWithOwnEqualsScenarios
     public void OverriddenEqualsSaysEqualWhenCompareToDoesNot()
     {
         new SortedByVersion("a", 1).ShouldBe(new SortedByVersion("a", 2));
+        // ReSharper disable once RedundantCast
         ((object)new SortedByVersion("a", 1)).ShouldBe(new SortedByVersion("a", 2));
         new[] { new SortedByVersion("a", 1) }.ShouldBe([new SortedByVersion("a", 2)]);
     }
@@ -77,6 +79,7 @@ public class ComparableWithOwnEqualsScenarios
         // ShouldBe<object> doesn't know the type, and finds its IEquatable<T> before its IComparable, as
         // ShouldBe<EquatableAndComparable> does.
         new EquatableAndComparable().ShouldNotBe(new EquatableAndComparable());
+        // ReSharper disable once RedundantCast
         ((object)new EquatableAndComparable()).ShouldNotBe(new EquatableAndComparable());
         new object[] { new EquatableAndComparable() }.ShouldNotBe([new EquatableAndComparable()]);
     }

@@ -48,6 +48,7 @@ public class DictionaryAndSetOrderScenario
     {
         ((object)new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 })
             .ShouldBe(new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        // ReSharper disable once RedundantCast
         ((object)new HashSet<int> { 2, 1 }).ShouldBe(new HashSet<int> { 1, 2 });
     }
 
@@ -262,6 +263,7 @@ public class DictionaryAndSetOrderScenario
         // The check read one item past the end of the set. The message reads on as far as it shows.
         naturals.ElementsRead.ShouldBe(ShouldlyConfiguration.MaxEnumerableItemsInMessages + 1);
 
+        // ReSharper disable once RedundantCast
         Should.Throw<ShouldAssertException>(() => ((object)new HashSet<int> { 1, 2, 3 }).ShouldBe(new GuardedSequence()));
         Should.Throw<ShouldAssertException>(() => new[] { 1, 2, 3 }.ShouldBe(new GuardedSequence(), ignoreOrder: true));
         Should.Throw<ShouldAssertException>(() =>

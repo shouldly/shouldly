@@ -68,7 +68,9 @@ public class JsonScenarios
         Read("""{/* a comment */"a":[1,2,],}""").ShouldBe(Read("""{"a":[1,2]}"""));
         Read("""{/* a comment */"a":[1,2,],}""").ShouldNotBe(Read("""{"a":[1,3]}"""));
 
+        // ReSharper disable once RedundantCast
         ((object)Read(nested)).ShouldBe(JsonNode.Parse(nested, documentOptions: options));
+        // ReSharper disable once RedundantCast
         ((object)JsonNode.Parse("""{"a":[1,2]}""")!).ShouldBe(Read("""{/* a comment */"a":[1,2,],}"""));
         Should.Throw<ShouldAssertException>(() => Read(nested).ShouldBe(Read($"[{nested}]")));
     }
@@ -132,7 +134,9 @@ public class JsonScenarios
     [Fact]
     public void ANodeAndAnElementAreComparedAsJson()
     {
+        // ReSharper disable once RedundantCast
         ((object)Node("""{"a":1}""")).ShouldBe(Element("""{"a":1}"""));
+        // ReSharper disable once RedundantCast
         ((object)Element("""{"a":1}""")).ShouldNotBe(Node("""{"a":2}"""));
     }
 

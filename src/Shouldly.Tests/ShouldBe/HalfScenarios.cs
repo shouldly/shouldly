@@ -68,16 +68,22 @@ public class HalfScenarios
         half.ShouldBe((float)(Half)0.1);
 
         // 1.00000001m rounds to 1f, but not to 1.0, so a decimal isn't narrowed to float on the way.
+        // ReSharper disable once RedundantCast
         ((object)(Half)1).ShouldNotBe(1.00000001m);
     }
 
     [Fact]
     public void HalfSpecialValuesAgreeAcrossTypes()
     {
+        // ReSharper disable once RedundantCast
         ((object)Half.NaN).ShouldBe(double.NaN);
+        // ReSharper disable once RedundantCast
         ((object)Half.PositiveInfinity).ShouldBe(float.PositiveInfinity);
+        // ReSharper disable once RedundantCast
         ((object)Half.NegativeInfinity).ShouldBe(double.NegativeInfinity);
+        // ReSharper disable once RedundantCast
         ((object)Half.PositiveInfinity).ShouldNotBe(double.NegativeInfinity);
+        // ReSharper disable once RedundantCast
         ((object)Half.NegativeZero).ShouldBe(0);
     }
 

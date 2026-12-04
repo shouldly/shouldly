@@ -31,7 +31,7 @@ public class FloatingPointToleranceScenario
     [Fact]
     public void FloatAndDoubleWithinTheDefaultToleranceAreEquivalent()
     {
-        WithDefaultTolerance(0.01, () => ((object)1.0f).ShouldBeEquivalentTo(1.005d));
+        WithDefaultTolerance(0.01, () => 1.0f.ShouldBeEquivalentTo(1.005d));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class FloatingPointToleranceScenario
         // 16777217 isn't representable as a float. Converting both sides to float would make these equal; they are
         // widened to double instead, as ShouldBe does.
         WithDefaultTolerance(1e-9, () =>
-            Should.Throw<ShouldAssertException>(() => ((object)16777217).ShouldBeEquivalentTo(16777216f)));
+            Should.Throw<ShouldAssertException>(() => 16777217.ShouldBeEquivalentTo(16777216f)));
     }
 
     [Fact]
@@ -112,17 +112,17 @@ public class FloatingPointToleranceScenario
     [Fact]
     public void HalfAndDoubleWithinTheDefaultToleranceAreEquivalent()
     {
-        WithDefaultTolerance(0.01, () => ((object)(Half)1).ShouldBeEquivalentTo(1.005d));
+        WithDefaultTolerance(0.01, () => ((Half)1).ShouldBeEquivalentTo(1.005d));
     }
 
     [Fact]
     public void HalfIsEquivalentToTheSameValueOfAnotherNumericType()
     {
         // As with ShouldBe, a Half is a number like any other, so it is compared by the value it holds.
-        ((object)(Half)1).ShouldBeEquivalentTo(1.0);
-        ((object)1).ShouldBeEquivalentTo((Half)1);
+        ((Half)1).ShouldBeEquivalentTo(1.0);
+        1.ShouldBeEquivalentTo((Half)1);
         new object[] { (Half)2 }.ShouldBeEquivalentTo(new object[] { 2m });
-        Should.Throw<ShouldAssertException>(() => ((object)(Half)1).ShouldBeEquivalentTo(2.0));
+        Should.Throw<ShouldAssertException>(() => ((Half)1).ShouldBeEquivalentTo(2.0));
     }
 
 #endif

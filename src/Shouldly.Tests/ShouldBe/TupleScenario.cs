@@ -38,18 +38,23 @@ public class TupleScenario
     public void ObjectTypedTuplesCompareNumericsAcrossTypes()
     {
         // Items compare as ShouldBe<object> compares them, as a KeyValuePair's key and value do.
-        ((object)(1, 2)).ShouldBe((object)(1L, 2L));
-        ((object)Tuple.Create(1, 2)).ShouldBe((object)Tuple.Create(1L, 2L));
-        ((object)(1, 2)).ShouldNotBe((object)(1L, 3L));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldBe((1L, 2L));
+        // ReSharper disable once RedundantCast
+        ((object)Tuple.Create(1, 2)).ShouldBe(Tuple.Create(1L, 2L));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldNotBe((1L, 3L));
     }
 
     [Fact]
     public void TuplesOfDifferentAritiesAreUnequal() =>
-        ((object)(1, 2)).ShouldNotBe((object)(1, 2, 3));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldNotBe((1, 2, 3));
 
     [Fact]
     public void AValueTupleIsNotATuple() =>
-        ((object)(1, 2)).ShouldNotBe((object)Tuple.Create(1, 2));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldNotBe(Tuple.Create(1, 2));
 
     [Fact]
     public void ItemsPastTheSeventhAreComparedStructurally()
@@ -75,7 +80,8 @@ public class TupleScenario
     public void TuplesOfDifferentAritiesPastTheSeventhAreUnequal()
     {
         // Every tuple of eight items or more has the one generic definition, and differs only in its Rest.
-        ((object)(1, 2, 3, 4, 5, 6, 7, 8)).ShouldNotBe((object)(1, 2, 3, 4, 5, 6, 7, 8, 9));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2, 3, 4, 5, 6, 7, 8)).ShouldNotBe((1, 2, 3, 4, 5, 6, 7, 8, 9));
         ((object)Tuple.Create(1, 2, 3, 4, 5, 6, 7, 8))
             .ShouldNotBe(new Tuple<int, int, int, int, int, int, int, Tuple<int, int>>(1, 2, 3, 4, 5, 6, 7, Tuple.Create(8, 9)));
     }
@@ -115,17 +121,17 @@ public class TupleScenario
     [Fact]
     public void NullItemsAreCompared()
     {
-        (1, (int[]?)null).ShouldBe((1, (int[]?)null));
+        (1, (int[]?)null).ShouldBe((1, null));
         (1, (int[]?)null).ShouldNotBe((1, new[] { 1 }));
-        (1, new[] { 1 }).ShouldNotBe((1, (int[]?)null));
+        (1, new[] { 1 }).ShouldNotBe((1, null));
     }
 
     [Fact]
     public void ItemsWithAnEqualityRuleAreComparedByIt()
     {
         // Strange has an equality rule (its own Equals) and enumerates as empty, so only the rule tells two apart.
-        (1, (Strange)"x").ShouldBe((1, (Strange)"x"));
-        (1, (Strange)"x").ShouldNotBe((1, (Strange)"y"));
+        (1, (Strange)"x").ShouldBe((1, "x"));
+        (1, (Strange)"x").ShouldNotBe((1, "y"));
     }
 
     [Fact]

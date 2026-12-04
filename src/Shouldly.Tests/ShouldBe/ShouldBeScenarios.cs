@@ -25,6 +25,7 @@ public class ShouldBeScenarios
     public void BoxedIntComparableFailureScenario()
     {
         Verify.ShouldFail(() =>
+            // ReSharper disable once RedundantCast
             ((object)12).ShouldBe("string", "Some additional context"));
     }
 

@@ -215,7 +215,7 @@ static class StringHelpers
                     '\f' => "\u240C", // ␌ FF
                     '\r' => "\u240D", // ␍ CR
                     '\u007F' => "\u2421", // ␡ DEL
-                    _ when (int)c <= 0x26 => ((char)(0x2400 + c)).ToString(), // Other control chars
+                    _ when c <= 0x26 => ((char)(0x2400 + c)).ToString(), // Other control chars
                     _ => $"\\u{(int)c:X4};"
                 };
             }
