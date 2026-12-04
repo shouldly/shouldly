@@ -13,7 +13,7 @@ sealed class DynamicPropertyFailure([CallerMemberName] string name = "") : Failu
 
     internal static string Word(Sentence sentence, object? expectedValue)
     {
-        Debug.Assert(expectedValue is object);
+        Debug.Assert(expectedValue is not null);
 
         var propertyName = expectedValue;
         var subject = sentence.Subject;
