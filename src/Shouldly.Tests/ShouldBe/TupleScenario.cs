@@ -123,7 +123,7 @@ public class TupleScenario
     {
         (1, (int[]?)null).ShouldBe((1, null));
         (1, (int[]?)null).ShouldNotBe((1, [1]));
-        (1, new[] { 1 }).ShouldNotBe((1, null));
+        (1, (int[]?)[1]).ShouldNotBe((1, null));
     }
 
     [Fact]
