@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Shouldly.Tests.TestHelpers;
 using static Shouldly.Tests.CommonWaitDurations;
 
 namespace Shouldly.Tests;

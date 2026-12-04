@@ -1,6 +1,5 @@
 using System.Dynamic;
 using JetBrains.Annotations;
-using Shouldly;
 using Shouldly.Internals.Failures;
 
 namespace Shouldly;

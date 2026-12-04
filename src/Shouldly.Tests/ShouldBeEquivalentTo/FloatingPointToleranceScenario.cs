@@ -1,5 +1,3 @@
-using Shouldly.Tests.TestHelpers;
-
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
 /// <summary>

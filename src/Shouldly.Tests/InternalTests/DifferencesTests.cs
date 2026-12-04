@@ -1,5 +1,4 @@
 using Shouldly.Internals;
-using Shouldly.Tests.TestHelpers;
 
 namespace Shouldly.Tests.InternalTests;
 
