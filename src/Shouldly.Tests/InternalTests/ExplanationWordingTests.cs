@@ -295,11 +295,9 @@ public class ExplanationWordingTests
 
     private sealed record Unreadable
     {
-        private readonly int _secret;
+        public Unreadable(int secret) => Secret = secret;
 
-        public Unreadable(int secret) => _secret = secret;
-
-        public int Secret => throw new InvalidOperationException($"{_secret} can't be read");
+        public int Secret => throw new InvalidOperationException($"{field} can't be read");
 
         public override string ToString() => "unreadable";
     }
