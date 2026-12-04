@@ -197,7 +197,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     [RequiresUnreferencedCode("Reflects over the methods of arbitrary types.")]
     private static bool IsRecord(Type type) =>
         type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, null, [type], null) is { } equals &&
-        equals.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false);
+        equals.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
     private static Type? FindGenericInterface(Type type, Type genericDefinition)

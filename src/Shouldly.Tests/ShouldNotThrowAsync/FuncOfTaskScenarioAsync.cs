@@ -65,7 +65,7 @@ public class FuncOfTaskScenarioAsync
     {
         var action = () => Task.FromCanceled(new CancellationToken(canceled: true));
 
-        var ex = await Shouldly.Should.ThrowAsync<ShouldAssertException>(() => action.ShouldNotThrowAsync("Some additional context"));
+        var ex = await Should.ThrowAsync<ShouldAssertException>(() => action.ShouldNotThrowAsync("Some additional context"));
 
         ex.Message.ShouldContainWithoutWhitespace(
             """

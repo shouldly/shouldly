@@ -118,7 +118,7 @@ static class DeterministicBuildHelpers
         // Fallback: try the directory containing the entry assembly.
         // Under coverage tool hosts, AppContext.BaseDirectory may point elsewhere
         // but Assembly.Location still points to the original output directory.
-        var entryAssembly = System.Reflection.Assembly.GetEntryAssembly();
+        var entryAssembly = Assembly.GetEntryAssembly();
         var assemblyLocation = entryAssembly?.Location;
         if (!string.IsNullOrEmpty(assemblyLocation))
         {

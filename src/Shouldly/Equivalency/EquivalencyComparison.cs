@@ -94,7 +94,7 @@ internal sealed class EquivalencyComparison
                     AnnotateWithType(path, TypeToName(expected.GetType(), declared.Expected)),
                     expected,
                     actual,
-                    ruleType is null ? null : Internals.Failures.ExplanationWording.ByRule(ruleType));
+                    ruleType is null ? null : ExplanationWording.ByRule(ruleType));
             }
 
             return;
