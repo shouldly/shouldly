@@ -4,14 +4,20 @@ static class TypeExtensions
 {
     public static bool TryGetEnumerable(this object obj, [NotNullWhen(true)] out IEnumerable? enumerable)
     {
-        enumerable = obj as IEnumerable;
-
-        if (enumerable == null && obj != null && TryGetMemoryArray(obj, out var array))
+        if (obj is IEnumerable sequence)
         {
-            enumerable = array;
+            enumerable = sequence;
+            return true;
         }
 
-        return enumerable != null;
+        if (TryGetMemoryArray(obj, out var array))
+        {
+            enumerable = array;
+            return true;
+        }
+
+        enumerable = null;
+        return false;
     }
 
     // Memory<T>/ReadOnlyMemory<T> don't implement IEnumerable, so the boxed value
