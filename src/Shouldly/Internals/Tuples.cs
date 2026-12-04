@@ -42,7 +42,7 @@ static class Tuples
     /// </summary>
     public static bool TryEquals(object expected, object actual, IEqualityComparer<object?> elementComparer, out bool result)
     {
-        if (FindBoth(expected, actual) is not (var expectedAccessors, var actualAccessors))
+        if (FindBoth(expected, actual) is not var (expectedAccessors, actualAccessors))
         {
             result = false;
             return false;
@@ -72,7 +72,7 @@ static class Tuples
     {
         name = null;
         expectedComponent = actualComponent = null;
-        if (FindBoth(expected, actual) is not (var expectedAccessors, var actualAccessors))
+        if (FindBoth(expected, actual) is not var (expectedAccessors, actualAccessors))
             return false;
 
         for (var i = 0; i < expectedAccessors.Items.Length; i++)
