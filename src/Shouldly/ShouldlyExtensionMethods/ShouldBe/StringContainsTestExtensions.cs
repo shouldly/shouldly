@@ -31,6 +31,7 @@ public static partial class ShouldBeStringTestExtensions
         {
             var nearMiss = CaseNearMiss.Within(actual, expected, caseSensitivity);
             throw Fail.ShouldContain.With(expected, caseSensitivity, nearMiss)
+                // ReSharper disable once ConstantConditionalAccessQualifier
                 .For(nearMiss?.Excerpt(actual!, 100) ?? actual?.Clip(100, "..."), customMessage, actualExpression);
         }
     }
@@ -46,6 +47,7 @@ public static partial class ShouldBeStringTestExtensions
             var b = caseSensitivity == Case.Sensitive ? !Is.StringContainingUsingCaseSensitivity(v, expected) : !Is.StringContainingIgnoreCase(v, expected);
             return b;
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldNotContain.With(expected, caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -82,6 +84,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldContainAll.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -98,6 +101,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldContainAny.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -114,6 +118,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldNotContainAll.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -130,6 +135,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldNotContainAny.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 }
