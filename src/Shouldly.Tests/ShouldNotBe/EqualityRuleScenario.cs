@@ -50,7 +50,7 @@ public class EqualityRuleScenario
     [Fact]
     public void ShouldNotContainAgrees()
     {
-        IdBag[] bags = [new IdBag(1, 1, 2)];
+        IdBag[] bags = [new(1, 1, 2)];
 
         bags.ShouldNotContain(new IdBag(2, 1, 2));
         Should.Throw<ShouldAssertException>(() => bags.ShouldNotContain(new IdBag(1, 9)));
