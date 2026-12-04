@@ -15,7 +15,7 @@ public class StringCaseIgnoreOrderTests
     {
         var actual = new[] { "A", "b" }.Select(s => s);
 
-        actual.ShouldBe(new[] { "B", "a" }, Case.Insensitive, ignoreOrder: true);
+        actual.ShouldBe(["B", "a"], Case.Insensitive, ignoreOrder: true);
         actual.ShouldBe(new[] { "B", "a" }, Case.Insensitive, true, "strings should match");
         new[] { "A", "b" }.ShouldBe(new[] { "B", "a" }, Case.Insensitive, ignoreOrder: true);
         new List<string> { "A", "b" }.ShouldBe(new List<string> { "B", "a" }, Case.Insensitive, ignoreOrder: true);

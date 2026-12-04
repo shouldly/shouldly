@@ -24,7 +24,7 @@ static class GraphemeClusterHelper
         // natively, but net48's StringInfo uses an older Unicode standard.
         // Fast-path: skip merge entirely when no surrogate pairs exist (pure BMP text).
         if (!ContainsAnySurrogatePairs(value))
-            return clusters.ToArray();
+            return [.. clusters];
 
         return MergeEmojiSequences(clusters);
     }
@@ -50,7 +50,7 @@ static class GraphemeClusterHelper
     /// </summary>
     private static string[] MergeEmojiSequences(List<string> clusters)
     {
-        if (clusters.Count <= 1) return clusters.ToArray();
+        if (clusters.Count <= 1) return [.. clusters];
 
         var merged = new List<string>(clusters.Count);
         var i = 0;
@@ -69,7 +69,7 @@ static class GraphemeClusterHelper
             i++;
         }
 
-        return merged.ToArray();
+        return [.. merged];
     }
 
     private static bool ShouldMergeWithNext(string current, string next)

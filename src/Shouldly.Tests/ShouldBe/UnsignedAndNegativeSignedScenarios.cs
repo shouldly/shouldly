@@ -36,8 +36,8 @@ public class UnsignedAndNegativeSignedScenarios
     [MemberData(nameof(UnsignedAndNegativeSignedPairs))]
     public void CollectionsAreUnequal(object actual, object expected)
     {
-        new List<object> { actual }.ShouldNotBe(new List<object> { expected });
-        Should.Throw<ShouldAssertException>(() => new List<object> { actual }.ShouldBe(new List<object> { expected }));
+        new List<object> { actual }.ShouldNotBe([expected]);
+        Should.Throw<ShouldAssertException>(() => new List<object> { actual }.ShouldBe([expected]));
         Should.Throw<ShouldAssertException>(() => new object[] { actual }.ShouldBe([expected], ignoreOrder: true));
     }
 
@@ -98,7 +98,7 @@ public class UnsignedAndNegativeSignedScenarios
         // ReSharper disable once RedundantCast
         ((object)(ulong)long.MaxValue).ShouldBe(long.MaxValue);
         new object[] { 1ul }.ShouldContain(1);
-        new List<object> { 1ul, 2u }.ShouldBe(new List<object> { 1, 2L });
+        new List<object> { 1ul, 2u }.ShouldBe([1, 2L]);
     }
 
     [Fact]

@@ -216,7 +216,7 @@ sealed class Differences
         var original = CapturedSequence.Original(value);
         if (original is ICollection || UnorderedCollection.KindOf(original) != UnorderedCollection.Kind.None)
         {
-            items = ((IEnumerable)original).Cast<object?>().ToList();
+            items = [.. ((IEnumerable)original).Cast<object?>()];
             return true;
         }
 

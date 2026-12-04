@@ -76,7 +76,7 @@ public class DefaultImmutableArrayScenarios
     public void DefaultShouldBeEmptyThroughScalarOverloadShouldFail()
     {
         Verify.ShouldFail(() =>
-            DefaultArray.ShouldBe<ImmutableArray<int>>(ImmutableArray<int>.Empty, "Some additional context"));
+            DefaultArray.ShouldBe<ImmutableArray<int>>([], "Some additional context"));
     }
 
     [Fact]
@@ -98,13 +98,13 @@ public class DefaultImmutableArrayScenarios
     public void NestedDefaultShouldBeEmptyShouldFail()
     {
         Verify.ShouldFail(() =>
-            new[] { ImmutableArray.Create(1), DefaultArray }.ShouldBe([ImmutableArray.Create(1), ImmutableArray<int>.Empty], "Some additional context"));
+            new[] { [1], DefaultArray }.ShouldBe([[1], []], "Some additional context"));
     }
 
     [Fact]
     public void DefaultShouldNotBeEmptyShouldPass()
     {
-        DefaultArray.ShouldNotBe(ImmutableArray<int>.Empty);
+        DefaultArray.ShouldNotBe([]);
     }
 
     [Fact]

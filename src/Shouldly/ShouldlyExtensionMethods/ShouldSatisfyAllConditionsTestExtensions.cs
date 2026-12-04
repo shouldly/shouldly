@@ -99,7 +99,7 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
     }
 
     private static Action[] CreateParameterlessActions<T>(T parameter, params Action<T>[] actions) {
-        return actions.Select(a => new Action(() => a(parameter))).ToArray();
+        return [.. actions.Select(a => new Action(() => a(parameter)))];
     }
 
     /// <summary>

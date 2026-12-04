@@ -237,7 +237,7 @@ static class UnorderedCollection
 
         // The index of the expected item each actual item is paired with, and the reverse.
         private readonly List<int> _expectedOfActual = [];
-        private readonly int[] _actualOfExpected = Enumerable.Repeat(None, expectedItems.Count).ToArray();
+        private readonly int[] _actualOfExpected = [.. Enumerable.Repeat(None, expectedItems.Count)];
         private int _pairs;
 
         // What equal said of an actual and an expected item, kept once pairings are being revisited, as the same

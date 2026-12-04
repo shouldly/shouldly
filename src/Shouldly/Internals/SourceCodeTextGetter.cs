@@ -62,7 +62,7 @@ class ActualCodeTextGetter
         if (!_determinedOriginatingFrame) return null;
 
         string? codePart = null;
-        var codeLines = string.Join("\n", File.ReadAllLines(FileName!).Skip(LineNumber).ToArray());
+        var codeLines = string.Join("\n", [.. File.ReadAllLines(FileName!).Skip(LineNumber)]);
 
         var indexOf = codeLines.IndexOf(_shouldMethod!, StringComparison.Ordinal);
         if (indexOf > 0)

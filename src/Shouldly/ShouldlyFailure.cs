@@ -105,6 +105,7 @@ public sealed class ShouldlyFailure : ShouldAssertException
     public ShouldlyFailure Context(string label, string? text)
     {
         if (!string.IsNullOrEmpty(text))
+            // ReSharper disable once RedundantSuppressNullableWarningExpression
             (_context ??= []).Add(new(label, text!));
         return this;
     }

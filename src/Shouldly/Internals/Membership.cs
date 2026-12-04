@@ -106,7 +106,7 @@ static class Membership
     {
         // Except puts the expected elements in a set first, so each actual element is the argument to Equals.
         if (equality.HashingComparer is { } hashing)
-            return actual.Except(expected, hashing).ToList();
+            return [.. actual.Except(expected, hashing)];
 
         var expectedItems = expected.ToList();
         var unmatched = new List<T>();

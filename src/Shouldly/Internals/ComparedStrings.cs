@@ -73,6 +73,6 @@ readonly struct ComparedStrings
             optionsList.Add("Ignoring case");
         }
 
-        return new(actual, expected, string.Join(", ", optionsList.ToArray()), sensitivity, stringComparer);
+        return new(actual, expected, string.Join(", ", [.. optionsList]), sensitivity, stringComparer);
     }
 }

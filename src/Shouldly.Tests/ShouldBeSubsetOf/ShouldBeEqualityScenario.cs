@@ -21,7 +21,7 @@ public class ShouldBeEqualityScenario
 
     [Fact]
     public void CollectionElementsAreComparedStructurally() =>
-        new List<int[]> { new[] { 1 } }.ShouldBeSubsetOf([new[] { 2 }, new[] { 1 }]);
+        new List<int[]> { new[] { 1 } }.ShouldBeSubsetOf([[2], [1]]);
 
     [Fact]
     public void FloatingPointHonoursTheDefaultTolerance()

@@ -12,13 +12,13 @@ public class CollectionSpecs
     [Fact]
     public void Lists_with_same_elements_in_same_order_are_equivalent()
     {
-        Compare.Run(new List<int> { 1, 2, 3 }, new List<int> { 1, 2, 3 }).ShouldAgree(Outcome.Pass);
+        Compare.Run<List<int>>([1, 2, 3], [1, 2, 3]).ShouldAgree(Outcome.Pass);
     }
 
     [Fact]
     public void Lists_with_same_elements_in_different_order()
     {
-        Compare.Run(new List<int> { 1, 2, 3 }, new List<int> { 3, 2, 1 }).ShouldDiverge(
+        Compare.Run<List<int>>([1, 2, 3], [3, 2, 1]).ShouldDiverge(
             shouldly: Outcome.Fail,
             fluentAssertions: Outcome.Pass,
             because: "FluentAssertions matches collections order-insensitively by default; Shouldly compares element-by-element in order");
@@ -39,13 +39,13 @@ public class CollectionSpecs
     [Fact]
     public void Lists_with_different_counts_are_not_equivalent()
     {
-        Compare.Run(new List<int> { 1, 2 }, new List<int> { 1, 2, 3 }).ShouldAgree(Outcome.Fail);
+        Compare.Run<List<int>>([1, 2], [1, 2, 3]).ShouldAgree(Outcome.Fail);
     }
 
     [Fact]
     public void Lists_with_same_counts_but_different_duplicate_multiplicity_are_not_equivalent()
     {
-        Compare.Run(new List<int> { 1, 1, 2 }, new List<int> { 1, 2, 2 }).ShouldAgree(Outcome.Fail);
+        Compare.Run<List<int>>([1, 1, 2], [1, 2, 2]).ShouldAgree(Outcome.Fail);
     }
 
     [Fact]
@@ -68,14 +68,14 @@ public class CollectionSpecs
     [Fact]
     public void Empty_collections_are_equivalent()
     {
-        Compare.Run(new List<int>(), new List<int>()).ShouldAgree(Outcome.Pass);
+        Compare.Run<List<int>>([], []).ShouldAgree(Outcome.Pass);
     }
 
     [Fact]
     public void Byte_arrays_in_different_order_are_not_equivalent_in_either()
     {
         // Byte arrays are the one collection FluentAssertions compares strictly in order by default.
-        Compare.Run(new byte[] { 1, 2, 3 }, new byte[] { 3, 2, 1 }).ShouldAgree(Outcome.Fail);
+        Compare.Run<byte[]>([1, 2, 3], [3, 2, 1]).ShouldAgree(Outcome.Fail);
     }
 
     [Fact]

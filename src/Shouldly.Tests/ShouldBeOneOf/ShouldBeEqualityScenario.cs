@@ -22,7 +22,7 @@ public class ShouldBeEqualityScenario
 
     [Fact]
     public void CollectionValuesAreComparedStructurally() =>
-        new[] { 1 }.ShouldBeOneOf([new[] { 2 }, new[] { 1 }]);
+        new[] { 1 }.ShouldBeOneOf([[2], [1]]);
 
     [Fact]
     public void FloatingPointHonoursTheDefaultTolerance()

@@ -12,7 +12,7 @@ public class PredicateScenario
     [Fact]
     public void ListsOnlyTheMatchingElements()
     {
-        IEnumerable<int> values = new List<int> { 1, 2, 3, 4, 2 };
+        IEnumerable<int> values = [1, 2, 3, 4, 2];
         Verify.ShouldFail(() =>
             values.ShouldNotContain(i => i == 2, "Some additional context"));
     }

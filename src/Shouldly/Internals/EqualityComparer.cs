@@ -103,7 +103,9 @@ class EqualityComparer<T> : IEqualityComparer<T>
                 return tupleResult;
 
             default:
+                // ReSharper disable RedundantSuppressNullableWarningExpression
                 return OwnEquality(x!, y!);
+            // ReSharper restore RedundantSuppressNullableWarningExpression
         }
     }
 

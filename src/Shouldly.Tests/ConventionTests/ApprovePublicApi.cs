@@ -1,4 +1,4 @@
-#if(NETCOREAPP)
+#if NETCOREAPP
 using System.Reflection;
 using PublicApiGenerator;
 
@@ -25,9 +25,7 @@ namespace Shouldly.Tests.ConventionTests
             var options = new ApiGeneratorOptions
             {
                 IncludeAssemblyAttributes = false,
-                IncludeTypes = assembly.GetTypes()
-                    .Where(x => !x.IsDefined(typeof(ObsoleteAttribute)))
-                    .ToArray()
+                IncludeTypes = [.. assembly.GetTypes().Where(x => !x.IsDefined(typeof(ObsoleteAttribute)))]
             };
             return assembly.GeneratePublicApi(options);
         }

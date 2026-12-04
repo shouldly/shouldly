@@ -9,7 +9,7 @@ namespace Shouldly.Tests.ConventionTests;
 /// </summary>
 public class SequencesAreReadOnce
 {
-    public static TheoryData<string> Assertions => new(Cases.Select(c => c.Assertion));
+    public static TheoryData<string> Assertions => [.. Cases.Select(c => c.Assertion)];
 
     [Theory]
     [MemberData(nameof(Assertions))]

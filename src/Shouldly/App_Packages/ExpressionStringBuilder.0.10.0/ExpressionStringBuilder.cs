@@ -169,7 +169,7 @@ class ExpressionStringBuilder : ExpressionVisitor
     protected override Expression VisitNew(NewExpression node)
     {
         Out("new " + node.Type.Name + "(");
-        VisitArguments(node.Arguments.ToArray());
+        VisitArguments([.. node.Arguments]);
         Out(")");
         return node;
     }

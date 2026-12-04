@@ -14,8 +14,8 @@ public class TupleScenario
     [Fact]
     public void ValueTuplesWithCollectionItemsAreComparedStructurally()
     {
-        (1, new[] { 1 }).ShouldBe((1, new[] { 1 }));
-        (1, new[] { 1 }).ShouldNotBe((1, new[] { 2 }));
+        (1, new[] { 1 }).ShouldBe((1, [1]));
+        (1, new[] { 1 }).ShouldNotBe((1, [2]));
     }
 
     [Fact]
@@ -28,11 +28,11 @@ public class TupleScenario
     [Fact]
     public void ShouldNotBeFailsForStructurallyEqualTuples() =>
         Should.Throw<ShouldAssertException>(() =>
-            (1, new List<string> { "a" }).ShouldNotBe((1, new List<string> { "a" })));
+            (1, new List<string> { "a" }).ShouldNotBe((1, ["a"])));
 
     [Fact]
     public void NamedTupleItemsAreComparedStructurally() =>
-        (Id: 1, Lines: new List<string> { "a" }).ShouldBe((Id: 1, Lines: new List<string> { "a" }));
+        (Id: 1, Lines: new List<string> { "a" }).ShouldBe((Id: 1, Lines: ["a"]));
 
     [Fact]
     public void ObjectTypedTuplesCompareNumericsAcrossTypes()
@@ -60,8 +60,8 @@ public class TupleScenario
     public void ItemsPastTheSeventhAreComparedStructurally()
     {
         // The eighth item onwards lives in the tuple's Rest.
-        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldBe((1, 2, 3, 4, 5, 6, 7, new[] { 8 }));
-        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldNotBe((1, 2, 3, 4, 5, 6, 7, new[] { 9 }));
+        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldBe((1, 2, 3, 4, 5, 6, 7, [8]));
+        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldNotBe((1, 2, 3, 4, 5, 6, 7, [9]));
         Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldBe(Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 8 }));
         Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldNotBe(Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 9 }));
     }
@@ -96,8 +96,8 @@ public class TupleScenario
     [Fact]
     public void NestedTuplesAreComparedStructurally()
     {
-        (1, (2, new[] { 3 })).ShouldBe((1, (2, new[] { 3 })));
-        (1, (2, new[] { 3 })).ShouldNotBe((1, (2, new[] { 4 })));
+        (1, (2, new[] { 3 })).ShouldBe((1, (2, [3])));
+        (1, (2, new[] { 3 })).ShouldNotBe((1, (2, [4])));
     }
 
     [Fact]
@@ -115,14 +115,14 @@ public class TupleScenario
 
         actual.ShouldBe([(1, [1]), (2, [2])]);
         actual.ShouldBe([(2, [2]), (1, [1])], ignoreOrder: true);
-        actual.ShouldContain((2, new[] { 2 }));
+        actual.ShouldContain((2, [2]));
     }
 
     [Fact]
     public void NullItemsAreCompared()
     {
         (1, (int[]?)null).ShouldBe((1, null));
-        (1, (int[]?)null).ShouldNotBe((1, new[] { 1 }));
+        (1, (int[]?)null).ShouldNotBe((1, [1]));
         (1, new[] { 1 }).ShouldNotBe((1, null));
     }
 
@@ -174,7 +174,7 @@ public class TupleScenario
     [Fact]
     public void ACustomComparerStillDecides() =>
         Should.Throw<ShouldAssertException>(() =>
-            (1, new[] { 1 }).ShouldBe((1, new[] { 1 }), new ReferenceComparer()));
+            (1, new[] { 1 }).ShouldBe((1, [1]), new ReferenceComparer()));
 
     [Fact]
     public void RecordsStillCompareWithTheirOwnEquals() =>
@@ -186,7 +186,7 @@ public class TupleScenario
     public void TupleWithCollectionItemsScenarioShouldFail()
     {
         Verify.ShouldFail(() =>
-            (1, new[] { 1, 2 }).ShouldBe((1, new[] { 1, 3 }), "Some additional context"));
+            (1, new[] { 1, 2 }).ShouldBe((1, [1, 3]), "Some additional context"));
     }
 
     [Fact]

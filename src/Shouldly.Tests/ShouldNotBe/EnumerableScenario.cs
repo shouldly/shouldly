@@ -7,12 +7,12 @@ public class EnumerableScenario
     {
         var list = new List<int> { 1, 2 };
         Verify.ShouldFail(() =>
-            list.ShouldNotBe(new List<int> { 1, 2 }, "Some additional context"));
+            list.ShouldNotBe([1, 2], "Some additional context"));
     }
 
     [Fact]
     public void ShouldPass()
     {
-        new List<int> { 1, 2 }.ShouldNotBe(new List<int> { 1, 3 });
+        new List<int> { 1, 2 }.ShouldNotBe([1, 3]);
     }
 }

@@ -65,7 +65,7 @@ public class ComparerScenario
         // Documented: a large collection can be matched quickly by passing a comparer, which is hashed.
         var comparer = new HashCountingComparer();
 
-        new[] { "a" }.ShouldBeSubsetOf(new[] { "a", "b" }, comparer);
+        new[] { "a" }.ShouldBeSubsetOf(["a", "b"], comparer);
 
         comparer.HashCodes.ShouldBeGreaterThan(0);
     }

@@ -7,7 +7,7 @@ namespace Shouldly.Tests.ShouldBe.EnumerableType;
 /// </summary>
 public class EquatableElementScenario
 {
-    private static List<Equatable> List(params int[] values) => values.Select(v => new Equatable(v)).ToList();
+    private static List<Equatable> List(params int[] values) => [.. values.Select(v => new Equatable(v))];
 
     [Fact]
     public void ListsOfEqualElementsAreEqual()

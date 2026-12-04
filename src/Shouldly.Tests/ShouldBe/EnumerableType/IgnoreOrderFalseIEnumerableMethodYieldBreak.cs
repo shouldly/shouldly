@@ -12,7 +12,7 @@ public class IgnoreOrderFalseIEnumerableMethodYieldBreak
     [Fact]
     public void ShouldPass()
     {
-        GetEmptyEnumerable().ShouldBe(new int[0]);
+        GetEmptyEnumerable().ShouldBe([]);
     }
 
     private static IEnumerable<int> GetEmptyEnumerable()

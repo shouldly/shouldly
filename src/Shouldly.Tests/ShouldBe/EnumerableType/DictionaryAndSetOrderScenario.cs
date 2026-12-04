@@ -87,7 +87,7 @@ public class DictionaryAndSetOrderScenario
     [Fact]
     public void ShouldNotBeFailsForSetsInDifferentOrder() =>
         Should.Throw<ShouldAssertException>(() =>
-            new HashSet<int> { 2, 1 }.ShouldNotBe(new HashSet<int> { 1, 2 }));
+            new HashSet<int> { 2, 1 }.ShouldNotBe([1, 2]));
 
     [Fact]
     public void DictionariesWithDifferentContentsAreNotEqual()
@@ -103,8 +103,8 @@ public class DictionaryAndSetOrderScenario
     [Fact]
     public void SetsWithDifferentElementsAreNotEqual()
     {
-        new HashSet<int> { 2, 1 }.ShouldNotBe(new HashSet<int> { 1, 3 });
-        new HashSet<int> { 2, 1 }.ShouldNotBe(new HashSet<int> { 1 });
+        new HashSet<int> { 2, 1 }.ShouldNotBe([1, 3]);
+        new HashSet<int> { 2, 1 }.ShouldNotBe([1]);
     }
 
     // A HashSet has no order of its own for a list's to be compared with, whichever side it is on.
@@ -116,9 +116,9 @@ public class DictionaryAndSetOrderScenario
         new List<int> { 2, 1 }.ShouldBe(new HashSet<int> { 1, 2 });
         new HashSet<int> { 3, 2, 1 }.Where(_ => true).ShouldBe(new HashSet<int> { 1, 2, 3 });
 
-        new HashSet<int> { 1, 2 }.ShouldNotBe<IEnumerable<int>>(new[] { 1, 2, 3 });
-        new HashSet<int> { 1, 2 }.ShouldNotBe<IEnumerable<int>>(new[] { 1, 1, 2 });
-        new HashSet<int> { 1, 2 }.ShouldNotBe<IEnumerable<int>>(new[] { 1, 3 });
+        new HashSet<int> { 1, 2 }.ShouldNotBe<IEnumerable<int>>([1, 2, 3]);
+        new HashSet<int> { 1, 2 }.ShouldNotBe<IEnumerable<int>>([1, 1, 2]);
+        new HashSet<int> { 1, 2 }.ShouldNotBe<IEnumerable<int>>([1, 3]);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class DictionaryAndSetOrderScenario
             .ShouldBe(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 });
 
         new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }
-            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>(new List<KeyValuePair<string, int>> { new("b", 2), new("a", 9) });
+            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("b", 2), new("a", 9)]);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class DictionaryAndSetOrderScenario
     [Fact]
     public void ASetInsideAListHasNoOrderToCompareWithAList() =>
         new List<IEnumerable<int>> { new HashSet<int> { 2, 1 } }
-            .ShouldBe(new List<IEnumerable<int>> { new[] { 1, 2 } });
+            .ShouldBe([new[] { 1, 2 }]);
 
     // A sorted or ordered collection does have an order of its own, which a test may be about, so against a list it
     // is compared in order. Against another dictionary or set, it isn't.
@@ -152,9 +152,9 @@ public class DictionaryAndSetOrderScenario
         var descending = new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 };
 
         descending.ShouldBe([3, 2, 1]);
-        descending.ShouldNotBe<IEnumerable<int>>(new[] { 1, 2, 3 });
+        descending.ShouldNotBe<IEnumerable<int>>([1, 2, 3]);
         new[] { 1, 2, 3 }.ShouldNotBe<IEnumerable<int>>(descending);
-        ImmutableSortedSet.Create(1, 2, 3).ShouldNotBe<IEnumerable<int>>(new[] { 3, 2, 1 });
+        ImmutableSortedSet.Create(1, 2, 3).ShouldNotBe<IEnumerable<int>>([3, 2, 1]);
 
         descending.ShouldBe(new HashSet<int> { 1, 2, 3 });
         descending.ShouldBe(new SortedSet<int> { 1, 2, 3 });
@@ -166,12 +166,12 @@ public class DictionaryAndSetOrderScenario
         new SortedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }
             .ShouldBe([new("a", 1), new("b", 2)]);
         new SortedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }
-            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>(new List<KeyValuePair<string, int>> { new("b", 2), new("a", 1) });
+            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("b", 2), new("a", 1)]);
         new SortedList<string, int> { ["b"] = 2, ["a"] = 1 }
-            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>(new List<KeyValuePair<string, int>> { new("b", 2), new("a", 1) });
+            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("b", 2), new("a", 1)]);
 #if NET9_0_OR_GREATER
         new OrderedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }
-            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>(new List<KeyValuePair<string, int>> { new("a", 1), new("b", 2) });
+            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("a", 1), new("b", 2)]);
 #endif
 
         new SortedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }
@@ -200,14 +200,14 @@ public class DictionaryAndSetOrderScenario
     {
         var within = new Within(0.015);
 
-        new HashSet<double> { 1.01, 1.03 }.ShouldBe(new[] { 1.02, 1.0 }, within);
-        new HashSet<double> { 1.01, 1.03 }.ShouldBe(new[] { 1.0, 1.02 }, within);
+        new HashSet<double> { 1.01, 1.03 }.ShouldBe([1.02, 1.0], within);
+        new HashSet<double> { 1.01, 1.03 }.ShouldBe([1.0, 1.02], within);
         new[] { 1.02, 1.0 }.ShouldBe(new HashSet<double> { 1.01, 1.03 }, within);
         new HashSet<double> { 1.01, 1.03 }.ShouldBe(new HashSet<double> { 1.02, 1.0 }, within);
-        new[] { 1.01, 1.03 }.ShouldBe(new[] { 1.02, 1.0 }, within, ignoreOrder: true);
+        new[] { 1.01, 1.03 }.ShouldBe([1.02, 1.0], within, ignoreOrder: true);
 
         Should.Throw<ShouldAssertException>(() =>
-            new HashSet<double> { 1.0, 1.01, 1.02 }.ShouldBe(new[] { 1.01, 1.02, 1.5 }, within));
+            new HashSet<double> { 1.0, 1.01, 1.02 }.ShouldBe([1.01, 1.02, 1.5], within));
     }
 
     // The message is written from what the assertion read, not by reading the sequence again.

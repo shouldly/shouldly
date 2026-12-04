@@ -33,9 +33,9 @@ public static class DocExampleWriter
         {
             var callerFile = File.ReadAllText(fn);
             var syntaxTree = CSharpSyntaxTree.ParseText(callerFile);
-            return syntaxTree.GetRoot()
+            return [.. syntaxTree.GetRoot()
                 .DescendantNodes()
-                .OfType<MethodDeclarationSyntax>().ToList();
+                .OfType<MethodDeclarationSyntax>()];
         }).Single(m => m.Identifier.ValueText == testMethodName);
 
         var documentCall = testMethod.DescendantNodes()

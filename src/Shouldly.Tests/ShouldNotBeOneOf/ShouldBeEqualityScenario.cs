@@ -25,7 +25,7 @@ public class ShouldBeEqualityScenario
 
     [Fact]
     public void CollectionValuesAreComparedStructurally() =>
-        Should.Throw<ShouldAssertException>(() => new[] { 1 }.ShouldNotBeOneOf([new[] { 1 }]));
+        Should.Throw<ShouldAssertException>(() => new[] { 1 }.ShouldNotBeOneOf([[1]]));
 
     [Fact]
     public void FloatingPointHonoursTheDefaultTolerance()

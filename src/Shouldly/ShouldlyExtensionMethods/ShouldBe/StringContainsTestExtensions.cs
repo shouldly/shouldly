@@ -32,6 +32,7 @@ public static partial class ShouldBeStringTestExtensions
             var nearMiss = CaseNearMiss.Within(actual, expected, caseSensitivity);
             throw Fail.ShouldContain.With(expected, caseSensitivity, nearMiss)
                 // ReSharper disable once ConstantConditionalAccessQualifier
+                // ReSharper disable once RedundantSuppressNullableWarningExpression
                 .For(nearMiss?.Excerpt(actual!, 100) ?? actual?.Clip(100, "..."), customMessage, actualExpression);
         }
     }

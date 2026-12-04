@@ -52,7 +52,7 @@ public class RuntimeComparableScenarios
         ((object)new Circle(1)).ShouldBe(new Judge(1));
     }
 
-    private static IShape[] Shapes(params int[] radii) => radii.Select(IShape (radius) => new Circle(radius)).ToArray();
+    private static IShape[] Shapes(params int[] radii) => [.. radii.Select(IShape (radius) => new Circle(radius))];
 
     public interface IShape : IComparable<IShape>
     {

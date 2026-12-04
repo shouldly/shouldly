@@ -153,7 +153,7 @@ public class UnorderedCollectionTests
     [InlineData(new double[0], new double[0], new double[0], new double[0])]
     public void LeavesUnpairedOnlyTheItemsNoPairingHasAPartnerFor(double[] actual, double[] expected, double[] onlyInActual, double[] onlyInExpected)
     {
-        var unpaired = UnorderedCollection.Unpaired(actual, expected.ToList(), Within(0.015));
+        var unpaired = UnorderedCollection.Unpaired(actual, [.. expected], Within(0.015));
 
         unpaired.Actual.ShouldBe(onlyInActual);
         unpaired.Expected.ShouldBe(onlyInExpected);

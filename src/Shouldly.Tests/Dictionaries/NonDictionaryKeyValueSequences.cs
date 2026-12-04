@@ -9,7 +9,7 @@ namespace Shouldly.Tests.Dictionaries;
 public class NonDictionaryKeyValueSequences
 {
     private static IEnumerable<KeyValuePair<string, int>> PairList() =>
-        new List<KeyValuePair<string, int>> { new("a", 1) };
+        [new("a", 1)];
 
     private static Dictionary<string, int> Dictionary() =>
         new() { ["a"] = 1 };
@@ -69,7 +69,7 @@ public class NonDictionaryKeyValueSequences
     public void NullValuesAreReportedOverAPairSequence()
     {
         IEnumerable<KeyValuePair<string, string?>> pairs =
-            new List<KeyValuePair<string, string?>> { new("k", null) };
+            [new("k", null)];
 
         Verify.ShouldFail(() =>
             pairs.ShouldContainKeyAndValue("k", "x", "Some additional context"));
@@ -118,7 +118,7 @@ public class NonDictionaryKeyValueSequences
     public void CollectionValuesStillCompareStructurallyOverAPairSequence()
     {
         IEnumerable<KeyValuePair<string, int[]>> pairs =
-            new List<KeyValuePair<string, int[]>> { new("k", [1, 2, 3]) };
+            [new("k", [1, 2, 3])];
 
         pairs.ShouldContainKeyAndValue("k", [1, 2, 3]);
         Should.Throw<ShouldAssertException>(() => pairs.ShouldContainKeyAndValue("k", [1, 2, 4]));

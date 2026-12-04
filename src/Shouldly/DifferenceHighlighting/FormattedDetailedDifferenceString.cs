@@ -278,7 +278,7 @@ class FormattedDetailedDifferenceString
     private static string[] SubArray(string[] source, int start, int end)
     {
         var length = end - start;
-        if (length <= 0) return Array.Empty<string>();
+        if (length <= 0) return [];
         var result = new string[length];
         Array.Copy(source, start, result, 0, length);
         return result;

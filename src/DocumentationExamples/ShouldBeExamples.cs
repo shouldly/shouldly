@@ -70,7 +70,7 @@ public class ShouldBeExamples
                 var barney = new Person { Name = "Barney" };
                 var theBeSharps = new List<Person> { homer, skinner, barney };
 
-                theBeSharps.ShouldBe(new[] { apu, homer, skinner, barney });
+                theBeSharps.ShouldBe([apu, homer, skinner, barney]);
             },
             _testOutputHelper);
     }
