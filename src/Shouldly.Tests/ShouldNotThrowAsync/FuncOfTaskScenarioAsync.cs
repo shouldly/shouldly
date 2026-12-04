@@ -7,7 +7,7 @@ public class FuncOfTaskScenarioAsync
     {
         try
         {
-            Func<Task> action = () => Task.Run(() => throw new InvalidOperationException("exception message"), TestContext.Current.CancellationToken);
+            var action = () => Task.Run(() => throw new InvalidOperationException("exception message"), TestContext.Current.CancellationToken);
 
             await action.ShouldNotThrowAsync("Some additional context");
         }
@@ -26,7 +26,7 @@ public class FuncOfTaskScenarioAsync
     {
         try
         {
-            Func<Task> action = () => Task.Run(() => {
+            var action = () => Task.Run(() => {
                 var child1 = Task.Run(() => {
                     var child2 = Task.Run(() =>
                         throw new InvalidOperationException());
@@ -55,7 +55,7 @@ public class FuncOfTaskScenarioAsync
     [Fact]
     public async Task ShouldPass()
     {
-        Func<Task> action = () => Task.Run(() => { }, TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => { }, TestContext.Current.CancellationToken);
 
         await action.ShouldNotThrowAsync();
     }
@@ -63,7 +63,7 @@ public class FuncOfTaskScenarioAsync
     [Fact]
     public async Task ShouldThrowAWobbly_WhenTaskIsCanceled()
     {
-        Func<Task> action = () => Task.FromCanceled(new CancellationToken(canceled: true));
+        var action = () => Task.FromCanceled(new CancellationToken(canceled: true));
 
         var ex = await Shouldly.Should.ThrowAsync<ShouldAssertException>(() => action.ShouldNotThrowAsync("Some additional context"));
 

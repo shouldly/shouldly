@@ -6,9 +6,9 @@ public class FuncOfTaskScenario
     public void ShouldPassWhenExactTypeIsThrown()
     {
         var expected = new ArgumentException();
-        Func<Task> action = () => Task.FromException(expected);
+        var action = () => Task.FromException(expected);
 
-        ArgumentException ex = action.ShouldThrowExactly<ArgumentException>();
+        var ex = action.ShouldThrowExactly<ArgumentException>();
 
         ex.ShouldBeSameAs(expected);
     }
@@ -27,7 +27,7 @@ public class FuncOfTaskScenario
     public void ShouldPassWhenExactTypeIsThrownWithinTimeout()
     {
         var expected = new ArgumentException();
-        Func<Task> action = () => Task.FromException(expected);
+        var action = () => Task.FromException(expected);
 
         action.ShouldThrowExactly<ArgumentException>(TimeSpan.FromSeconds(10)).ShouldBeSameAs(expected);
         Should.ThrowExactly<ArgumentException>(action, TimeSpan.FromSeconds(10)).ShouldBeSameAs(expected);
@@ -36,7 +36,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void DerivedExceptionShouldFail()
     {
-        Func<Task> action = () => Task.FromException(new ArgumentNullException());
+        var action = () => Task.FromException(new ArgumentNullException());
         Verify.ShouldFail(() =>
             action.ShouldThrowExactly<ArgumentException>("Some additional context"));
     }
@@ -44,7 +44,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void DerivedExceptionShouldFailWithinTimeout()
     {
-        Func<Task> action = () => Task.FromException(new ArgumentNullException());
+        var action = () => Task.FromException(new ArgumentNullException());
         Verify.ShouldFail(() =>
             action.ShouldThrowExactly<ArgumentException>(TimeSpan.FromSeconds(10), "Some additional context"));
     }
@@ -52,7 +52,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void NotThrowingShouldFail()
     {
-        Func<Task> action = () => Task.CompletedTask;
+        var action = () => Task.CompletedTask;
         Verify.ShouldFail(() =>
             action.ShouldThrowExactly<InvalidOperationException>("Some additional context"));
     }
@@ -81,7 +81,7 @@ public class FuncOfTaskScenario
     public void AggregateExceptionFaultingTheTaskShouldNotBeUnwrapped()
     {
         var expected = new AggregateException(new ArgumentException());
-        Func<Task> action = () => Task.FromException(expected);
+        var action = () => Task.FromException(expected);
 
         action.ShouldThrowExactly<AggregateException>().ShouldBeSameAs(expected);
         Should.Throw<ShouldAssertException>(() => action.ShouldThrowExactly<ArgumentException>());

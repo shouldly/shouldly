@@ -8,7 +8,7 @@ public class FuncOfTaskOfStringScenario
         var expected = new ArgumentException();
         var action = new Func<Task<string>>(() => Task.FromException<string>(expected));
 
-        ArgumentException ex = action.ShouldThrowExactly<ArgumentException>();
+        var ex = action.ShouldThrowExactly<ArgumentException>();
 
         ex.ShouldBeSameAs(expected);
     }

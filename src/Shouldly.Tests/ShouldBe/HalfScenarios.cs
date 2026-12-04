@@ -15,7 +15,7 @@ public class HalfScenarios
     [Fact]
     public void ShouldPass_SameInstance()
     {
-        Half h = (Half)12345;
+        var h = (Half)12345;
         h.ShouldBe(h);
     }
 

@@ -8,7 +8,7 @@ public class FuncOfObjectScenario
         var expected = new ArgumentException();
         var func = new Func<object?>(() => throw expected);
 
-        ArgumentException ex = func.ShouldThrowExactly<ArgumentException>();
+        var ex = func.ShouldThrowExactly<ArgumentException>();
 
         ex.ShouldBeSameAs(expected);
     }

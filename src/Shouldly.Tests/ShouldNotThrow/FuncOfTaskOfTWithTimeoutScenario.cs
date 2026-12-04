@@ -7,7 +7,7 @@ public class FuncOfTaskOfTWithTimeoutScenario
     [Fact]
     public void ShouldThrowAWobbly()
     {
-        Func<Task<string>> action = () => Task.Run(async () =>
+        var action = () => Task.Run(async () =>
         {
             await Task.Delay(LongWait);
             return "foo";
@@ -32,7 +32,7 @@ public class FuncOfTaskOfTWithTimeoutScenario
     [Fact]
     public void ShouldPass()
     {
-        Func<Task<string>> action = () => Task.Run(() => "foo");
+        var action = () => Task.Run(() => "foo");
 
         var result = action.ShouldNotThrow(LongWait);
         result.ShouldBe("foo");

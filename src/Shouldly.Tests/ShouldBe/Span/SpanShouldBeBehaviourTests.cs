@@ -41,7 +41,7 @@ public class SpanShouldBeBehaviourTests
     [Fact]
     public void ShouldNotBePassesWhenContentsDiffer()
     {
-        ReadOnlySpan<char> actual = "hello".AsSpan();
+        var actual = "hello".AsSpan();
         actual.ShouldNotBe("world".AsSpan());
     }
 

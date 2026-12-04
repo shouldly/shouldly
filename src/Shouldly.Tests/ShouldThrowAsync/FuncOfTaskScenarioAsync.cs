@@ -12,7 +12,7 @@ public class FuncOfTaskScenarioAsync
     {
         try
         {
-            Func<Task> action = () => Task.CompletedTask;
+            var action = () => Task.CompletedTask;
 
             await action.ShouldThrowAsync<InvalidOperationException>("Some additional context");
         }
@@ -52,7 +52,7 @@ public class FuncOfTaskScenarioAsync
     {
         try
         {
-            Func<Task> action = () => Task.CompletedTask;
+            var action = () => Task.CompletedTask;
 
             await action.ShouldThrowAsync(typeof(InvalidOperationException), "Some additional context");
         }
@@ -70,7 +70,7 @@ public class FuncOfTaskScenarioAsync
     [Fact]
     public async Task ShouldPass()
     {
-        Func<Task> action = () => Task.FromException(new InvalidOperationException());
+        var action = () => Task.FromException(new InvalidOperationException());
 
         await action.ShouldThrowAsync<InvalidOperationException>();
     }
@@ -78,7 +78,7 @@ public class FuncOfTaskScenarioAsync
     [Fact]
     public async Task ShouldPass_ExceptionTypePassedIn()
     {
-        Func<Task> action = () => Task.FromException(new InvalidOperationException());
+        var action = () => Task.FromException(new InvalidOperationException());
 
         await action.ShouldThrowAsync(typeof(InvalidOperationException));
     }
@@ -188,7 +188,7 @@ public class FuncOfTaskScenarioAsync
     [Fact]
     public async Task ShouldFailWhenExceptionIsNotAssignable_ExceptionTypePassedIn()
     {
-        Func<Task> action = () => Task.FromException(new InvalidOperationException());
+        var action = () => Task.FromException(new InvalidOperationException());
 
         try
         {

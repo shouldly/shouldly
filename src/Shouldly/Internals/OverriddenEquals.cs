@@ -31,7 +31,7 @@ static class OverriddenEquals
         if (DeclaringTypes.TryGetValue(type, out var declaringType))
             return declaringType;
 
-        Func<object?, bool> equals = value.Equals;
+        var equals = value.Equals;
         declaringType = equals.Method.DeclaringType ?? typeof(object);
         DeclaringTypes.TryAdd(type, declaringType);
         return declaringType;

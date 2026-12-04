@@ -8,7 +8,7 @@ public class ActionDelegateScenario
         var expected = new ArgumentException();
         var action = new Action(() => throw expected);
 
-        ArgumentException ex = action.ShouldThrowExactly<ArgumentException>();
+        var ex = action.ShouldThrowExactly<ArgumentException>();
 
         ex.ShouldBeSameAs(expected);
     }
