@@ -10,8 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
-    <PackageReference Include="FluentAssertions" Version="7.2.0" />
-    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
-    <PackageReference Include="GitHubActionsTestLogger" Version="3.0.5" PrivateAssets="all" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="GitHubActionsTestLogger" PrivateAssets="all" />
   </ItemGroup>
 </Project>

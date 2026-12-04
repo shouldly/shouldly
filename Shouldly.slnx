@@ -9,6 +9,7 @@
     <File Path="README.md" />
     <File Path="src/.editorconfig" />
     <File Path="src/Directory.Build.props" />
+    <File Path="src/Directory.Packages.props" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/EquivalencyComparisonTests/EquivalencyComparisonTests.csproj" />
