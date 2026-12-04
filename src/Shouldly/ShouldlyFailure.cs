@@ -17,7 +17,9 @@ namespace Shouldly;
 public sealed class ShouldlyFailure : ShouldAssertException
 {
     private readonly object? _actual;
+    // ReSharper disable once ReplaceWithFieldKeyword
     private readonly string? _customMessage;
+    // ReSharper disable once ReplaceWithFieldKeyword
     private readonly string? _subject;
     private readonly bool _subjectFromSource;
     private string _phrase;
