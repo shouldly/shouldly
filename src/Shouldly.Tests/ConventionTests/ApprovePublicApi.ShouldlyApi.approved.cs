@@ -528,11 +528,11 @@ namespace Shouldly
     public sealed class ShouldlyFailure : Shouldly.ShouldAssertException
     {
         public override string Message { get; }
-        public Shouldly.ShouldlyFailure ActualInWords(string description) { }
+        public Shouldly.ShouldlyFailure ActualInWords(string? description) { }
         public Shouldly.ShouldlyFailure Context(string label, string? text) { }
         public Shouldly.ShouldlyFailure Expected(object? expected) { }
-        public Shouldly.ShouldlyFailure ExpectedInWords(string description) { }
-        public Shouldly.ShouldlyFailure Phrase(string phrase) { }
+        public Shouldly.ShouldlyFailure ExpectedInWords(string? description) { }
+        public Shouldly.ShouldlyFailure Phrase(string? phrase) { }
         public Shouldly.ShouldlyFailure WithoutActual() { }
     }
     public abstract class ShouldlyMessage

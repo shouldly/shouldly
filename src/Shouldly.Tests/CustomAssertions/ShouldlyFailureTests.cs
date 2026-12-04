@@ -132,6 +132,65 @@ public class ShouldlyFailureTests
     }
 
     [Fact]
+    public void ExpectedInWordsOfNullLeavesTheMessageAsItWas()
+    {
+        var count = 0;
+
+        MessageOf(() => ShouldAssertException.For(count, null, nameof(count), "ShouldHaveCount").Expected(1).ExpectedInWords(null).Throw())
+            .ShouldBe(
+                """
+                count
+                    should have count
+                1
+                    but was
+                0
+                """, StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
+    public void ActualInWordsOfNullLeavesTheMessageAsItWas()
+    {
+        var json = "{}";
+
+        MessageOf(() => ShouldAssertException.For(json, null, nameof(json), "ShouldHaveArrayCount").Expected(3).ActualInWords(null).Throw())
+            .ShouldBe(
+                """
+                json
+                    should have array count
+                3
+                    but was
+                "{}"
+                """, StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void PhraseOfNullOrEmptyLeavesThePhraseAsItWas(string? phrase)
+    {
+        var response = "400";
+
+        MessageOf(() => ShouldAssertException.For(response, null, nameof(response), "ShouldHaveError").Phrase(phrase).Expected("name").Throw())
+            .ShouldBe(
+                """
+                response
+                    should have error
+                "name"
+                    but was
+                "400"
+                """, StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
+    public void PhraseOfNullKeepsAPhraseStatedEarlier()
+    {
+        var response = "400";
+
+        MessageOf(() => ShouldAssertException.For(response, null, nameof(response), "ShouldHaveError").Phrase("should have an error for").Phrase(null).Expected("name").Throw())
+            .ShouldContain("should have an error for");
+    }
+
+    [Fact]
     public void ValuesDescribedInWordsHaveNoDifferenceHighlighted()
     {
         string[] basket = ["apple", "plum"];
