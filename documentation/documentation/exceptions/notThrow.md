@@ -60,6 +60,8 @@ System.DivideByZeroException
 
 `ShouldNotThrow<TException>` verifies that a specific exception type is not thrown. Exceptions of other types are not caught and will propagate to the caller.
 
+It also takes a function that returns a `Task`, such as an `async` lambda, and blocks until the task completes, optionally within a timeout: `Should.NotThrow<DivideByZeroException>(() => payBonusAsync(), TimeSpan.FromSeconds(5))`. In an async test, `ShouldNotThrowAsync<TException>` (below) awaits the task instead of blocking.
+
 <!-- snippet: ShouldNotThrowExamples.ShouldNotThrowSpecificException.codeSample.approved.cs -->
 <a id='snippet-ShouldNotThrowExamples.ShouldNotThrowSpecificException.codeSample.approved.cs'></a>
 ```cs

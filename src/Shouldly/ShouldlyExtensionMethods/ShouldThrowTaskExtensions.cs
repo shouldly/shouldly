@@ -184,6 +184,24 @@ public static partial class ShouldThrowTaskExtensions
     }
 
     /// <summary>
+    /// Verifies that the function returning a Task does not throw an exception of type <typeparamref name="TException"/>.
+    /// Exceptions of other types are not caught and will propagate to the caller.
+    /// </summary>
+    public static void ShouldNotThrow<TException>(this Func<Task> action, string? customMessage = null,
+        [CallerArgumentExpression(nameof(action))] string? actualExpression = null)
+        where TException : Exception =>
+        Should.NotThrowInternal<TException>(action, ShouldlyConfiguration.DefaultTaskTimeout, customMessage, Fail.ShouldNotThrow, actualExpression);
+
+    /// <summary>
+    /// Verifies that the function returning a Task does not throw an exception of type <typeparamref name="TException"/>
+    /// within the specified timeout. Exceptions of other types are not caught and will propagate to the caller.
+    /// </summary>
+    public static void ShouldNotThrow<TException>(this Func<Task> action, TimeSpan timeoutAfter, string? customMessage = null,
+        [CallerArgumentExpression(nameof(action))] string? actualExpression = null)
+        where TException : Exception =>
+        Should.NotThrowInternal<TException>(action, timeoutAfter, customMessage, Fail.ShouldNotThrow, actualExpression);
+
+    /// <summary>
     /// Verifies that the function returning a Task completes without throwing any exceptions and returns the result.
     /// </summary>
     public static T ShouldNotThrow<T>(this Func<Task<T>> action, string? customMessage = null,
