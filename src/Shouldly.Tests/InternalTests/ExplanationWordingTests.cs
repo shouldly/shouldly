@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Shouldly.Internals;
 using Shouldly.Internals.Failures;
@@ -34,9 +35,27 @@ public class ExplanationWordingTests
         ["different types, told apart only by a numeric suffix"] = (
             () => Explain(new BigInteger(5), 5L),
             "but they are different types (expected System.Int64, actual System.Numerics.BigInteger)"),
-        ["different types, floating point"] = (
+        ["different numeric types with distinct exact values, Half vs double"] = (
             () => Explain((Half)0.1, 0.1),
-            "but they are different types (expected System.Double, actual System.Half)"),
+            "but their exact numeric values differ (expected System.Double, actual System.Half)"),
+        ["different numeric types with distinct exact values, decimal vs double"] = (
+            () => Explain(0.1m, 0.1),
+            "but their exact numeric values differ (expected System.Double, actual System.Decimal)"),
+        ["different numeric types with distinct exact values, float vs double"] = (
+            () => Explain(0.1f, 0.1),
+            "but their exact numeric values differ (expected System.Double, actual System.Single)"),
+        ["different numeric types with distinct exact values, float vs decimal"] = (
+            () => Explain(0.1f, 0.1m),
+            "but their exact numeric values differ (expected System.Decimal, actual System.Single)"),
+        ["null expected, actual formats as null (JsonElement)"] = (
+            () => Explain(JsonDocument.Parse("null").RootElement.Clone(), null),
+            "but actual is System.Text.Json.JsonElement, not null"),
+        ["null actual, expected formats as null (JsonElement)"] = (
+            () => Explain(null, JsonDocument.Parse("null").RootElement.Clone()),
+            "but expected is System.Text.Json.JsonElement, not null"),
+        ["null expected, actual formats as null (custom ToString)"] = (
+            () => Explain(new Hidden(null, 30), null),
+            "but actual is Shouldly.Tests.InternalTests.ExplanationWordingTests+Hidden, not null"),
         ["different generic types"] = (
             () => Explain(new Box<int>(), new Box<long[]>()),
             "but they are different types (expected Shouldly.Tests.InternalTests.ExplanationWordingTests+Box<System.Int64[]>, actual Shouldly.Tests.InternalTests.ExplanationWordingTests+Box<System.Int32>)"),
@@ -161,6 +180,18 @@ public class ExplanationWordingTests
         ["items of different types"] = (
             () => Explain(new object[] { 1, new BigInteger(5) }, new object[] { 1, (Int128)5 }),
             "first difference at index 1: they are different types (expected System.Int128, actual System.Numerics.BigInteger)"),
+        ["numeric items with distinct exact values"] = (
+            () => Explain(new object[] { 0.1m }, new object[] { 0.1 }),
+            "first difference at index 0: their exact numeric values differ (expected System.Double, actual System.Decimal)"),
+        ["tuple with numeric item of distinct exact value"] = (
+            () => Explain((1, 0.1f), (1, 0.1)),
+            "but at Item2, their exact numeric values differ (expected System.Double, actual System.Single)"),
+        ["null item vs non-null formatting as null"] = (
+            () => Explain(new object?[] { JsonDocument.Parse("null").RootElement.Clone() }, new object?[] { null }),
+            "first difference at index 0: actual is System.Text.Json.JsonElement, not null"),
+        ["tuple with null vs non-null formatting as null"] = (
+            () => Explain((1, (object?)JsonDocument.Parse("null").RootElement.Clone()), (1, (object?)null)),
+            "but at Item2, actual is System.Text.Json.JsonElement, not null"),
         ["items within items"] = (
             () => Explain(new object[] { new object[] { 1, (1, new BigInteger(2)) } }, new object[] { new object[] { 1, (1, (Int128)2) } }),
             "first difference at index 0: at [1].Item2, they are different types (expected System.Int128, actual System.Numerics.BigInteger)"),

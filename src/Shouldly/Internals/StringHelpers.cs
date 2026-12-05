@@ -64,6 +64,14 @@ static class StringHelpers
         if (value is DateTimeOffset dateTimeOffset)
             return dateTimeOffset.ToStringAwesomely();
 
+#if NET8_0_OR_GREATER
+        if (value is DateOnly dateOnly)
+            return dateOnly.ToStringAwesomely();
+
+        if (value is TimeOnly timeOnly)
+            return timeOnly.ToStringAwesomely();
+#endif
+
         if (value is ConstantExpression constantExpression)
             return constantExpression.Value.ToStringAwesomely();
 
@@ -314,4 +322,12 @@ static class StringHelpers
 
     private static string ToStringAwesomely(this DateTimeOffset value) =>
         value.ToString("o");
+
+#if NET8_0_OR_GREATER
+    private static string ToStringAwesomely(this DateOnly value) =>
+        value.ToString("O");
+
+    private static string ToStringAwesomely(this TimeOnly value) =>
+        value.ToString("O");
+#endif
 }

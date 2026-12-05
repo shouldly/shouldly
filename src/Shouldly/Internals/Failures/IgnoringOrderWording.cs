@@ -39,6 +39,22 @@ static class IgnoringOrderWording
                 _ => string.Empty
             };
 
+        if (sentence.Negated)
+        {
+            var actualFormattedValue = unpaired.Actual.ToStringAwesomely();
+            var actual = equality.UsesCustomComparer
+                ? " (using a custom comparer)"
+                : actualFormattedValue == expectedFormattedValue
+                    ? string.Empty
+                    : $"\r\n{actualFormattedValue}";
+            return $"""
+                    {subject}
+                        {sentence.Phrase} (ignoring order{caseSensitivity})
+                    {expectedFormattedValue}
+                        but was{actual}
+                    """;
+        }
+
         if (actualMissingMessage.Length == 0 && expectedMissingMessage.Length == 0)
         {
             // Both sides were too long to tell what's missing, so show them as far as they were read.

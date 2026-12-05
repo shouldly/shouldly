@@ -73,9 +73,10 @@ sealed class Differences
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) || Equality.ComparesValuesItself)
             return null;
 
-        var step = Equality.UsesCustomComparer
-            ? EqualityStep.Structural(Expected, Actual)
-            : EqualityStep.For(Expected, Actual);
+        var usesOwnRules = !Equality.UsesCustomComparer && !Equality.IgnoresOrder && Equality.Case is null && Equality.Tolerance is null;
+        var step = usesOwnRules
+            ? EqualityStep.For(Expected, Actual)
+            : EqualityStep.Structural(Expected, Actual);
         return step.Kind == EqualityStepKind.Json ? EqualityStep.Structural(Expected, Actual) : step;
     }
 

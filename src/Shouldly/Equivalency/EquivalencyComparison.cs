@@ -76,7 +76,7 @@ internal sealed class EquivalencyComparison
             // The path is deliberately left un-annotated with a type: with one side null there
             // is no single compared type to report.
             if (!(actual is null && expected is null))
-                AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual);
+                AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
 
             return;
         }
@@ -138,7 +138,7 @@ internal sealed class EquivalencyComparison
                     if (compareLeafAsComplex)
                         CompareComplex(actual, expected, shape, declared.Actual, annotatedPath);
                     else if (!LeafEquals(actual, expected))
-                        AddDifference(EquivalencyDifferenceKind.ValueMismatch, annotatedPath, expected, actual);
+                        AddDifference(EquivalencyDifferenceKind.ValueMismatch, annotatedPath, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
                     break;
 
                 case EquivalencyNodeKind.Dictionary:
@@ -149,7 +149,7 @@ internal sealed class EquivalencyComparison
                     break;
 
                 case EquivalencyNodeKind.Opaque:
-                    AddDifference(EquivalencyDifferenceKind.OpaqueType, annotatedPath, expected, actual, GetDisplayName(TypeToName(shape.Type, declared.Expected)));
+                    AddDifference(EquivalencyDifferenceKind.OpaqueType, annotatedPath, expected, actual, TypeDisplayName.Full(TypeToName(shape.Type, declared.Expected)));
                     break;
 
                 default:
@@ -238,7 +238,7 @@ internal sealed class EquivalencyComparison
         // them is a collection: an empty string is not an empty dictionary.
         if (actual is string || actualShape?.Kind == EquivalencyNodeKind.Leaf)
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual);
+            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
             return;
         }
 
@@ -277,7 +277,7 @@ internal sealed class EquivalencyComparison
     {
         if (!TryGetActualElements(actual, actualShape, out var actualElements))
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual);
+            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
             return;
         }
 
@@ -336,7 +336,7 @@ internal sealed class EquivalencyComparison
     {
         if (!TryGetActualElements(actual, actualShape, out var actualElements))
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual);
+            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
             return;
         }
 

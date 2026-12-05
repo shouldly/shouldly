@@ -30,7 +30,7 @@ theSimpsonsCat.Name
 
 ## Numeric
 
-`ShouldNotBe` also allows you to compare numeric values, regardless of their value type.
+`ShouldNotBe` also allows you to compare numeric values, regardless of their value type. Overloads for `double`, `float`, and `decimal` also support tolerances.
 
 
 ### Integer

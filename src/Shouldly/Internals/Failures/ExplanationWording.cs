@@ -38,11 +38,43 @@ static class ExplanationWording
         }
     }
 
+    /// <summary>
+    /// Why two values compared as leaves or with one null are unequal, without a leading conjunction, or null when
+    /// the two already read differently.
+    /// </summary>
+    public static string? ExplainLeafOrNull(object? actual, object? expected)
+    {
+        try
+        {
+            if (!ReadTheSame(actual, expected))
+                return null;
+
+            if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
+                return NullMismatch(actual, expected)?.Render();
+
+            if (Numbers.IsNumber(actual) && Numbers.IsNumber(expected))
+                return ByNumbers(actual, expected).Render();
+
+            return ByTheirOwnEquality(actual, expected, depth: 0).Render();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     private static string? ExplainTopLevel(Differences differences)
     {
         var (actual, expected) = (differences.Actual, differences.Expected);
         if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
-            return null;
+        {
+            if (differences.Equality.ComparesValuesItself)
+                return ReadTheSame(actual, expected) ? $"but {ByCustomComparer}" : null;
+
+            return NullMismatch(actual, expected) is { } nullFinding
+                ? $"but {nullFinding.Render()}"
+                : null;
+        }
 
         // A comparer of the caller's judged the two whole. None of Shouldly's rules had a say.
         if (differences.Equality.ComparesValuesItself)
@@ -101,8 +133,11 @@ static class ExplanationWording
     /// </summary>
     private static Finding? ByShouldlyEquality(object? actual, object? expected, int depth)
     {
-        if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected) || depth > MaxDepth)
+        if (depth > MaxDepth)
             return null;
+
+        if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
+            return NullMismatch(actual, expected);
 
         return ByStep(Equality<object?>.Default.DifferencesBetween(actual, expected), depth);
     }
@@ -117,6 +152,9 @@ static class ExplanationWording
         {
             case EqualityStepKind.Rule:
                 return new(ByRule(differences.Step.Value.RuleType!));
+
+            case EqualityStepKind.Number:
+                return ByNumbers(actual, expected);
 
             case EqualityStepKind.UnorderedCollection:
                 return differences.Unordered is { } unordered ? InUnordered(unordered, depth + 1) : null;
@@ -234,9 +272,11 @@ static class ExplanationWording
                 if (Equals(expectedValue, actualValue))
                     continue;
 
-                var finding = actualValue is not null && expectedValue is not null && ReadTheSame(actualValue, expectedValue)
-                    ? ByTheirOwnEquality(actualValue, expectedValue, depth + 1)
-                    : new(Differ(actualValue, expectedValue));
+                Finding finding;
+                if (actualValue is not null && expectedValue is not null && ReadTheSame(actualValue, expectedValue))
+                    finding = ByTheirOwnEquality(actualValue, expectedValue, depth + 1);
+                else
+                    finding = NullMismatch(actualValue, expectedValue) ?? new(Differ(actualValue, expectedValue));
                 return finding.Under($".{expectedMember.Name}");
             }
         }
@@ -268,6 +308,29 @@ static class ExplanationWording
                undecorated == expected.ToString() &&
                actualText.StartsWith(undecorated, StringComparison.Ordinal) &&
                expectedText.StartsWith(undecorated, StringComparison.Ordinal);
+    }
+
+    private static Finding? NullMismatch(object? actual, object? expected)
+    {
+        var actualIsNull = NullEquivalence.IsNull(actual);
+        var expectedIsNull = NullEquivalence.IsNull(expected);
+        if (actualIsNull == expectedIsNull || !ReadTheSame(actual, expected))
+            return null;
+
+        return expectedIsNull
+            ? new($"actual is {TypeDisplayName.Full(TypeOf(actual!))}, not null")
+            : new($"expected is {TypeDisplayName.Full(TypeOf(expected!))}, not null");
+    }
+
+    // Numbers are compared across types by value (see Numbers), so two that read the same didn't fail because their
+    // types differ: their exact numeric values differ (e.g. a binary floating-point approximation vs a decimal).
+    private static Finding ByNumbers(object actual, object expected)
+    {
+        var actualType = TypeOf(actual);
+        var expectedType = TypeOf(expected);
+        return actualType != expectedType
+            ? new($"their exact numeric values differ (expected {TypeDisplayName.Full(expectedType)}, actual {TypeDisplayName.Full(actualType)})")
+            : new("their exact numeric values differ");
     }
 
     /// <summary>What a failure message says of two values that an equality rule judged unequal.</summary>
@@ -318,39 +381,6 @@ static class ExplanationWording
 
     private static string ArrayDimensions(Array array) =>
         $"[{string.Join(", ", Enumerable.Range(0, array.Rank).Select(array.GetLength))}]";
-
-    private static string FullName(Type type) => Name(type, qualified: true);
-
-    /// <summary>A type's name as source code would spell it, without its namespace.</summary>
-    internal static string ShortName(Type type) => Name(type, qualified: false);
-
-    // A type's name as source code would spell it, where FullName writes List`1[[System.String, System.Private.CoreLib, ...]].
-    private static string Name(Type type, bool qualified)
-    {
-        if (type.IsArray)
-            return $"{Name(type.GetElementType()!, qualified)}[{new string(',', type.GetArrayRank() - 1)}]";
-
-        if (type.IsGenericParameter)
-            return type.Name;
-
-        var name = WithoutArity(type.Name);
-        if (qualified)
-        {
-            for (var outer = type.DeclaringType; outer is not null; outer = outer.DeclaringType)
-                name = $"{WithoutArity(outer.Name)}+{name}";
-
-            if (!string.IsNullOrEmpty(type.Namespace))
-                name = $"{type.Namespace}.{name}";
-        }
-
-        return type.IsGenericType
-            ? $"{name}<{string.Join(", ", type.GetGenericArguments().Select(argument => Name(argument, qualified)))}>"
-            : name;
-    }
-
-    private static string WithoutArity(string name) =>
-        name.IndexOf('`') is var tick and >= 0 ? name[..tick] : name;
->>>>>>> 22a5809a (Tighten core equality semantics (Workstream 3))
 
     /// <summary>
     /// What decided that two values are unequal, and where in them it was decided: a path of members and indexes
