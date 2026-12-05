@@ -15,7 +15,7 @@
     <PackageVersion Include="Polyfill" Version="11.4.1" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="PublicApiGenerator" Version="11.5.4" />
-    <PackageVersion Include="System.Memory" Version="4.5.5" />
+    <PackageVersion Include="System.Memory" Version="4.6.3" />
     <PackageVersion Include="TestStack.ConventionTests" Version="4.0.2" />
     <PackageVersion Include="TUnit" Version="1.84.0" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
