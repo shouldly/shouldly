@@ -91,7 +91,7 @@ public sealed class ShouldlyFailure : ShouldAssertException
     /// <param name="phrase">The phrase. Null or empty leaves the message as it was.</param>
     public ShouldlyFailure Phrase(string? phrase)
     {
-        if (!string.IsNullOrEmpty(phrase))
+        if (phrase is { Length: > 0 })
             _phrase = phrase;
         return this;
     }

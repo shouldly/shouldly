@@ -6,8 +6,9 @@ static class Is
 {
     public static bool InRange<T>([DisallowNull] T comparable, T? from, T? to)
         where T : IComparable<T> =>
-        comparable.CompareTo(from) >= 0 &&
-        comparable.CompareTo(to) <= 0;
+        // netstandard2.0 doesn't annotate CompareTo/Compare as accepting null; newer targets do.
+        comparable.CompareTo(from!) >= 0 &&
+        comparable.CompareTo(to!) <= 0;
 
     public static bool Same(object? actual, object? expected)
     {
@@ -112,7 +113,7 @@ static class Is
         Compare(actual, expected, comparer) < 0;
 
     private static decimal Compare<T>(T? actual, T? expected, IComparer<T> comparer) =>
-        comparer.Compare(actual, expected);
+        comparer.Compare(actual!, expected!);
 
     private static decimal Compare<T>(T? comparable, T? expected)
         where T : IComparable<T>?
@@ -127,6 +128,6 @@ static class Is
             // ReSharper restore CompareNonConstrainedGenericWithNull
         }
 
-        return comparable!.CompareTo(expected);
+        return comparable!.CompareTo(expected!);
     }
 }

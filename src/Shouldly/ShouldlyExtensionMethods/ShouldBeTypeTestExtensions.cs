@@ -51,9 +51,8 @@ public static partial class ShouldBeTestExtensions
     public static void ShouldBeOfType([NotNull] this object? actual, Type expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (!actual.Satisfies(v => v != null && v.GetType() == expected))
+        if (actual is null || actual.GetType() != expected)
             throw Fail.ShouldBeOfType.With(expected).For(actual, customMessage, actualExpression);
-        Debug.Assert(actual != null);
     }
 
     /// <summary>
