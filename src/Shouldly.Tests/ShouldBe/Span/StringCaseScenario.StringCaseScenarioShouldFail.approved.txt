@@ -1,0 +1,10 @@
+target
+    should be
+["foo", "bar"]
+    but was (case sensitive comparison)
+["foo", "BAR"]
+    difference
+["foo", *"BAR"*]
+
+Additional Info:
+    Some additional context

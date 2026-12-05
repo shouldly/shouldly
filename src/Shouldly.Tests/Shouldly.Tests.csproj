@@ -26,7 +26,7 @@
     <Compile Remove="ShouldBe\ScopedEqualityRuleScenarios.cs" />
     <Compile Remove="ShouldBe\JsonScenarios.cs" />
     <Compile Remove="ShouldBeEquivalentTo\JsonScenario.cs" />
-    <Compile Remove="ShouldContain\Span\SpanShouldContainOverloadResolution.cs" />
+    <Compile Remove="Spans\SpanOverloadResolution.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="**\*.approved.cs;**\*.received.cs" />
