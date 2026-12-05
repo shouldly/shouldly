@@ -1,5 +1,7 @@
 # Overview
 
+> **These docs are for Shouldly 5, which is in preview.** The latest stable release is Shouldly 4.3.0, described in the [Shouldly 4 docs](https://github.com/shouldly/shouldly/blob/4.3.0/documentation/SUMMARY.md). To move from 4 to 5, see [Upgrade 4 to 5](documentation/upgrade/4to5.md).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/shouldly/shouldly/master/assets/logo_dark.svg">
   <img alt="Shouldly Logo" width="350" src="https://raw.githubusercontent.com/shouldly/shouldly/master/assets/logo.svg">
