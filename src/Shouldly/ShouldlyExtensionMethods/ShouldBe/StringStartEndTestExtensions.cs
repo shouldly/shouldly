@@ -11,9 +11,8 @@ public static partial class ShouldBeStringTestExtensions
     public static void ShouldStartWith([NotNull] this string? actual, string expected, Case caseSensitivity = Case.Sensitive, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (!actual.Satisfies(v => Is.StringStartingWithUsingCaseSensitivity(v, expected, caseSensitivity)))
+        if (actual is null || !actual.Satisfies(v => Is.StringStartingWithUsingCaseSensitivity(v, expected, caseSensitivity)))
             throw Fail.ShouldStartWith.With(expected, CaseNearMiss.AtStart(actual, expected, caseSensitivity)).For(actual, customMessage, actualExpression);
-        Debug.Assert(actual != null);
     }
 
     /// <summary>
@@ -22,9 +21,8 @@ public static partial class ShouldBeStringTestExtensions
     public static void ShouldEndWith([NotNull] this string? actual, string expected, Case caseSensitivity = Case.Sensitive, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (!actual.Satisfies(v => Is.EndsWithUsingCaseSensitivity(v, expected, caseSensitivity)))
+        if (actual is null || !actual.Satisfies(v => Is.EndsWithUsingCaseSensitivity(v, expected, caseSensitivity)))
             throw Fail.ShouldEndWith.With(expected, CaseNearMiss.AtEnd(actual, expected, caseSensitivity)).For(actual, customMessage, actualExpression);
-        Debug.Assert(actual != null);
     }
 
     /// <summary>
