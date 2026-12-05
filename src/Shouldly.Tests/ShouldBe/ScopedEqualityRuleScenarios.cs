@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using Shouldly.Internals;
 
 namespace Shouldly.Tests.ShouldBe;
@@ -110,5 +111,23 @@ public class ScopedEqualityRuleScenarios
         withDefault.ShouldBe(new Dictionary<string, ImmutableArray<int>> { ["k"] = default });
         Should.Throw<ShouldAssertException>(() =>
             withDefault.ShouldBe(new Dictionary<string, ImmutableArray<int>> { ["k"] = [1] }));
+    }
+
+    [Fact]
+    public void ShouldBeEquivalentToHonoursARuleForOpaqueTypesAndMemories()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<StringBuilder>((expected, actual) =>
+            string.Equals(expected.ToString(), actual.ToString(), StringComparison.Ordinal));
+        ShouldlyConfiguration.UseEquality<ReadOnlyMemory<int>>((expected, actual) =>
+            expected.Length == actual.Length);
+
+        new StringBuilder("abc").ShouldBeEquivalentTo(new StringBuilder("abc"));
+        Should.Throw<ShouldAssertException>(() =>
+            new StringBuilder("abc").ShouldBeEquivalentTo(new StringBuilder("xyz")));
+
+        new ReadOnlyMemory<int>([1]).ShouldBeEquivalentTo(new ReadOnlyMemory<int>([2]));
+        Should.Throw<ShouldAssertException>(() =>
+            new ReadOnlyMemory<int>([1]).ShouldBeEquivalentTo(new ReadOnlyMemory<int>([1, 2])));
     }
 }

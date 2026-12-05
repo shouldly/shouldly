@@ -145,6 +145,10 @@ internal sealed class EquivalencyComparison
                     CompareMembers(actual, expected, shape, declared.Actual, annotatedPath);
                     break;
 
+                case EquivalencyNodeKind.Opaque:
+                    AddDifference(EquivalencyDifferenceKind.OpaqueType, annotatedPath, expected, actual, GetDisplayName(TypeToName(shape.Type, declared.Expected)));
+                    break;
+
                 default:
                     var before = new Mark(_differences.Count, _equalByOwnEquality.Count);
                     var differingMembers = new List<string>();
@@ -206,7 +210,7 @@ internal sealed class EquivalencyComparison
     {
         // A provider with a closed set of shapes may have none for the actual collection. It is then taken for a
         // plain sequence, which is the stricter reading: its order is compared.
-        var actualShape = actual is IEnumerable ? _shapes.GetShape(actual.GetType(), actualDeclaredType) : null;
+        var actualShape = actual is string ? null : _shapes.GetShape(actual.GetType(), actualDeclaredType);
 
         // A string can be enumerated, and so can other values that are compared whole (a JsonArray), but none of
         // them is a collection: an empty string is not an empty dictionary.
@@ -226,9 +230,9 @@ internal sealed class EquivalencyComparison
         if (expected is Array { Rank: > 1 } || actual is Array { Rank: > 1 })
             CompareMultidimensionalArrays(actual, expected, elementTypes, path);
         else if (_options.IgnoreOrder || OrderIsIgnored(shape, actualShape))
-            CompareUnordered(actual, expected, elementTypes, path);
+            CompareUnordered(actual, expected, shape, actualShape, elementTypes, path);
         else
-            CompareSequences(actual, expected, elementTypes, path);
+            CompareSequences(actual, expected, shape, actualShape, elementTypes, path);
     }
 
     /// <summary>
@@ -249,16 +253,16 @@ internal sealed class EquivalencyComparison
             shape.Kind is EquivalencyNodeKind.Dictionary or EquivalencyNodeKind.Set;
     }
 
-    private void CompareSequences(object actual, object expected, DeclaredTypes elementType, List<string> path)
+    private void CompareSequences(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape? actualShape, DeclaredTypes elementType, List<string> path)
     {
-        if (actual is not IEnumerable actualEnumerable)
+        if (!TryGetActualElements(actual, actualShape, out var actualElements))
         {
             AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual);
             return;
         }
 
-        var expectedList = ((IEnumerable)expected).Cast<object?>().ToList();
-        var actualList = actualEnumerable.Cast<object?>().ToList();
+        var expectedList = shape.GetElements(expected).Cast<object?>().ToList();
+        var actualList = actualElements.Cast<object?>().ToList();
 
         if (actualList.Count != expectedList.Count)
         {
@@ -308,16 +312,16 @@ internal sealed class EquivalencyComparison
         }
     }
 
-    private void CompareUnordered(object actual, object expected, DeclaredTypes elementType, List<string> path)
+    private void CompareUnordered(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape? actualShape, DeclaredTypes elementType, List<string> path)
     {
-        if (actual is not IEnumerable actualEnumerable)
+        if (!TryGetActualElements(actual, actualShape, out var actualElements))
         {
             AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual);
             return;
         }
 
-        var expectedList = ((IEnumerable)expected).Cast<object?>().ToList();
-        var actualList = actualEnumerable.Cast<object?>().ToList();
+        var expectedList = shape.GetElements(expected).Cast<object?>().ToList();
+        var actualList = actualElements.Cast<object?>().ToList();
 
         if (actualList.Count != expectedList.Count)
         {
@@ -338,6 +342,23 @@ internal sealed class EquivalencyComparison
             if (matchOfExpected[i] < 0)
                 AddDifference(EquivalencyDifferenceKind.MissingElement, path, expectedList[i], actual);
         }
+    }
+
+    private static bool TryGetActualElements(object actual, EquivalencyTypeShape? actualShape, [NotNullWhen(true)] out IEnumerable? elements)
+    {
+        if (actualShape is { Kind: EquivalencyNodeKind.Sequence or EquivalencyNodeKind.Set or EquivalencyNodeKind.Dictionary })
+        {
+            elements = actualShape.GetElements(actual);
+            return true;
+        }
+
+        // A closed shape provider may have no shape for the actual collection (for example, a ReadOnlyMemory<T>
+        // or a LINQ iterator compared against an array); fall back to enumerating it directly.
+        if (actualShape is null && actual.TryGetEnumerable(out elements))
+            return true;
+
+        elements = null;
+        return false;
     }
 
     private void CompareDictionaries(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape actualShape, List<string> path)
@@ -552,7 +573,7 @@ internal sealed class EquivalencyComparison
             if (!_equalByOwnEquality.Contains(shape.Type))
                 _equalByOwnEquality.Add(shape.Type);
         }
-        else if (differingMembers.Count > 1 && !shape.IsRecord && !HasVacuousComparison(before) && ReadsAsAValue(actual, expected))
+        else if (differingMembers.Count > 1 && !shape.IsRecord && !HasUncomparableMember(before) && ReadsAsAValue(actual, expected))
         {
             _differences.RemoveRange(before.Differences, _differences.Count - before.Differences);
             _equalByOwnEquality.RemoveRange(before.Notes, _equalByOwnEquality.Count - before.Notes);
@@ -563,11 +584,11 @@ internal sealed class EquivalencyComparison
     /// <summary>How much had been recorded before a node's members were compared.</summary>
     private readonly record struct Mark(int Differences, int Notes);
 
-    private bool HasVacuousComparison(Mark before)
+    private bool HasUncomparableMember(Mark before)
     {
         for (var i = before.Differences; i < _differences.Count; i++)
         {
-            if (_differences[i].Kind == EquivalencyDifferenceKind.VacuousComparison)
+            if (_differences[i].Kind is EquivalencyDifferenceKind.VacuousComparison or EquivalencyDifferenceKind.OpaqueType)
                 return true;
         }
 

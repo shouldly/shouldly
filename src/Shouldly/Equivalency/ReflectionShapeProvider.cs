@@ -32,6 +32,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         Type? valueType = null;
         PropertyInfo? kvpKeyProperty = null;
         PropertyInfo? kvpValueProperty = null;
+        Func<object, IEnumerable>? elementsAccessor = null;
         IReadOnlyList<EquivalencyMemberShape> members = [];
         IReadOnlyList<EquivalencyMemberShape> allMembers = [];
 
@@ -65,7 +66,10 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             case EquivalencyNodeKind.Sequence:
                 elementType = type.IsArray
                     ? type.GetElementType()
-                    : FindGenericInterface(type, typeof(IEnumerable<>))?.GetGenericArguments()[0];
+                    : TypeExtensions.IsMemoryOrSequence(type)
+                        ? type.GetGenericArguments()[0]
+                        : FindGenericInterface(type, typeof(IEnumerable<>))?.GetGenericArguments()[0];
+                elementsAccessor = TypeExtensions.GetNonEnumerableElementsAccessor(type);
                 allMembers = CreateMembers(type);
                 members = CreateCollectionMembers(type, allMembers);
                 break;
@@ -76,7 +80,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         }
 
         var keepsAnOrder = kind is EquivalencyNodeKind.Dictionary or EquivalencyNodeKind.Set && Internals.UnorderedCollection.KeepsAnOrder(type);
-        return new ReflectionTypeShape(type, kind, keepsAnOrder, DefinesEquality(type), IsRecord(type), members, allMembers, elementType, keyType, valueType, kvpKeyProperty, kvpValueProperty);
+        return new ReflectionTypeShape(type, kind, keepsAnOrder, DefinesEquality(type), IsRecord(type), members, allMembers, elementType, keyType, valueType, kvpKeyProperty, kvpValueProperty, elementsAccessor);
     }
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
@@ -95,8 +99,11 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             || FindGenericInterfaceByName(type, "System.Collections.Generic.IReadOnlySet`1") != null)
             return EquivalencyNodeKind.Set;
 
-        if (typeof(IEnumerable).IsAssignableFrom(type))
+        if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
             return EquivalencyNodeKind.Sequence;
+
+        if (IsOpaqueFrameworkType(type))
+            return EquivalencyNodeKind.Opaque;
 
         if (DefinesEquality(type))
         {
@@ -245,11 +252,16 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         foreach (var source in sources)
         {
             foreach (var field in source.GetFields(bindingFlags))
+            {
+                if (IsByRefLike(field.FieldType))
+                    continue;
+
                 AddMember(field, field.DeclaringType);
+            }
 
             foreach (var property in source.GetProperties(bindingFlags))
             {
-                if (property.GetIndexParameters().Length != 0 || !property.CanRead)
+                if (property.GetIndexParameters().Length != 0 || !property.CanRead || IsByRefLike(property.PropertyType))
                     continue;
 
                 AddMember(property, property.DeclaringType);
@@ -323,6 +335,55 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         return false;
     }
 
+    /// <summary>
+    /// Framework types whose primary state is held behind indexers or methods rather than public properties, so
+    /// member-wise comparison would compare only metadata (Capacity, Length, Options, Headers) and silently pass
+    /// on differing contents, or throw on unsupported properties (such as Stream timeouts).
+    /// </summary>
+    private static bool IsOpaqueFrameworkType(Type type)
+    {
+        if (typeof(StringBuilder).IsAssignableFrom(type)
+            || typeof(Regex).IsAssignableFrom(type)
+            || typeof(TextWriter).IsAssignableFrom(type)
+            || typeof(TextReader).IsAssignableFrom(type)
+            || typeof(Stream).IsAssignableFrom(type))
+            return true;
+
+        // Matched by base-type name so Shouldly doesn't pull in System.Net.Http when the caller doesn't use it.
+        for (var current = type; current != null; current = current.BaseType)
+        {
+            if (current.FullName == "System.Net.Http.HttpContent")
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a member's type is a <c>ref struct</c> (including a <c>ref</c>-returning property whose element type
+    /// is a <c>ref struct</c>), which cannot be boxed by reflection and would throw <see cref="NotSupportedException"/>.
+    /// </summary>
+    private static bool IsByRefLike(Type type)
+    {
+        if (type.IsByRef)
+            type = type.GetElementType()!;
+
+#if NET8_0_OR_GREATER
+        return type.IsByRefLike;
+#else
+        if (type.FullName is "System.TypedReference" or "System.ArgIterator" or "System.RuntimeArgumentHandle")
+            return true;
+
+        foreach (var attribute in CustomAttributeData.GetCustomAttributes(type))
+        {
+            if (attribute.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute")
+                return true;
+        }
+
+        return false;
+#endif
+    }
+
     /// <summary>A type that ships with .NET itself, as opposed to one from the user or a third-party library.</summary>
     private static bool IsFrameworkType(Type type) =>
         type.Assembly.GetName().Name is { } name
@@ -334,6 +395,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         private readonly IReadOnlyList<EquivalencyMemberShape> _allMembers;
         private readonly PropertyInfo? _kvpKeyProperty;
         private readonly PropertyInfo? _kvpValueProperty;
+        private readonly Func<object, IEnumerable>? _elementsAccessor;
 
         public ReflectionTypeShape(
             Type type,
@@ -347,7 +409,8 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             Type? keyType,
             Type? valueType,
             PropertyInfo? kvpKeyProperty,
-            PropertyInfo? kvpValueProperty)
+            PropertyInfo? kvpValueProperty,
+            Func<object, IEnumerable>? elementsAccessor)
         {
             Type = type;
             Kind = kind;
@@ -361,6 +424,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             ValueType = valueType;
             _kvpKeyProperty = kvpKeyProperty;
             _kvpValueProperty = kvpValueProperty;
+            _elementsAccessor = elementsAccessor;
         }
 
         public override Type Type { get; }
@@ -408,6 +472,13 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             foreach (var pair in (IEnumerable)instance)
                 yield return new(_kvpKeyProperty.GetValue(pair), _kvpValueProperty.GetValue(pair));
         }
+
+        public override IEnumerable GetElements(object instance) =>
+            _elementsAccessor is not null
+                ? _elementsAccessor(instance)
+                : instance is IEnumerable enumerable
+                    ? enumerable
+                    : throw new InvalidOperationException($"Cannot enumerate elements of collection type {Type.FullName}.");
     }
 
     private sealed class ReflectionMemberShape : EquivalencyMemberShape

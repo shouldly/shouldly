@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Text;
+using System.Text.RegularExpressions;
 using Shouldly.Internals;
 using Shouldly.Internals.Failures;
 
@@ -52,6 +54,15 @@ public class ExplanationWordingTests
         ["reference equality, exception"] = (
             () => Explain(new InvalidOperationException("x"), new InvalidOperationException("x")),
             $"but they are different instances, and InvalidOperationException compares by reference; {UseEquivalentTo}"),
+        ["reference equality, opaque StringBuilder omits ShouldBeEquivalentTo advice"] = (
+            () => Explain(new StringBuilder("abc"), new StringBuilder("abc")),
+            "but they are different instances, and StringBuilder compares by reference"),
+        ["reference equality, opaque Regex omits ShouldBeEquivalentTo advice"] = (
+            () => Explain(new Regex("abc"), new Regex("abc")),
+            "but they are different instances, and Regex compares by reference"),
+        ["reference equality, opaque StringWriter omits ShouldBeEquivalentTo advice"] = (
+            () => Explain(Write("abc"), Write("abc")),
+            "but they are different instances, and StringWriter compares by reference"),
 
         // One type, with its own equality
         ["Equals override"] = (() => Explain(new Versioned("a", 1), new Versioned("a", 2)), "but Versioned.Equals returned false"),
@@ -87,6 +98,9 @@ public class ExplanationWordingTests
         ["record with a member that can't be read"] = (
             () => Explain(new Unreadable(1), new Unreadable(2)),
             "but Unreadable.Equals returned false"),
+        ["record with a ref struct property still explains other members"] = (
+            () => Explain(new WithSpanView("a", ["x"]), new WithSpanView("a", ["x"])),
+            $"but at Lines, they are different instances, and List<String> compares by reference; {UseEquivalentTo}"),
         // A tuple's items are compared by Shouldly's equality (#1429), so a collection item is walked and numbers
         // compare across types: what differs is found inside the item.
         ["tuple with a record element"] = (
@@ -192,6 +206,13 @@ public class ExplanationWordingTests
 
     private static string? Explain(object? actual, object? expected, Equality? equality = null) =>
         ExplanationWording.Explain((equality ?? Equality<object?>.Default).DifferencesBetween(actual, expected));
+
+    private static StringWriter Write(string text)
+    {
+        var writer = new StringWriter();
+        writer.Write(text);
+        return writer;
+    }
 
     private static int[] Numbers(int count, int? changedAt = null) =>
         [.. Enumerable.Range(0, count).Select(n => n == changedAt ? -1 : n)];
@@ -300,6 +321,12 @@ public class ExplanationWordingTests
         public int Secret => throw new InvalidOperationException($"{field} can't be read");
 
         public override string ToString() => "unreadable";
+    }
+
+    private sealed record WithSpanView(string Name, List<string> Lines)
+    {
+        public ReadOnlySpan<char> NameSpan => Name.AsSpan();
+        public override string ToString() => Name;
     }
 
     private sealed class NeverEqual<T> : IEqualityComparer<T>
