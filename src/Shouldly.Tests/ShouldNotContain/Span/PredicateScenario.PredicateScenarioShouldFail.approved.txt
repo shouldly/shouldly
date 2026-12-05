@@ -1,0 +1,9 @@
+target
+    should not contain an element satisfying the condition
+(_ > 2)
+    but
+[3, 4]
+    do
+
+Additional Info:
+    Some additional context
