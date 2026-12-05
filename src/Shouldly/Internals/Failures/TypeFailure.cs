@@ -13,7 +13,7 @@ sealed class TypeFailure(bool negated = false, [CallerMemberName] string name = 
 
     internal static string Word(Sentence sentence, object? expected)
     {
-        var actualType = sentence.Actual is { } actual ? CapturedSequence.Original(actual).GetType().FullName : null;
+        var actualType = TypeOf(sentence.Actual, expected)?.FullName;
 
         var actualString = sentence.SubjectShows(actualType) || sentence.Subject == "null" ? " not" : $"""
 
@@ -27,5 +27,18 @@ sealed class TypeFailure(bool negated = false, [CallerMemberName] string name = 
              {expected.ToStringAwesomely()}
                  but was{actualString}
              """;
+    }
+
+    // A union is checked by what it holds, so its message names the type of that, null for an empty union. Only when
+    // the check was of a type the union itself is, as a negated one that failed on it can be, is the union named.
+    private static Type? TypeOf(object? actual, object? expected)
+    {
+        if (actual is null)
+            return null;
+
+        actual = CapturedSequence.Original(actual);
+        return Unions.TryGetContents(actual, out var contents) && !(expected is Type type && type.IsInstanceOfType(actual))
+            ? contents?.GetType()
+            : actual.GetType();
     }
 }

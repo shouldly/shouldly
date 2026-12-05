@@ -1,0 +1,72 @@
+namespace Shouldly.Tests.ShouldBe;
+
+// A union is compared, and shown in a failure message, as what it holds, the way C# matches patterns on it. An
+// equality rule for the union's own type decides before that.
+public class UnionScenarios
+{
+    [Fact]
+    public void UnionScenarioShouldFail()
+    {
+        Pet pet = new Dog("Rex");
+        Verify.ShouldFail(() =>
+            pet.ShouldBe(new Dog("Fido"), "Some additional context"));
+    }
+
+    [Fact]
+    public void ValueTypeUnionShouldFail()
+    {
+        IdOrName id = 42;
+        Verify.ShouldFail(() =>
+            id.ShouldBe(43, "Some additional context"));
+    }
+
+    [Fact]
+    public void EmptyUnionShouldFail()
+    {
+        Pet pet = default;
+        Verify.ShouldFail(() =>
+            pet.ShouldBe(new Dog("Rex"), "Some additional context"));
+    }
+
+    [Fact]
+    public void ShouldPassForUnionsHoldingEqualValues()
+    {
+        Pet pet = new Dog("Rex");
+        pet.ShouldBe(new Dog("Rex"));
+        default(Pet).ShouldBe(default(Pet));
+    }
+
+    [Fact]
+    public void ShouldPassAgainstWhatItHolds()
+    {
+        object pet = (Pet)new Dog("Rex");
+        pet.ShouldBe(new Dog("Rex"));
+        new Dog("Rex").ShouldBe<object>(pet);
+    }
+
+    [Fact]
+    public void ShouldCompareWhatItHoldsByShouldlysRules()
+    {
+        // Numbers of different types compare by value, as they do outside a union.
+        object id = (IdOrName)42;
+        id.ShouldBe(42L);
+    }
+
+    [Fact]
+    public void ShouldPassForAHandWrittenUnionComparedByWhatItHolds() =>
+        new Outcome("done").ShouldBe(new Outcome("done"));
+
+    [Fact]
+    public void ShouldPassForSequencesOfUnions()
+    {
+        List<Pet> pets = [new Dog("Rex"), new Cat("Tom")];
+        pets.ShouldBe([new Dog("Rex"), new Cat("Tom")]);
+    }
+
+    [Fact]
+    public void ShouldLetARuleForTheUnionDecide()
+    {
+        Label label = "ABC";
+        label.ShouldBe("abc");
+    }
+}

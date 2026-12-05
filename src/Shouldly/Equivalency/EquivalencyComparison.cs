@@ -100,6 +100,20 @@ internal sealed class EquivalencyComparison
             return;
         }
 
+        // A union is compared by what it holds, as C# matches patterns on it and as ShouldBe compares it. What its
+        // member or element declares is the union, which says nothing of the type of what it holds.
+        var actualIsUnion = Unions.TryGetContents(actual, out var actualContents);
+        var expectedIsUnion = Unions.TryGetContents(expected, out var expectedContents);
+        if (actualIsUnion || expectedIsUnion)
+        {
+            CompareNodes(
+                actualIsUnion ? actualContents : actual,
+                expectedIsUnion ? expectedContents : expected,
+                new(actualIsUnion ? null : declared.Actual, expectedIsUnion ? null : declared.Expected),
+                path);
+            return;
+        }
+
         // The expected value's own type decides how the node is compared and which members are selected, so a
         // member or element declared as a base type or an interface is compared by all that the value has.
         var shape = ShapeOf(expected, declared.Expected, path);

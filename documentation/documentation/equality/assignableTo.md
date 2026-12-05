@@ -20,3 +20,16 @@ Simpsons.Pet
 Simpsons.Person
 ```
 <!-- endInclude -->
+
+## Union types
+
+A C# 15 union is assignable to a type when what it holds is, as a type pattern on it tests, or when the union itself is. When the check matches what the union holds, `ShouldBeAssignableTo` returns that:
+
+```cs
+Pet pet = new Cat("Tom");
+pet.ShouldBeAssignableTo<Cat>()!.Name.ShouldBe("Tom"); // passes
+pet.ShouldBeAssignableTo<IEquatable<Cat>>();           // passes
+pet.ShouldNotBeAssignableTo<Cat>();                    // fails
+```
+
+See [union types in `ShouldBe`](shouldBe.md#union-types).

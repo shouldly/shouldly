@@ -1,0 +1,11 @@
+Comparing object equivalence, at path:
+owner [Shouldly.Tests.ShouldBeEquivalentTo.UnionScenario+Owner]
+    Pet
+
+    Expected value to be
+Dog { Name = Rex }
+    but was
+null
+
+Additional Info:
+    Some additional context

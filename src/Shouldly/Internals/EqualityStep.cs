@@ -36,7 +36,8 @@ readonly struct EqualityStep
 
     /// <summary>
     /// The step that compares two values that are neither null nor the same instance, in the order Shouldly takes
-    /// them: an equality rule, then JSON, a string, a number, a collection, a tuple, and last the type's own equality.
+    /// them: an equality rule, then JSON, a union, a string, a number, a collection, a tuple, and last the type's own
+    /// equality.
     /// </summary>
     public static EqualityStep For(object expected, object actual) =>
         // A registered equality rule decides before anything else, so a value it covers is never walked.
@@ -56,6 +57,11 @@ readonly struct EqualityStep
     /// </summary>
     public static EqualityStep Structural(object expected, object actual)
     {
+        // A union is compared by what it holds, as C# matches patterns on it. An equality rule for the union's own type
+        // has decided before this, and one for what it holds decides when that is compared.
+        if (Unions.IsUnion(expected) || Unions.IsUnion(actual))
+            return new(EqualityStepKind.Union);
+
         // Strings are compared with their own Equals rather than walked as sequences of characters.
         if (expected is string && actual is string)
             return new(EqualityStepKind.String);
@@ -93,6 +99,12 @@ enum EqualityStepKind
 
     /// <summary>Two System.Text.Json values, compared as JSON.</summary>
     Json,
+
+    /// <summary>
+    /// A union and another value: what the union holds, compared with the other value, or with what that holds when it is
+    /// a union too.
+    /// </summary>
+    Union,
 
     /// <summary>Two strings, compared ordinally.</summary>
     String,

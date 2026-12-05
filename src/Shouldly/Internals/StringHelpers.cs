@@ -9,6 +9,10 @@ static class StringHelpers
         if (NullEquivalence.IsNull(value))
             return "null";
 
+        // A union reads as what it holds, as C# matches patterns on it.
+        if (Unions.TryGetContents(value, out var contents))
+            return contents.ToStringAwesomely();
+
         if (value is string)
             return "\"" + value + "\"";
 
