@@ -20,6 +20,9 @@ public class RefStructMemberScenario
         ex.Message.ShouldContain("Text");
     }
 
+#if NET8_0_OR_GREATER
+    // .NET Framework's RuntimeMethodInfo.Invoke throws NotSupportedException for ByRef return values;
+    // .NET Core 2.1+ / .NET 8+ supports invoking ref-returning getters via reflection.
     [Fact]
     public void ShouldStillCompareRegularRefReturningProperties()
     {
@@ -30,6 +33,7 @@ public class RefStructMemberScenario
             actual.ShouldBeEquivalentTo(new WithRefInt(20)));
         ex.Message.ShouldContain("Value");
     }
+#endif
 
     [Fact]
     public void ShouldFailVacuousGuardWhenOnlyPublicMembersAreRefStructs()
@@ -85,11 +89,13 @@ public class RefStructMemberScenario
         public int Value { get; } = value;
     }
 
+#if NET8_0_OR_GREATER
     private sealed class WithRefInt(int value)
     {
         private int _value = value;
         public ref int Value => ref _value;
     }
+#endif
 
     private sealed class SpanOnlyView(byte[] data)
     {
