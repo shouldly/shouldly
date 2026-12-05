@@ -6,4 +6,6 @@ timeSpan
 02:06:00
     but was
 01:00:00
+    which differs by
+01:06:00
 ```

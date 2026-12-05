@@ -20,17 +20,35 @@ static class WithinWording
         var tolerance = toleranceValue.ToStringAwesomely();
         var expected = expectedValue.ToStringAwesomely();
         var actualValue = sentence.ActualText;
-        string actual;
-        if (subject == actualValue)
+        var distance = DistanceBetween(sentence.Actual, expectedValue)?.ToStringAwesomely();
+        string closing;
+        if (!sentence.SubjectShows(actualValue))
         {
-            actual = " not";
+            closing = $"""
+                           but was
+                       {actualValue}
+                       """;
+            if (distance is not null)
+            {
+                closing += $"""
+
+                                 which differs by
+                             {distance}
+                             """;
+            }
+        }
+        else if (distance is not null)
+        {
+            // The subject already reads as the actual value, so how far it was from expected stands in for repeating
+            // it, and reads as well whether or not the assertion was negated.
+            closing = $"""
+                           but differs by
+                       {distance}
+                       """;
         }
         else
         {
-            actual = $"""
-
-                      {actualValue}
-                      """;
+            closing = "    but was not";
         }
 
         var negated = sentence.Negated ? "not " : string.Empty;
@@ -42,7 +60,7 @@ static class WithinWording
              {tolerance}
                  of
              {expected}
-                 but was{actual}
+             {closing}
              """;
 
         var differences = (equality ?? Equality<object?>.Default).DifferencesBetween(sentence.Actual, expectedValue);
@@ -61,6 +79,37 @@ static class WithinWording
         }
 
         return message;
+    }
+
+    /// <summary>
+    /// How far apart two dates, times or durations are, as the assertion measured it against a <see cref="TimeSpan"/>
+    /// tolerance: the length of their difference, whichever is later. It reads in the tolerance's own terms, which
+    /// two values such as <c>2000-06-01T00:00:00</c> and <c>2000-06-01T01:00:01</c> don't make easy to work out.
+    /// Null for any other pair, and for two durations too far apart for a <see cref="TimeSpan"/> to hold.
+    /// </summary>
+    /// <remarks>
+    /// Two numbers aren't given one. Their difference can mostly be read off the values, and two doubles or floats
+    /// differ by more digits than either has (3.24d and 3.14159d by 0.09841000000000033d), formatted differently on
+    /// .NET Framework than on .NET.
+    /// </remarks>
+    static TimeSpan? DistanceBetween(object? actual, object? expected)
+    {
+        try
+        {
+            return (actual, expected) switch
+            {
+                (DateTime actualTime, DateTime expectedTime) => (actualTime - expectedTime).Duration(),
+                (DateTimeOffset actualTime, DateTimeOffset expectedTime) => (actualTime - expectedTime).Duration(),
+                (TimeSpan actualSpan, TimeSpan expectedSpan) => (actualSpan - expectedSpan).Duration(),
+                _ => null
+            };
+        }
+        catch (OverflowException)
+        {
+            // Only two durations can be this far apart: their difference, or its length, is longer than
+            // TimeSpan.MaxValue.
+            return null;
+        }
     }
 
     /// <summary>
