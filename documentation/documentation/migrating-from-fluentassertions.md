@@ -381,6 +381,26 @@ actual.ShouldBeEquivalentTo(expected, new EquivalencyOptions
   the graph.
 - `IgnoreOrder` makes sequences compare order-insensitively; sets and dictionaries are already
   compared unordered/by key.
+- `UseEquality<T>(...)` is the counterpart to FA's `.Using<T>(...).WhenTypeIs<T>()`,
+  `.Using(IEqualityComparer<T>)` and `.ComparingByValue<T>()`: it decides how two values of a type
+  and its subtypes are compared, in this assertion only. It takes a function that returns whether
+  the two are equal, rather than an action that asserts, or an `IEqualityComparer<T>`. For
+  `ComparingByValue<T>()`, pass `(expected, actual) => expected.Equals(actual)`. It returns the
+  options, so calls chain. See
+  [Deciding equality for one comparison](equality/equivalentTo.md#deciding-equality-for-one-comparison).
+
+```csharp
+// FluentAssertions
+order.Should().BeEquivalentTo(expectedOrder, options => options
+    .Using<DateTime>(ctx => ctx.Subject.Should().BeCloseTo(ctx.Expectation, TimeSpan.FromSeconds(1)))
+    .WhenTypeIs<DateTime>()
+    .Using(StringComparer.OrdinalIgnoreCase));
+
+// Shouldly
+order.ShouldBeEquivalentTo(expectedOrder, new EquivalencyOptions()
+    .UseEquality<DateTime>((expected, actual) => (expected - actual).Duration() <= TimeSpan.FromSeconds(1))
+    .UseEquality(StringComparer.OrdinalIgnoreCase));
+```
 
 ### What still differs from FA
 
@@ -396,14 +416,16 @@ actual.ShouldBeEquivalentTo(expected, new EquivalencyOptions
   type.
 - **Different enum types are not equivalent**, even when their underlying values are equal.
 - **Cyclic graphs are compared without configuration, and recursion depth is unbounded.**
-- **Comparers and tolerances** — a fluent `.WithAutoConversion()` switch, `.Using<T>(...)` custom
-  comparers, or approximate numeric/`DateTime` matching — are not exposed as options yet. Numeric
-  *leaves* are auto-converted across kinds, so `int` `5` is equivalent to `long` `5` or `double`
-  `5.0`. What FA's global `ComparingByValue<T>()` and `Using<T>(...)` do for a type, an
+- **Comparers and tolerances are chosen by type, not by member.** `UseEquality<T>` applies to every
+  value of its type in the graph. There is no counterpart to FA's `.When(info => info.Path == ...)`,
+  which applies a comparison to one member only. There is no `.WithAutoConversion()` switch either:
+  numeric *leaves* are auto-converted across kinds, so `int` `5` is equivalent to `long` `5` or
+  `double` `5.0`. What FA's global `ComparingByValue<T>()` and `Using<T>(...)` do for every
+  assertion, a registered
   [equality rule](equality/shouldBe.md#equality-rules-in-shouldbeequivalentto) does:
   `ShouldlyConfiguration.UseEquality<T>(...)` applies to every assertion, in every test.
 
-For the rare test that needs an FA feature with no counterpart today (custom comparison rules,
+For the rare test that needs an FA feature with no counterpart today (a comparison for one member,
 member selection by predicate), assert the members individually with
 [`ShouldSatisfy`](satisfyAllConditions.md) so you still get every failure at once, or keep a
 dedicated equivalence library for those cases.
@@ -476,7 +498,8 @@ expression and isn't trimming/AOT-safe. Prefer `ShouldSatisfy` or `Should.Satisf
 | FluentAssertions | Shouldly today |
 |---|---|
 | `BeEquivalentTo(…).Excluding(…)` | `ShouldBeEquivalentTo(…, new EquivalencyOptions { MembersToIgnore = { … } })` |
-| `BeEquivalentTo(…)` with custom comparers / `.WithAutoConversion` | No fluent equivalent yet; assert members with `ShouldSatisfy`, or use an anonymous-type subset ([see above](#object-equivalence-shouldbeequivalentto)) |
+| `BeEquivalentTo(…)` with `.Using<T>(…).WhenTypeIs<T>()` / `.Using(comparer)` | `ShouldBeEquivalentTo(…, new EquivalencyOptions().UseEquality<T>(…))` ([see above](#options)) |
+| `BeEquivalentTo(…)` with a comparison for one member (`.When(…)`) / `.WithAutoConversion` | No fluent equivalent yet; assert members with `ShouldSatisfy`, or use an anonymous-type subset ([see above](#object-equivalence-shouldbeequivalentto)) |
 | `.WithMessage("x*")` | `ex.Message.ShouldContain("x")` or `ShouldMatch(regex)` |
 | `AssertionScope` | `ShouldSatisfy` or `Should.Satisfy` |
 | `.And` / `.Which` chaining | Separate statements, or use the value a `Should…` returns |

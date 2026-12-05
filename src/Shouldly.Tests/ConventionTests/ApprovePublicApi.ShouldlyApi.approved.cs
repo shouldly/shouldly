@@ -29,6 +29,8 @@ namespace Shouldly
         public EquivalencyOptions() { }
         public bool IgnoreOrder { get; set; }
         public System.Collections.Generic.ICollection<string> MembersToIgnore { get; }
+        public Shouldly.EquivalencyOptions UseEquality<T>(System.Collections.Generic.IEqualityComparer<T> comparer) { }
+        public Shouldly.EquivalencyOptions UseEquality<T>(System.Func<T, T, bool> equal) { }
     }
     public enum EscapeStyle
     {

@@ -33,7 +33,10 @@ public static partial class ObjectGraphTestExtensions
 
     /// <summary>
     /// Asserts that an object is equivalent to another object, using the supplied
-    /// <paramref name="options"/> to customize the comparison.
+    /// <paramref name="options"/> to customize the comparison: to compare collections in any order, skip members,
+    /// or decide for this comparison how values of a type are compared
+    /// (<see cref="EquivalencyOptions.UseEquality{T}(Func{T, T, bool})"/>), before any rule registered with
+    /// <see cref="ShouldlyConfiguration.UseEquality{T}(Func{T, T, bool})"/>.
     /// </summary>
     public static void ShouldBeEquivalentTo(
         [NotNullIfNotNull(nameof(expected))] this object? actual,
