@@ -1,5 +1,7 @@
 # ShouldBe
 
+Strings and collections have pages of their own: [String ShouldBe](../string/shouldBe.md) shows how a string difference is reported, and [Enumerable ShouldBe](../enumerable/shouldBe.md) covers comparing dictionaries and sets.
+
 
 ## Objects
 
