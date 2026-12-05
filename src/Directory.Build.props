@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <LangVersion>14</LangVersion>
+    <LangVersion>15</LangVersion>
     <Nullable>enable</Nullable>
     <Version>5.0.0-preview.3</Version>
     <AnalysisLevel>5</AnalysisLevel>
