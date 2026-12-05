@@ -3,7 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="DiffEngine" Version="20.8.2" />
+    <PackageVersion Include="DiffEngine" Version="21.2.2" />
     <PackageVersion Include="DotNet.ReproducibleBuilds" Version="2.0.5" />
     <PackageVersion Include="EmptyFiles" Version="8.20.1" />
     <PackageVersion Include="FluentAssertions" Version="7.2.0" />
