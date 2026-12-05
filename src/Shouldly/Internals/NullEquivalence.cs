@@ -5,10 +5,12 @@ using System.Collections.Immutable;
 namespace Shouldly.Internals;
 
 /// <summary>
-/// The values Shouldly treats as null: <c>null</c> itself and a default <c>ImmutableArray&lt;T&gt;</c>. A default
-/// <c>ImmutableArray&lt;T&gt;</c> is a struct wrapping a null array. Boxed, it isn't null, but enumerating it throws
-/// <see cref="InvalidOperationException"/>, so code that checks for null and then enumerates fails on it. Comparing,
-/// formatting and walking values through this class makes it behave like a null collection instead (issue #1406).
+/// The values Shouldly treats as null: <c>null</c> itself, a default <c>ImmutableArray&lt;T&gt;</c> and an empty
+/// union. A default <c>ImmutableArray&lt;T&gt;</c> is a struct wrapping a null array. Boxed, it isn't null, but
+/// enumerating it throws <see cref="InvalidOperationException"/>, so code that checks for null and then enumerates
+/// fails on it. Comparing, formatting and walking values through this class makes it behave like a null collection
+/// instead (issue #1406). A union that holds nothing matches the <c>null</c> pattern in C#, so it is null here too
+/// (see <see cref="Unions"/>).
 /// </summary>
 static class NullEquivalence
 {
@@ -20,18 +22,18 @@ static class NullEquivalence
 #endif
 
     /// <summary>
-    /// Whether <paramref name="value"/> is <c>null</c> or a default <c>ImmutableArray&lt;T&gt;</c>.
+    /// Whether <paramref name="value"/> is <c>null</c>, a default <c>ImmutableArray&lt;T&gt;</c> or an empty union.
     /// </summary>
     public static bool IsNull([NotNullWhen(false)] object? value) =>
-        value is null || IsDefaultImmutableArray(value);
+        value is null || IsDefaultImmutableArray(value) || Unions.IsEmpty(value);
 
     /// <summary>
-    /// <c>null</c> when <paramref name="value"/> is a default <c>ImmutableArray&lt;T&gt;</c>; otherwise
-    /// <paramref name="value"/>.
+    /// <c>null</c> when <paramref name="value"/> is a default <c>ImmutableArray&lt;T&gt;</c> or an empty union;
+    /// otherwise <paramref name="value"/>.
     /// </summary>
     public static T? Normalize<T>(T? value)
         where T : class =>
-        IsDefaultImmutableArray(value) ? null : value;
+        IsDefaultImmutableArray(value) || Unions.IsEmpty(value) ? null : value;
 
     private static bool IsDefaultImmutableArray(object? value)
     {

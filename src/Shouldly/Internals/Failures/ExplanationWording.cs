@@ -112,6 +112,10 @@ static class ExplanationWording
             case EqualityStepKind.Rule:
                 return new(ByRule(differences.Step.Value.RuleType!));
 
+            // A union is compared by what it holds, so that is where the difference is.
+            case EqualityStepKind.Union:
+                return ByShouldlyEquality(Unions.Unwrap(actual), Unions.Unwrap(expected), depth + 1);
+
             case EqualityStepKind.UnorderedCollection:
                 return differences.Unordered is { } unordered ? InUnordered(unordered, depth + 1) : null;
 
@@ -160,6 +164,10 @@ static class ExplanationWording
     /// </summary>
     private static Finding ByTheirOwnEquality(object actual, object expected, int depth)
     {
+        // A union member of a record: what the unions hold is where they differ.
+        if (Unions.IsUnion(actual) || Unions.IsUnion(expected))
+            return ByShouldlyEquality(Unions.Unwrap(actual), Unions.Unwrap(expected), depth + 1) ?? new(Differ(actual, expected));
+
         var actualType = TypeOf(actual);
         var expectedType = TypeOf(expected);
         var equalsDeclaredBy = OverriddenEquals.DeclaringType(CapturedSequence.Original(expected));

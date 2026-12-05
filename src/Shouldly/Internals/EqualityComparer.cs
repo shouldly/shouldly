@@ -78,6 +78,9 @@ class EqualityComparer<T> : IEqualityComparer<T>
             case EqualityStepKind.Json:
                 return step.Verdict;
 
+            case EqualityStepKind.Union:
+                return ItemComparer.Equals(Unions.Unwrap(x), Unions.Unwrap(y));
+
             case EqualityStepKind.String:
                 return string.Equals((string)(object)x, (string)(object)y);
 

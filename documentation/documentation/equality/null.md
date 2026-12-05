@@ -132,3 +132,15 @@ nullableValue.ShouldNotBeNull().IntProperty
 41
 ```
 <!-- endInclude -->
+
+## Union types
+
+A C# 15 union that holds nothing counts as null, just as the `null` pattern matches it:
+
+```cs
+Pet? pet = default(Pet);
+pet.ShouldBeNull();    // passes
+pet.ShouldNotBeNull(); // fails
+```
+
+See [union types in `ShouldBe`](shouldBe.md#union-types).

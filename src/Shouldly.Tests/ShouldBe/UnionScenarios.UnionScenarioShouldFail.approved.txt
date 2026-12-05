@@ -1,0 +1,8 @@
+pet
+    should be
+Dog { Name = Fido }
+    but was
+Dog { Name = Rex }
+
+Additional Info:
+    Some additional context
