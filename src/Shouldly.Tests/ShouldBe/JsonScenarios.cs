@@ -155,6 +155,18 @@ public class JsonScenarios
         Wrapped(new[] { 1 }).ShouldNotBe(Element("""{"a":1}"""));
     }
 
+    // What it wraps may nest deeper than a parser allows by default, as an element read with a higher MaxDepth can.
+    [Fact]
+    public void AJsonValueWrappingDeeplyNestedJsonIsComparedAsItsJson()
+    {
+        var nested = new string('[', 65) + new string(']', 65);
+        var options = new JsonDocumentOptions { MaxDepth = 200 };
+        JsonElement Read(string json) => JsonDocument.Parse(json, options).RootElement.Clone();
+
+        Wrapped(new[] { Read(nested) }).ShouldBe(Read($"[{nested}]"));
+        Wrapped(new[] { Read(nested) }).ShouldNotBe(Read($"[[{nested}]]"));
+    }
+
     private static object Wrapped<T>(T value) => JsonValue.Create(value)!;
 
     // A JsonElement may repeat a property name, which JsonObject cannot hold; comparing it against a JsonNode

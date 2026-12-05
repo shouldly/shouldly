@@ -114,13 +114,14 @@ static class JsonValues
     }
 
     // A JsonValue can wrap a .NET array or object, such as JsonValue.Create(new[] { 1 }), which is the JSON [1] but
-    // no JsonArray. It is read as the JSON it writes.
+    // no JsonArray. It is read as the JSON it writes, which may nest deeper than a parser allows by default: a wrapped
+    // JsonElement is written whole, however deep whatever read it allowed it to be.
     private static bool SameWrappedValue(JsonNode node, JsonElement element)
     {
         if (node is not JsonValue)
             return false;
 
-        using var document = JsonDocument.Parse(node.ToJsonString());
+        using var document = JsonDocument.Parse(node.ToJsonString(), new JsonDocumentOptions { MaxDepth = int.MaxValue });
         return SameElement(document.RootElement, element);
     }
 

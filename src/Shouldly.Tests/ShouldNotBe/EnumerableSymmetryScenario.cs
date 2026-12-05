@@ -23,6 +23,28 @@ public class EnumerableSymmetryScenario
             numbers.ShouldNotBe([3, 1, 2], ignoreOrder: true, "Some additional context"));
     }
 
+    // The two matched, so the message has nothing to pair up, and asks the caller's comparer nothing more.
+    [Fact]
+    public void IgnoreOrderFailureDoesNotAskTheComparerAgain()
+    {
+        var comparer = new AsksEachPairOnce();
+
+        var ex = Should.Throw<ShouldAssertException>(() =>
+            new[] { 1, 2 }.ShouldNotBe([2, 1], comparer, ignoreOrder: true));
+
+        ex.Message.ShouldContain("(using a custom comparer)");
+    }
+
+    private sealed class AsksEachPairOnce : IEqualityComparer<int>
+    {
+        private readonly HashSet<(int, int)> _asked = [];
+
+        public bool Equals(int x, int y) =>
+            _asked.Add((x, y)) ? x == y : throw new InvalidOperationException($"Asked about ({x}, {y}) twice.");
+
+        public int GetHashCode(int obj) => obj;
+    }
+
     [Fact]
     public void ComparerWithAndWithoutIgnoreOrder()
     {
