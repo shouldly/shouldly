@@ -85,6 +85,37 @@ System.DivideByZeroException
 ```
 <!-- endInclude -->
 
+## ShouldNotThrowAsync specific exception
+
+`ShouldNotThrowAsync<TException>` is the async counterpart of `ShouldNotThrow<TException>`. The task fails the assertion only when it throws `TException` (or a type derived from it). Exceptions of other types are not caught and will propagate to the caller. That includes the `TaskCanceledException` of a cancelled task, unless `TException` covers it.
+
+<!-- snippet: ShouldNotThrowExamples.ShouldNotThrowAsyncSpecificException.codeSample.approved.cs -->
+<a id='snippet-ShouldNotThrowExamples.ShouldNotThrowAsyncSpecificException.codeSample.approved.cs'></a>
+```cs
+var homer = new Person { Name = "Homer", Salary = 30000 };
+var denominator = 0;
+async Task payBonusAsync()
+                {
+                    await Task.Yield();
+                    homer.Salary += homer.Salary / denominator;
+                }
+await Should.NotThrowAsync<DivideByZeroException>(() => payBonusAsync());
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldNotThrowExamples.ShouldNotThrowAsyncSpecificException.codeSample.approved.cs#L1-L8' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldNotThrowExamples.ShouldNotThrowAsyncSpecificException.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldNotThrowExamples.ShouldNotThrowAsyncSpecificException.exceptionText.approved.txt -->
+```
+`payBonusAsync()`
+    should not throw
+System.DivideByZeroException
+    but did, with message
+"Attempted to divide by zero."
+```
+<!-- endInclude -->
+
 ## ShouldNotThrowFunc
 
 <!-- snippet: ShouldNotThrowExamples.ShouldNotThrowFunc.codeSample.approved.cs -->
