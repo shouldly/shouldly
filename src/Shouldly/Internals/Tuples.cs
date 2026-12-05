@@ -25,23 +25,35 @@ static class Tuples
     /// <summary>
     /// Whether values of <paramref name="type"/> are compared item by item by <see cref="TryEquals"/>.
     /// </summary>
-    public static bool ComparesItemByItem(Type type) => FindDefinition(type) is not null;
+    public static bool ComparesItemByItem(Type type) => type == typeof(DictionaryEntry) || FindDefinition(type) is not null;
 
     /// <summary>
-    /// Whether <paramref name="expected"/> and <paramref name="actual"/> are tuples of one kind and arity, which
-    /// <see cref="TryEquals"/> compares item by item.
+    /// Whether <paramref name="expected"/> and <paramref name="actual"/> are tuples or key/value entries of one kind
+    /// and arity, which <see cref="TryEquals"/> compares item by item. A <see cref="DictionaryEntry"/> and a
+    /// <see cref="KeyValuePair{TKey, TValue}"/> are both key/value entries, so a <see cref="Hashtable"/> matches a
+    /// generic dictionary.
     /// </summary>
-    public static bool AreComparedItemByItem(object expected, object actual) => FindBoth(expected, actual) is not null;
+    public static bool AreComparedItemByItem(object expected, object actual) =>
+        (IsKeyValuePair(expected) && IsKeyValuePair(actual)) || FindBoth(expected, actual) is not null;
 
     /// <summary>
-    /// When <paramref name="expected"/> and <paramref name="actual"/> are both tuples of one kind and arity (both
-    /// <see cref="KeyValuePair{TKey, TValue}"/>s, both two-item <see cref="ValueTuple{T1, T2}"/>s, and so on),
+    /// When <paramref name="expected"/> and <paramref name="actual"/> are both key/value entries
+    /// (<see cref="KeyValuePair{TKey, TValue}"/> or <see cref="DictionaryEntry"/>) or both tuples of one kind and
+    /// arity (both two-item <see cref="ValueTuple{T1, T2}"/>s, and so on),
     /// sets <paramref name="result"/> to whether each of their items is equal and returns <c>true</c>.
     /// Each item is compared with <paramref name="elementComparer"/>, as an element of a sequence held as objects is,
     /// so what decides is what the item's runtime type defines. <c>Equals</c> is called on the expected item.
     /// </summary>
     public static bool TryEquals(object expected, object actual, IEqualityComparer<object?> elementComparer, out bool result)
     {
+        if (TryDeconstructKeyValuePair(expected, out var expectedKey, out var expectedValue) &&
+            TryDeconstructKeyValuePair(actual, out var actualKey, out var actualValue))
+        {
+            result = elementComparer.Equals(expectedKey, actualKey) &&
+                     elementComparer.Equals(expectedValue, actualValue);
+            return true;
+        }
+
         if (FindBoth(expected, actual) is not var (expectedAccessors, actualAccessors))
         {
             result = false;
@@ -72,6 +84,29 @@ static class Tuples
     {
         name = null;
         expectedComponent = actualComponent = null;
+
+        if (TryDeconstructKeyValuePair(expected, out var expectedKey, out var expectedValue) &&
+            TryDeconstructKeyValuePair(actual, out var actualKey, out var actualValue))
+        {
+            if (!elementComparer.Equals(expectedKey, actualKey))
+            {
+                name = nameof(DictionaryEntry.Key);
+                expectedComponent = expectedKey;
+                actualComponent = actualKey;
+                return true;
+            }
+
+            if (!elementComparer.Equals(expectedValue, actualValue))
+            {
+                name = nameof(DictionaryEntry.Value);
+                expectedComponent = expectedValue;
+                actualComponent = actualValue;
+                return true;
+            }
+
+            return false;
+        }
+
         if (FindBoth(expected, actual) is not var (expectedAccessors, actualAccessors))
             return false;
 
@@ -92,10 +127,18 @@ static class Tuples
     }
 
     /// <summary>
-    /// When <paramref name="pair"/> is a <see cref="KeyValuePair{TKey, TValue}"/>, gives its key and its value.
+    /// When <paramref name="pair"/> is a <see cref="DictionaryEntry"/> or <see cref="KeyValuePair{TKey, TValue}"/>,
+    /// gives its key and its value.
     /// </summary>
     public static bool TryDeconstructKeyValuePair(object pair, out object? key, out object? value)
     {
+        if (pair is DictionaryEntry entry)
+        {
+            key = entry.Key;
+            value = entry.Value;
+            return true;
+        }
+
         if (FindKeyValuePair(pair) is not { } accessors)
         {
             key = value = null;
@@ -108,13 +151,16 @@ static class Tuples
     }
 
     /// <summary>
-    /// Whether two <see cref="KeyValuePair{TKey, TValue}"/>s have equal keys, compared as <see cref="TryEquals"/>
-    /// compares them. False when either isn't a pair.
+    /// Whether two key/value entries (<see cref="KeyValuePair{TKey, TValue}"/> or <see cref="DictionaryEntry"/>) have
+    /// equal keys, compared as <see cref="TryEquals"/> compares them. False when either isn't a pair.
     /// </summary>
     public static bool KeysEqual(object expected, object actual, IEqualityComparer<object?> elementComparer) =>
-        FindKeyValuePair(expected) is { } expectedAccessors &&
-        FindKeyValuePair(actual) is { } actualAccessors &&
-        ItemEquals(expectedAccessors.Items[0], actualAccessors.Items[0], expected, actual, elementComparer);
+        TryDeconstructKeyValuePair(expected, out var expectedKey, out _) &&
+        TryDeconstructKeyValuePair(actual, out var actualKey, out _) &&
+        elementComparer.Equals(expectedKey, actualKey);
+
+    private static bool IsKeyValuePair(object value) =>
+        value is DictionaryEntry || FindKeyValuePair(value) is not null;
 
     private static Accessors? FindKeyValuePair(object value) =>
         Find(value) is { } accessors && accessors.Definition == typeof(KeyValuePair<,>) ? accessors : null;

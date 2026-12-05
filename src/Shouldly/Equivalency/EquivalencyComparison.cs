@@ -630,13 +630,17 @@ internal sealed class EquivalencyComparison
 
     private static bool LeafEquals(object actual, object expected)
     {
+        if (ReferenceEquals(actual, expected))
+            return true;
+
         // Two numbers are compared as ShouldBe compares them, whatever their types (see Numbers).
         if (Numbers.IsNumber(actual) && Numbers.IsNumber(expected))
             return Numbers.Equal(expected, actual);
 
-        // Equals is called on the expected value, as in ShouldBe (see Equality), so a broken Equals on the value
-        // under test can't make the comparison pass.
-        return expected.Equals(actual);
+        // Leaves are compared as single values (never walked as sequences, e.g. string vs char[] or
+        // JsonArray vs List<JsonNode>), using the same OwnEquality chain as ShouldBe (IEquatable<U>,
+        // Equals override, IComparable<U>, IComparable, object.Equals), called on expected (#1076).
+        return Internals.EqualityComparer<object?>.OwnEquality(expected, actual);
     }
 
     /// <summary>

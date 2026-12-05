@@ -1,3 +1,5 @@
+using System.Collections;
+
 namespace Shouldly.Tests.ShouldBeSubsetOf;
 
 /// <summary>
@@ -64,5 +66,68 @@ public class ShouldBeEqualityScenario
     {
         Verify.ShouldFail(() =>
             new object[] { 1, 2L, 3 }.ShouldBeSubsetOf([1L, 2], "Some additional context"));
+    }
+
+    // Must not short-circuit via actual.Equals(expected): a broken Equals on actual cannot make a subset check pass (#1076).
+    [Fact]
+    public void DoesNotTrustActualEquals()
+    {
+        var actual = new AlwaysEqualSequence<int>([1, 2]);
+        var expected = new[] { 99 };
+
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBeSubsetOf(expected));
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBeSubsetOf(expected, EqualityComparer<int>.Default));
+    }
+
+    [Fact]
+    public void NullActualOrExpectedFailsWithShouldAssertException()
+    {
+        IEnumerable<int> nullSequence = null!;
+
+        Should.Throw<ShouldAssertException>(() => nullSequence.ShouldBeSubsetOf([1]));
+        Should.Throw<ShouldAssertException>(() => new[] { 1 }.ShouldBeSubsetOf(nullSequence));
+        Should.Throw<ShouldAssertException>(() => nullSequence.ShouldBeSubsetOf(nullSequence));
+        Should.Throw<ShouldAssertException>(() => nullSequence.ShouldBeSubsetOf([1], EqualityComparer<int>.Default));
+    }
+
+    [Fact]
+    public void SameInstanceStillConsultsCustomComparer()
+    {
+        var items = new[] { 1, 2 };
+
+        Should.Throw<ShouldAssertException>(() => items.ShouldBeSubsetOf(items, new AlwaysFalseComparer<int>()));
+    }
+
+#if !NETFRAMEWORK
+    [Fact]
+    public void SameInstanceStillConsultsRegisteredEqualityRule()
+    {
+        var items = new[] { new RuleTarget(1) };
+
+        using (Shouldly.Internals.EqualityRules.RestoreAfterwards())
+        {
+            ShouldlyConfiguration.UseEquality<RuleTarget>((_, _) => false);
+            Should.Throw<ShouldAssertException>(() => items.ShouldBeSubsetOf(items));
+        }
+    }
+#endif
+
+    private sealed class AlwaysEqualSequence<T>(IEnumerable<T> inner) : IEnumerable<T>
+    {
+        public override bool Equals(object? obj) => true;
+        public override int GetHashCode() => 0;
+        public IEnumerator<T> GetEnumerator() => inner.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class AlwaysFalseComparer<T> : IEqualityComparer<T>
+    {
+        public bool Equals(T? x, T? y) => false;
+        public int GetHashCode(T obj) => 0;
+    }
+
+    private readonly struct RuleTarget(int value)
+    {
+        public int Value { get; } = value;
     }
 }

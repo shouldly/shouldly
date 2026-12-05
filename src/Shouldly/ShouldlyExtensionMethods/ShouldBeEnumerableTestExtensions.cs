@@ -21,6 +21,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldContain<T>(this IEnumerable<T> actual, T expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldContain.With(expected).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         if (!Membership.Contains(actual, expected))
@@ -33,6 +37,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldContain<T>(this IEnumerable<T> actual, T expected, IEqualityComparer<T> comparer, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldContain.With(expected).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         if (!Membership.Contains(actual, expected, comparer))
@@ -46,6 +54,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldNotContain<T>(this IEnumerable<T> actual, T expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            return;
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         if (Membership.Contains(actual, expected))
@@ -58,6 +70,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldNotContain<T>(this IEnumerable<T> actual, T expected, IEqualityComparer<T> comparer, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            return;
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         if (Membership.Contains(actual, expected, comparer))
@@ -70,6 +86,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldContain<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, int expectedCount, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, expectedCount).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var condition = elementPredicate.Compile();
@@ -86,6 +106,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldContain<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var condition = elementPredicate.Compile();
@@ -99,6 +123,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldNotContain<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            return;
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var condition = elementPredicate.Compile();
@@ -113,6 +141,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldAllBe<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldAllBe.With(elementPredicate.Body, actual).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var condition = elementPredicate.Compile();
@@ -219,9 +251,13 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldContain(this IEnumerable<float> actual, float expected, double tolerance, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        var equality = Equality.WithinTolerance<float>(tolerance);
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldContain.Within(expected, tolerance).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
-        var equality = Equality.WithinTolerance<float>(tolerance);
         if (!actual.Any(a => equality.Equal(a, expected)))
             throw Fail.ShouldContain.Within(expected, tolerance).For(actual, customMessage, actualExpression);
     }
@@ -232,9 +268,13 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldContain(this IEnumerable<double> actual, double expected, double tolerance, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        var equality = Equality.WithinTolerance<double>(tolerance);
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldContain.Within(expected, tolerance).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
-        var equality = Equality.WithinTolerance<double>(tolerance);
         if (!actual.Any(a => equality.Equal(a, expected)))
             throw Fail.ShouldContain.Within(expected, tolerance).For(actual, customMessage, actualExpression);
     }
@@ -245,7 +285,15 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldBeSubsetOf<T>(this IEnumerable<T> actual, IEnumerable<T> expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (actual.Equals(expected))
+        actual = NullEquivalence.Normalize(actual)!;
+        expected = NullEquivalence.Normalize(expected)!;
+        if (actual == null || expected == null)
+            throw Fail.ShouldBeSubsetOf.With(expected, Array.Empty<T>()).For(actual, customMessage, actualExpression);
+
+        if (ReferenceEquals(actual, expected) &&
+            EqualityRules.IsEmpty &&
+            actual is ICollection or ICollection<T> or IReadOnlyCollection<T> &&
+            (!typeof(T).IsValueType || Equality<T>.Default.HashingComparer is not null || Numbers.HonoursDefaultTolerance(typeof(T))))
             return;
 
         using var capturedActual = CapturedSequence.Of(actual);
@@ -264,8 +312,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldBeSubsetOf<T>(this IEnumerable<T> actual, IEnumerable<T> expected, IEqualityComparer<T> comparer, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (actual.Equals(expected))
-            return;
+        actual = NullEquivalence.Normalize(actual)!;
+        expected = NullEquivalence.Normalize(expected)!;
+        if (actual == null || expected == null)
+            throw Fail.ShouldBeSubsetOf.With(expected, Array.Empty<T>()).For(actual, customMessage, actualExpression);
 
         using var capturedActual = CapturedSequence.Of(actual);
         using var capturedExpected = CapturedSequence.Of(expected);
@@ -283,6 +333,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldBeUnique<T>(this IEnumerable<T> actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldBeUnique.With(null).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var duplicates = Membership.Duplicates(actual);
@@ -296,6 +350,10 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldBeUnique<T>(this IEnumerable<T> actual, IEqualityComparer<T> comparer, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldBeUnique.With(null).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var duplicates = Membership.Duplicates(actual, comparer);
@@ -404,6 +462,10 @@ public static partial class ShouldBeEnumerableTestExtensions
 
     private static void ShouldBeInOrder<T>(IEnumerable<T> actual, SortDirection expectedSortDirection, Func<T, T, bool> isOutOfOrder, string? customMessage, string? actualExpression = null)
     {
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldBeInOrder.With(expectedSortDirection, 0, null).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var previousItem = default(T);
@@ -411,8 +473,10 @@ public static partial class ShouldBeEnumerableTestExtensions
 
         foreach (var currentItem in actual)
         {
-            if (++currentIndex > 0 // We only need to start comparing once we've passed the first item in the list
-                && isOutOfOrder(previousItem!, currentItem))
+            currentIndex++;
+            if (Is.IsNaN(currentItem)
+                || (currentIndex > 0 // We only need to start comparing once we've passed the first item in the list
+                    && isOutOfOrder(previousItem!, currentItem)))
             {
                 throw Fail.ShouldBeInOrder.With(expectedSortDirection, currentIndex, currentItem).For(actual, customMessage, actualExpression);
             }

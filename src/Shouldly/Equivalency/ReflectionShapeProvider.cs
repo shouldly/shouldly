@@ -33,6 +33,8 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         PropertyInfo? kvpKeyProperty = null;
         PropertyInfo? kvpValueProperty = null;
         Func<object, IEnumerable>? elementsAccessor = null;
+        MethodInfo? kvpGetEnumerator = null;
+        PropertyInfo? kvpCurrentProperty = null;
         IReadOnlyList<EquivalencyMemberShape> members = [];
         IReadOnlyList<EquivalencyMemberShape> allMembers = [];
 
@@ -48,13 +50,18 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
                     keyType = arguments[0];
                     valueType = arguments[1];
 
-                    // The already-constructed KeyValuePair<K,V> type comes from the enumerable
-                    // interface, avoiding MakeGenericType (which is not AOT-safe).
-                    var kvpType = FindGenericInterface(type, typeof(IEnumerable<>))?.GetGenericArguments()[0];
+                    // The already-constructed KeyValuePair<K,V> type comes from the dictionary's own
+                    // IEnumerable<KeyValuePair<K,V>> interface rather than the first IEnumerable<> on the
+                    // concrete type, avoiding MakeGenericType (not AOT-safe) and handling types that
+                    // implement multiple IEnumerable<T> interfaces (e.g. Regex's GroupCollection).
+                    var kvpEnumerable = FindKeyValuePairEnumerableInterface(dictionaryInterface);
+                    var kvpType = kvpEnumerable?.GetGenericArguments()[0];
                     if (kvpType is { IsGenericType: true } && kvpType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
                     {
                         kvpKeyProperty = kvpType.GetProperty(nameof(KeyValuePair<int, int>.Key));
                         kvpValueProperty = kvpType.GetProperty(nameof(KeyValuePair<int, int>.Value));
+                        kvpGetEnumerator = kvpEnumerable!.GetMethod(nameof(IEnumerable<object>.GetEnumerator));
+                        kvpCurrentProperty = kvpGetEnumerator?.ReturnType.GetProperty(nameof(IEnumerator<object>.Current));
                     }
                 }
 
@@ -80,7 +87,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         }
 
         var keepsAnOrder = kind is EquivalencyNodeKind.Dictionary or EquivalencyNodeKind.Set && Internals.UnorderedCollection.KeepsAnOrder(type);
-        return new ReflectionTypeShape(type, kind, keepsAnOrder, DefinesEquality(type), IsRecord(type), members, allMembers, elementType, keyType, valueType, kvpKeyProperty, kvpValueProperty, elementsAccessor);
+        return new ReflectionTypeShape(type, kind, keepsAnOrder, DefinesEquality(type), IsRecord(type), members, allMembers, elementType, keyType, valueType, kvpKeyProperty, kvpValueProperty, elementsAccessor, kvpGetEnumerator, kvpCurrentProperty);
     }
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
@@ -205,6 +212,21 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     private static bool IsRecord(Type type) =>
         type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, null, [type], null) is { } equals &&
         equals.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
+
+    [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
+    private static Type? FindKeyValuePairEnumerableInterface(Type type)
+    {
+        foreach (var candidate in type.GetInterfaces())
+        {
+            if (candidate.IsGenericType
+                && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+                && candidate.GetGenericArguments()[0] is { IsGenericType: true } elementType
+                && elementType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+                return candidate;
+        }
+
+        return null;
+    }
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
     private static Type? FindGenericInterface(Type type, Type genericDefinition)
@@ -396,6 +418,8 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         private readonly PropertyInfo? _kvpKeyProperty;
         private readonly PropertyInfo? _kvpValueProperty;
         private readonly Func<object, IEnumerable>? _elementsAccessor;
+        private readonly MethodInfo? _kvpGetEnumerator;
+        private readonly PropertyInfo? _kvpCurrentProperty;
 
         public ReflectionTypeShape(
             Type type,
@@ -410,7 +434,9 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             Type? valueType,
             PropertyInfo? kvpKeyProperty,
             PropertyInfo? kvpValueProperty,
-            Func<object, IEnumerable>? elementsAccessor)
+            Func<object, IEnumerable>? elementsAccessor,
+            MethodInfo? kvpGetEnumerator,
+            PropertyInfo? kvpCurrentProperty)
         {
             Type = type;
             Kind = kind;
@@ -425,6 +451,8 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             _kvpKeyProperty = kvpKeyProperty;
             _kvpValueProperty = kvpValueProperty;
             _elementsAccessor = elementsAccessor;
+            _kvpGetEnumerator = kvpGetEnumerator;
+            _kvpCurrentProperty = kvpCurrentProperty;
         }
 
         public override Type Type { get; }
@@ -469,8 +497,27 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             if (_kvpKeyProperty == null || _kvpValueProperty == null)
                 throw new InvalidOperationException($"Cannot enumerate entries of dictionary type {Type.FullName}.");
 
-            foreach (var pair in (IEnumerable)instance)
-                yield return new(_kvpKeyProperty.GetValue(pair), _kvpValueProperty.GetValue(pair));
+            // Dispatch through IEnumerable<KeyValuePair<K,V>>.GetEnumerator() and IEnumerator<KeyValuePair<K,V>>.Current
+            // so types whose non-generic IEnumerable/IEnumerator yields something else (such as Regex's GroupCollection,
+            // whose enumerator implements both IEnumerator<Group> and IEnumerator<KeyValuePair<string, Group>>) still
+            // yield their key/value entries.
+            var enumerator = _kvpGetEnumerator != null
+                ? (IEnumerator)_kvpGetEnumerator.Invoke(instance, null)!
+                : ((IEnumerable)instance).GetEnumerator();
+            try
+            {
+                while (enumerator.MoveNext())
+                {
+                    var pair = _kvpCurrentProperty != null
+                        ? _kvpCurrentProperty.GetValue(enumerator)
+                        : enumerator.Current;
+                    yield return new(_kvpKeyProperty.GetValue(pair), _kvpValueProperty.GetValue(pair));
+                }
+            }
+            finally
+            {
+                (enumerator as IDisposable)?.Dispose();
+            }
         }
 
         public override IEnumerable GetElements(object instance) =>

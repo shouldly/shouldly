@@ -77,6 +77,11 @@ static class StringHelpers
             return ExpressionToString.ExpressionStringBuilder.ToString(binaryExpression);
         }
 
+        if (value is DictionaryEntry entry)
+        {
+            return $"[{entry.Key.ToStringAwesomely()} => {entry.Value.ToStringAwesomely()}]";
+        }
+
         if (objectType.IsGenericType && objectType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
         {
             return FormatKeyValuePair(objectType, value);

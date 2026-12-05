@@ -5,12 +5,12 @@ using System.Text.Json.Nodes;
 namespace Shouldly.Internals;
 
 /// <summary>
-/// The JSON values of <c>System.Text.Json</c>: a <see cref="JsonNode"/> or a <see cref="JsonElement"/>. Neither
-/// defines equality, and neither can be compared as anything else it looks like. A <see cref="JsonObject"/> is a
-/// dictionary of values that compare by reference, an empty <see cref="JsonArray"/> has the same items as an empty
-/// <see cref="JsonObject"/>, and a <see cref="JsonElement"/> shows only the kind of value it is among its members.
-/// So <see cref="Equality"/> and <c>ShouldBeEquivalentTo</c> compare two of them as JSON, whole, and a failure
-/// message shows them as JSON.
+/// The JSON values of <c>System.Text.Json</c>: a <see cref="JsonNode"/>, a <see cref="JsonElement"/> or a
+/// <see cref="JsonDocument"/>. None defines equality, and none can be compared as anything else it looks like. A
+/// <see cref="JsonObject"/> is a dictionary of values that compare by reference, an empty <see cref="JsonArray"/> has
+/// the same items as an empty <see cref="JsonObject"/>, a <see cref="JsonElement"/> shows only the kind of value it
+/// is among its members, and a <see cref="JsonDocument"/> compares by reference. So <see cref="Equality"/> and
+/// <c>ShouldBeEquivalentTo</c> compare two of them as JSON, whole, and a failure message shows them as JSON.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,7 +29,7 @@ namespace Shouldly.Internals;
 static class JsonValues
 {
     public static bool IsJsonType(Type type) =>
-        type == typeof(JsonElement) || typeof(JsonNode).IsAssignableFrom(type);
+        type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(JsonNode).IsAssignableFrom(type);
 
     /// <summary>
     /// When both values are JSON, sets <paramref name="result"/> to whether they are the same JSON and returns
@@ -37,11 +37,14 @@ static class JsonValues
     /// </summary>
     public static bool TryEquals(object expected, object actual, out bool result)
     {
-        if (expected is not (JsonNode or JsonElement) || actual is not (JsonNode or JsonElement))
+        if (!IsJsonValue(expected) || !IsJsonValue(actual))
         {
             result = false;
             return false;
         }
+
+        expected = Unwrap(expected);
+        actual = Unwrap(actual);
 
         // A default JsonElement holds no JSON, so it equals only another.
         var expectedHasValue = HasValue(expected);
@@ -53,17 +56,101 @@ static class JsonValues
     public static string? TextOf(object value) => value switch
     {
         JsonNode node => node.ToJsonString(),
+        JsonDocument document => DocumentTextOf(document),
         JsonElement { ValueKind: JsonValueKind.Undefined } => "undefined",
         JsonElement element => element.GetRawText(),
         _ => null
     };
 
-    // Two elements are compared as they are. A node can't hold an object that repeats a property name, which an
-    // element may, so turning such an element into a node throws.
+    private static bool IsJsonValue(object value) =>
+        value is JsonNode or JsonElement or JsonDocument;
+
+    private static object Unwrap(object json) =>
+        json is JsonDocument document ? document.RootElement : json;
+
+    private static string? DocumentTextOf(JsonDocument document)
+    {
+        try
+        {
+            return TextOf(document.RootElement);
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    // Two elements are compared directly, two nodes via JsonNode.DeepEquals, and a node against an element by
+    // walking both structurally (converting an element with duplicate property names into a JsonObject throws).
     private static bool SameJson(object expected, object actual) =>
-        expected is JsonElement expectedElement && actual is JsonElement actualElement
-            ? SameElement(expectedElement, actualElement)
-            : JsonNode.DeepEquals(ToNode(expected), ToNode(actual));
+        (expected, actual) switch
+        {
+            (JsonElement expectedElement, JsonElement actualElement) => SameElement(expectedElement, actualElement),
+            (JsonNode expectedNode, JsonNode actualNode) => JsonNode.DeepEquals(expectedNode, actualNode),
+            (JsonNode expectedNode, JsonElement actualElement) => SameNodeAndElement(expectedNode, actualElement),
+            (JsonElement expectedElement, JsonNode actualNode) => SameNodeAndElement(actualNode, expectedElement),
+            _ => false
+        };
+
+    // Walks a JsonNode against a JsonElement without converting the element into a JsonObject/JsonArray: a
+    // JsonElement may contain duplicate property names (which makes JsonObject.Create throw ArgumentException),
+    // and JSON null inside a JsonObject or JsonArray is represented as a null JsonNode reference.
+    private static bool SameNodeAndElement(JsonNode? node, JsonElement element)
+    {
+        if (node is null)
+            return element.ValueKind == JsonValueKind.Null;
+
+        return element.ValueKind switch
+        {
+            JsonValueKind.Object => node is JsonObject jsonObject && SameObject(jsonObject, element),
+            JsonValueKind.Array => node is JsonArray jsonArray && SameArray(jsonArray, element),
+            JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False =>
+                node is JsonValue && JsonNode.DeepEquals(node, JsonValue.Create(element)),
+            _ => false
+        };
+    }
+
+    private static bool SameObject(JsonObject node, JsonElement element)
+    {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
+        // JsonObject has unique property names; if element repeats any property name it can never match.
+        var ordinalLookup = node.Options?.PropertyNameCaseInsensitive == true
+            ? node.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+            : null;
+
+        var matched = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!matched.Add(property.Name))
+                return false;
+
+            var found = ordinalLookup is not null
+                ? ordinalLookup.TryGetValue(property.Name, out var nodeValue)
+                : node.TryGetPropertyValue(property.Name, out nodeValue);
+            if (!found || !SameNodeAndElement(nodeValue, property.Value))
+                return false;
+        }
+
+        return matched.Count == node.Count;
+    }
+
+    private static bool SameArray(JsonArray node, JsonElement element)
+    {
+        if (node.Count != element.GetArrayLength())
+            return false;
+
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+
+        var index = 0;
+        foreach (var item in element.EnumerateArray())
+        {
+            if (!SameNodeAndElement(node[index++], item))
+                return false;
+        }
+
+        return true;
+    }
 
     // JsonElement.DeepEquals does this from .NET 9. Shouldly also runs on .NET 8, so it walks objects and arrays
     // itself wherever it runs, and what it does is then the same, and tested, on each. A string or a number is still
@@ -138,19 +225,5 @@ static class JsonValues
 
     private static bool HasValue(object json) =>
         json is not JsonElement { ValueKind: JsonValueKind.Undefined };
-
-    // JSON's null is a null node. An element is wrapped rather than parsed again from its text: it was valid to
-    // whatever read it, which may have allowed more than a parser does by default (nesting deeper than 64,
-    // comments, trailing commas).
-    private static JsonNode? ToNode(object json) =>
-        json is not JsonElement element
-            ? (JsonNode)json
-            : element.ValueKind switch
-            {
-                JsonValueKind.Null => null,
-                JsonValueKind.Object => JsonObject.Create(element),
-                JsonValueKind.Array => JsonArray.Create(element),
-                _ => JsonValue.Create(element)
-            };
 }
 #endif

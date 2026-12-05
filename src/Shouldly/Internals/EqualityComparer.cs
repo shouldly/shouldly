@@ -110,7 +110,7 @@ class EqualityComparer<T> : IEqualityComparer<T>
     }
 
     // The last step: what the type itself defines.
-    private static bool OwnEquality([DisallowNull] T x, [DisallowNull] T y)
+    internal static bool OwnEquality([DisallowNull] T x, [DisallowNull] T y)
     {
         // A type's own equality decides before CompareTo, which only says how to sort: a type may sort by one key and
         // be equal by all its fields (#1428). Each step looks at what the runtime type defines, so ShouldBe<Person>

@@ -22,11 +22,13 @@ public static partial class ShouldBeTestExtensions
     public static void ShouldBe(this IEnumerable<double> actual, IEnumerable<double> expected, double tolerance, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        var equality = Equality.OfSequences(Equality.WithinTolerance<double>(tolerance));
+        actual = NullEquivalence.Normalize(actual)!;
+        expected = NullEquivalence.Normalize(expected)!;
         using var capturedActual = CapturedSequence.Of(actual);
         using var capturedExpected = CapturedSequence.Of(expected);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
-        var equality = Equality.OfSequences(Equality.WithinTolerance<double>(tolerance));
         if (!actual.Satisfies(v => equality.Equal(v, expected)))
             throw Fail.ShouldBe.With(expected, equality).For(actual, customMessage, actualExpression);
     }
@@ -37,11 +39,13 @@ public static partial class ShouldBeTestExtensions
     public static void ShouldBe(this IEnumerable<float> actual, IEnumerable<float> expected, double tolerance, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        var equality = Equality.OfSequences(Equality.WithinTolerance<float>(tolerance));
+        actual = NullEquivalence.Normalize(actual)!;
+        expected = NullEquivalence.Normalize(expected)!;
         using var capturedActual = CapturedSequence.Of(actual);
         using var capturedExpected = CapturedSequence.Of(expected);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
-        var equality = Equality.OfSequences(Equality.WithinTolerance<float>(tolerance));
         if (!actual.Satisfies(v => equality.Equal(v, expected)))
             throw Fail.ShouldBe.With(expected, equality).For(actual, customMessage, actualExpression);
     }

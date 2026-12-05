@@ -120,8 +120,8 @@ static class WithinWording
     public static Equality? ImpliedBy(object? tolerance) =>
         tolerance switch
         {
-            decimal decimalTolerance => Equality.OfSequences(Equality.WithinTolerance<object?>(decimalTolerance)),
-            double doubleTolerance => Equality.OfSequences(Equality.WithinTolerance<object?>(doubleTolerance)),
+            decimal decimalTolerance when decimalTolerance >= 0m => Equality.OfSequences(Equality.WithinTolerance<object?>(decimalTolerance)),
+            double doubleTolerance when doubleTolerance >= 0d => Equality.OfSequences(Equality.WithinTolerance<object?>(doubleTolerance)),
             _ => null
         };
 }

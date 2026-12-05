@@ -170,8 +170,8 @@ sealed class Differences
         if (!TryReadWhole(Actual, out var actualList) || !TryReadWhole(Expected, out var expectedList))
             return new(ByKey: false, []);
 
-        // A dictionary is read by key only when its entries are key/value pairs (a Hashtable's are DictionaryEntry
-        // structs) and Shouldly's own equality compared them.
+        // A dictionary is read by key when its entries are key/value pairs (KeyValuePair<,> or DictionaryEntry)
+        // and Shouldly's own equality compared them.
         var byKey = kind == UnorderedCollection.Kind.Dictionary &&
                     !Equality.UsesCustomComparer &&
                     actualList.Concat(expectedList).All(entry => entry is not null && Tuples.TryDeconstructKeyValuePair(entry, out _, out _));

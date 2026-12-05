@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Text.RegularExpressions;
+
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
 public class DictionaryScenario
@@ -117,5 +120,52 @@ public class DictionaryScenario
         sorted.ShouldBeEquivalentTo(new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 });
         Should.Throw<ShouldAssertException>(() =>
             sorted.ShouldBeEquivalentTo(new List<KeyValuePair<string, int>> { new("b", 2), new("a", 1) }));
+    }
+
+#if NET8_0_OR_GREATER
+    // Regex.Match(...).Groups implements both IReadOnlyList<Group> and IReadOnlyDictionary<string, Group>, and its
+    // non-generic IEnumerable.GetEnumerator() yields Group rather than KeyValuePair<string, Group>.
+    [Fact]
+    public void ShouldCompareRegexGroupCollections()
+    {
+        var first = Regex.Match("hello 42", @"(?<word>\w+) (?<num>\d+)").Groups;
+        var same = Regex.Match("hello 42", @"(?<word>\w+) (?<num>\d+)").Groups;
+        var different = Regex.Match("hello 99", @"(?<word>\w+) (?<num>\d+)").Groups;
+
+        first.ShouldBeEquivalentTo(same);
+
+        var ex = Should.Throw<ShouldAssertException>(() => first.ShouldBeEquivalentTo(different));
+        ex.Message.ShouldContain("""["num"]""");
+    }
+#endif
+
+    [Fact]
+    public void ShouldCompareDictionaryImplementingMultipleIEnumerables()
+    {
+        var first = new MultiEnumerableDictionary(new() { ["a"] = 1, ["b"] = 2 });
+        var same = new MultiEnumerableDictionary(new() { ["b"] = 2, ["a"] = 1 });
+        var different = new MultiEnumerableDictionary(new() { ["a"] = 1, ["b"] = 99 });
+
+        first.ShouldBeEquivalentTo(same);
+        first.ShouldBeEquivalentTo(new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+
+        var ex = Should.Throw<ShouldAssertException>(() => first.ShouldBeEquivalentTo(different));
+        ex.Message.ShouldContain("""["b"]""");
+    }
+
+    private sealed class MultiEnumerableDictionary(Dictionary<string, int> inner)
+        : IEnumerable<string>, IReadOnlyDictionary<string, int>
+    {
+        public int this[string key] => inner[key];
+        public IEnumerable<string> Keys => inner.Keys;
+        public IEnumerable<int> Values => inner.Values;
+        public int Count => inner.Count;
+        public bool ContainsKey(string key) => inner.ContainsKey(key);
+        public bool TryGetValue(string key, out int value) => inner.TryGetValue(key, out value);
+
+        // Default enumerator yields keys (string), while IReadOnlyDictionary enumerates KeyValuePair<string, int>.
+        public IEnumerator<string> GetEnumerator() => inner.Keys.GetEnumerator();
+        IEnumerator<KeyValuePair<string, int>> IEnumerable<KeyValuePair<string, int>>.GetEnumerator() => inner.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

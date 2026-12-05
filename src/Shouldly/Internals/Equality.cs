@@ -91,6 +91,9 @@ abstract class Equality
     /// </summary>
     public static Equality<T> WithinTolerance<T>(decimal tolerance)
     {
+        if (tolerance < 0m)
+            throw new ArgumentOutOfRangeException(nameof(tolerance), tolerance, "Tolerance must be non-negative.");
+
         var otherwise = Equality<T>.Default;
         return new(
             new ElementComparer<T>((expected, actual) =>
@@ -108,6 +111,9 @@ abstract class Equality
     /// </summary>
     public static Equality<T> WithinTolerance<T>(double tolerance)
     {
+        if (double.IsNaN(tolerance) || tolerance < 0.0d)
+            throw new ArgumentOutOfRangeException(nameof(tolerance), tolerance, "Tolerance must be non-negative and not NaN.");
+
         var otherwise = Equality<T>.Default;
         return new(
             new ElementComparer<T>((expected, actual) =>
@@ -124,6 +130,9 @@ abstract class Equality
     /// </summary>
     public static Equality<T> WithinTolerance<T>(TimeSpan tolerance)
     {
+        if (tolerance < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(tolerance), tolerance, "Tolerance must be non-negative.");
+
         var otherwise = Equality<T>.Default;
         return new(
             new ElementComparer<T>((expected, actual) =>
