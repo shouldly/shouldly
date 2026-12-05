@@ -58,6 +58,8 @@ ShouldlyConfiguration.UseEquality<IdBag>((expected, actual) => expected.Equals(a
 
 See [Types with their own equality](equality/shouldBe.md#types-with-their-own-equality) for details.
 
+To decide equality for one `ShouldBeEquivalentTo` rather than for every assertion, give its options a rule with [`EquivalencyOptions.UseEquality`](equality/equivalentTo.md#deciding-equality-for-one-comparison). That rule is asked before the registered ones.
+
 **Default value:** no rules
 
 

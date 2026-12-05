@@ -386,6 +386,8 @@ order [Order]
 
 A rule replaces the member-by-member comparison of its type, everywhere, so it decides how much of a value is compared. A rule that calls two customers equal when their IDs match leaves their names and addresses uncompared in every graph that holds a customer. `IgnoreOrder` and `MembersToIgnore` don't apply inside a value a rule decides. When a rule covers only one of the two values, such as an entity compared with an anonymous type, they are compared member by member as usual.
 
+To compare a type differently in one assertion, give it a rule of its own with [`EquivalencyOptions.UseEquality`](equivalentTo.md#deciding-equality-for-one-comparison). That rule applies to that assertion alone, and is asked before the registered ones.
+
 #### Newtonsoft.Json
 
 `JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Compared element by element, two tokens are equal whenever they have the same shape, so `{"a":1}` equals `{"b":2}`. Register `JToken.DeepEquals` to compare them as JSON:

@@ -17,7 +17,7 @@ A comparison strategy is selected per node in the object graph:
 | Node type | Strategy |
 | --- | --- |
 | Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode` and `JsonElement` ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
-| Two values of a type with an [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
+| Two values of a type with an equality rule, [given in the options](#deciding-equality-for-one-comparison) or [registered](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
 | Dictionaries (`IDictionary`, `IDictionary<,>`, `IReadOnlyDictionary<,>`, immutable variants) | Matched **by key**, recursing into values |
 | Sets (`ISet<>`, `IReadOnlySet<>`, immutable variants) | Order-insensitive |
 | Other collections | Order-sensitive, element-by-element, recursing; container type ignored (array ≡ `List<T>`); multidimensional arrays compared by rank and dimensions. Order-insensitive against a dictionary or set, [as in `ShouldBe`](../enumerable/shouldBe.md#dictionaries-and-sets): a `HashSet<T>` has no order to compare with a list's, while a sorted or ordered collection is compared in order |
@@ -107,9 +107,37 @@ actual.ShouldBeEquivalentTo(expected, new EquivalencyOptions
 
 Lists and arrays are compared in order unless `IgnoreOrder` is set. Dictionaries and sets are matched by key and in any order either way.
 
+### Deciding equality for one comparison
+
+`UseEquality<T>` says how two values of a type are compared, in this comparison only: timestamps within a tolerance, strings ignoring case, or an entity by its ID rather than its members. It takes a function, called with the expected value first, or an `IEqualityComparer<T>`, and returns the options, so calls chain:
+
+```csharp
+var options = new EquivalencyOptions()
+    .UseEquality<DateTime>((expected, actual) => (expected - actual).Duration() <= TimeSpan.FromSeconds(1))
+    .UseEquality(StringComparer.OrdinalIgnoreCase);
+
+order.ShouldBeEquivalentTo(expectedOrder, options);
+```
+
+A rule covers its type and the type's subtypes, wherever two of them meet in the graph: members, collection elements, dictionary keys and values. It is never called with `null`. Two values it covers are compared by the rule, as one value, so `IgnoreOrder` and `MembersToIgnore` don't reach inside them. When several apply, the one for the most specific type wins; of equally specific ones, the one added last. A failure names the rule that decided:
+
+```
+Comparing object equivalence, at path:
+customer [Customer]
+    City [System.String]
+
+    Expected value to be
+"Paris"
+    but was
+"london"
+    and the equality rule for String says they are not equal
+```
+
+The options' rules are asked before any [registered with `ShouldlyConfiguration.UseEquality`](shouldBe.md#equality-rules-in-shouldbeequivalentto), which decide only for values none of the options' rules covers.
+
 ## Equality rules
 
-A type's own `Equals` is ignored, unless the type has no public members to walk or ships with .NET, but an equality rule registered with `ShouldlyConfiguration.UseEquality` never is: two values a rule covers are compared by the rule, as one value, wherever they sit in the graph. See [Equality rules in `ShouldBeEquivalentTo`](shouldBe.md#equality-rules-in-shouldbeequivalentto).
+A type's own `Equals` is ignored, unless the type has no public members to walk or ships with .NET, but an equality rule never is: one [given in the options](#deciding-equality-for-one-comparison) with `UseEquality`, or one registered for every assertion with `ShouldlyConfiguration.UseEquality`. Two values a rule covers are compared by the rule, as one value, wherever they sit in the graph. See [Equality rules in `ShouldBeEquivalentTo`](shouldBe.md#equality-rules-in-shouldbeequivalentto).
 
 ## Coming from FluentAssertions
 

@@ -7,8 +7,8 @@ namespace Shouldly.Equivalency;
 /// The equivalency engine: walks the actual/expected graphs with a per-node strategy
 /// (leaf / dictionary / set / sequence / member-wise), selecting members from the type of
 /// each expected value with subset semantics, and collects every difference instead of
-/// stopping at the first. Two values that an equality rule covers (<see cref="EqualityRules"/>) are not walked:
-/// the rule decides.
+/// stopping at the first. Two values that an equality rule covers (<see cref="EquivalencyOptions.UseEquality{T}(Func{T, T, bool})"/>,
+/// then <see cref="EqualityRules"/>) are not walked: the rule decides.
 /// </summary>
 /// <remarks>
 /// A value is compared by the shape of the type it is, not of the type its member or collection declares, so a
@@ -83,9 +83,11 @@ internal sealed class EquivalencyComparison
 
         // An equality rule that covers both values decides, as it does in ShouldBe: whoever registered it has said
         // what makes two of them the same, so they are compared whole, as a leaf is, and never by their members
-        // or items. This comes before the shape, so a type with a rule needs none. Two JSON values are judged the
-        // same way, by the rule Shouldly has for them without being told.
-        if (EqualityRules.TryDecide(expected, actual, out var ruleType, out var equalByRule))
+        // or items. This comes before the shape, so a type with a rule needs none. The rules given to this
+        // comparison's options are asked first, then the registered ones. Two JSON values are judged the same way,
+        // by the rule Shouldly has for them without being told.
+        if (_options.Rules.TryDecide(expected, actual, out var ruleType, out var equalByRule) ||
+            EqualityRules.TryDecide(expected, actual, out ruleType, out equalByRule))
         {
             if (!equalByRule)
             {
