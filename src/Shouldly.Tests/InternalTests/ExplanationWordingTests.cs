@@ -32,8 +32,8 @@ public class ExplanationWordingTests
             () => Explain(new BigInteger(5), 5),
             "but they are different types (expected System.Int32, actual System.Numerics.BigInteger)"),
         ["different types, told apart only by a numeric suffix"] = (
-            () => Explain((Int128)5, 5L),
-            "but they are different types (expected System.Int64, actual System.Int128)"),
+            () => Explain(new BigInteger(5), 5L),
+            "but they are different types (expected System.Int64, actual System.Numerics.BigInteger)"),
         ["different types, floating point"] = (
             () => Explain((Half)0.1, 0.1),
             "but they are different types (expected System.Double, actual System.Half)"),
@@ -67,7 +67,7 @@ public class ExplanationWordingTests
         // One type, with its own equality
         ["Equals override"] = (() => Explain(new Versioned("a", 1), new Versioned("a", 2)), "but Versioned.Equals returned false"),
         ["IEquatable without an Equals override"] = (() => Explain(new NeverEquatable(), new NeverEquatable()), "but NeverEquatable.Equals returned false"),
-        ["IComparable without Equals"] = (() => Explain(new Ranked("a", 1), new Ranked("a", 2)), "but Ranked.CompareTo did not return 0"),
+        ["IComparable without Equals"] = (() => Explain(new Ranked("a", 1), new Ranked("a", 2)), "but they are different instances, and Ranked compares by reference"),
         ["Equals that throws when asked again"] = (() => Explain(new ThrowsOnEquals(), new ThrowsOnEquals()), "but they are not equal as ThrowsOnEquals compares them"),
 
         // Records, tuples, anonymous types and plain structs compare each member with its own Equals
@@ -173,6 +173,17 @@ public class ExplanationWordingTests
         ["items compared by a custom comparer"] = (
             () => Explain(new[] { new Named("a") }, new[] { new Named("a") }, Equality.OfSequences(Equality.Using(new NeverEqual<Named>()))),
             "first difference at index 0: the custom comparer says they are not equal"),
+
+        // Multidimensional array shape mismatches
+        ["multidimensional arrays with different dimensions"] = (
+            () => Explain(new int[2, 3] { { 1, 2, 3 }, { 4, 5, 6 } }, new int[3, 2] { { 1, 2 }, { 3, 4 }, { 5, 6 } }),
+            "but their array dimensions differ (expected [3, 2], actual [2, 3])"),
+        ["multidimensional array vs 1D array"] = (
+            () => Explain(new int[2, 2] { { 1, 2 }, { 3, 4 } }, new[] { 1, 2, 3, 4 }),
+            "but their array dimensions differ (expected [4], actual [2, 2])"),
+        ["multidimensional array vs list"] = (
+            () => Explain(new int[2, 2] { { 1, 2 }, { 3, 4 } }, new List<int> { 1, 2, 3, 4 }),
+            "but they are different types (expected System.Collections.Generic.List<System.Int32>, actual System.Int32[,])"),
     };
 
     public static TheoryData<string> CaseNames => [.. Cases.Keys];

@@ -19,17 +19,20 @@ namespace Shouldly.Internals;
 /// first. On older frameworks Shouldly doesn't know the types, and their users register the rule.
 /// </para>
 /// <para>
-/// Only a pair of JSON values is compared this way. Against a collection that isn't JSON (a
-/// <c>List&lt;JsonNode&gt;</c>, say), a <see cref="JsonArray"/> or a <see cref="JsonObject"/> is the list or
-/// dictionary of nodes it also is, as a string is a sequence of characters against a <c>char[]</c>.
-/// <see cref="Equality"/> compares their items, each pair of nodes as JSON. <c>ShouldBeEquivalentTo</c> takes a
-/// JSON value, like a string, for a single value, and says the two differ.
+/// A JSON value is strictly atomic against non-JSON values: comparing a <see cref="JsonArray"/> or
+/// <see cref="JsonObject"/> against a non-JSON collection (such as <c>List&lt;JsonNode&gt;</c> or
+/// <c>Dictionary&lt;string, int&gt;</c>) never falls through to enumerating items. Both <see cref="Equality"/> and
+/// <c>ShouldBeEquivalentTo</c> treat a JSON value as a single value, preserving transitivity
+/// (<c>JsonArray != JsonObject</c> even when both are empty).
 /// </para>
 /// </remarks>
 static class JsonValues
 {
     public static bool IsJsonType(Type type) =>
         type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(JsonNode).IsAssignableFrom(type);
+
+    public static bool IsJson(object value) =>
+        value is JsonNode or JsonElement;
 
     /// <summary>
     /// When both values are JSON, sets <paramref name="result"/> to whether they are the same JSON and returns

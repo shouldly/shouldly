@@ -62,6 +62,12 @@ static class ExplanationWording
             case EqualityStepKind.Sequence:
                 return differences.InOrder is { } inOrder ? InSequences(inOrder, differences.Equality) : null;
 
+            case EqualityStepKind.ArrayShapeMismatch:
+                return (actual is Array && expected is Array || ReadTheSame(actual, expected)) &&
+                       ByStep(differences, depth: 0) is { } shapeFinding
+                    ? $"but {shapeFinding.Render()}"
+                    : null;
+
             default:
                 return ReadTheSame(actual, expected) && ByStep(differences, depth: 0) is { } finding
                     ? $"but {finding.Render()}"
@@ -125,6 +131,11 @@ static class ExplanationWording
                     : null;
                 return (finding ?? new("they differ")).Under($"[{index}]");
             }
+
+            case EqualityStepKind.ArrayShapeMismatch:
+                return actual is Array actualArray && expected is Array expectedArray
+                    ? new($"their array dimensions differ (expected {ArrayDimensions(expectedArray)}, actual {ArrayDimensions(actualArray)})")
+                    : ByTheirOwnEquality(actual, expected, depth);
 
             // A key/value pair or a tuple is compared item by item, each by Shouldly's equality.
             case EqualityStepKind.Tuple when Tuples.TryFindUnequalComponent(expected, actual, Equality<object?>.Default.Comparer, out var name, out var expectedComponent, out var actualComponent):
@@ -197,9 +208,6 @@ static class ExplanationWording
         if (definesEquals && Returns(() => !expected.Equals(actual)))
             return $"{TypeDisplayName.Short(type)}.Equals returned false";
 
-        if (expected is IComparable comparable && Returns(() => comparable.CompareTo(actual) != 0))
-            return $"{TypeDisplayName.Short(type)}.CompareTo did not return 0";
-
         return $"they are not equal as {TypeDisplayName.Short(type)} compares them";
     }
 
@@ -269,7 +277,7 @@ static class ExplanationWording
     private static string Differ(object? actual, object? expected) =>
         $"they differ (expected {expected.ToStringAwesomely()}, actual {actual.ToStringAwesomely()})";
 
-    // Equals and CompareTo are called on the expected value, as Equality calls them.
+    // Equals is called on the expected value, as Equality calls it.
     private static bool Returns(Func<bool> verdict)
     {
         try
@@ -295,9 +303,7 @@ static class ExplanationWording
     private static bool ComparesByReference(Type type, Type equalsDeclaredBy) =>
         !type.IsValueType &&
         equalsDeclaredBy == typeof(object) &&
-        !typeof(IComparable).IsAssignableFrom(type) &&
-        !TypeInspection.ImplementsForItself(type, typeof(IEquatable<>)) &&
-        !TypeInspection.ImplementsForItself(type, typeof(IComparable<>));
+        !TypeInspection.ImplementsForItself(type, typeof(IEquatable<>));
 
     /// <summary>
     /// Whether the equality of <paramref name="type"/> is the compiler's or the runtime's, which compares each member
@@ -309,6 +315,42 @@ static class ExplanationWording
         TypeInspection.IsAnonymous(type) ||
         TypeInspection.IsRecord(type) ||
         (type.IsValueType && !TypeInspection.DefinesEquality(type, equalsDeclaredBy));
+
+    private static string ArrayDimensions(Array array) =>
+        $"[{string.Join(", ", Enumerable.Range(0, array.Rank).Select(array.GetLength))}]";
+
+    private static string FullName(Type type) => Name(type, qualified: true);
+
+    /// <summary>A type's name as source code would spell it, without its namespace.</summary>
+    internal static string ShortName(Type type) => Name(type, qualified: false);
+
+    // A type's name as source code would spell it, where FullName writes List`1[[System.String, System.Private.CoreLib, ...]].
+    private static string Name(Type type, bool qualified)
+    {
+        if (type.IsArray)
+            return $"{Name(type.GetElementType()!, qualified)}[{new string(',', type.GetArrayRank() - 1)}]";
+
+        if (type.IsGenericParameter)
+            return type.Name;
+
+        var name = WithoutArity(type.Name);
+        if (qualified)
+        {
+            for (var outer = type.DeclaringType; outer is not null; outer = outer.DeclaringType)
+                name = $"{WithoutArity(outer.Name)}+{name}";
+
+            if (!string.IsNullOrEmpty(type.Namespace))
+                name = $"{type.Namespace}.{name}";
+        }
+
+        return type.IsGenericType
+            ? $"{name}<{string.Join(", ", type.GetGenericArguments().Select(argument => Name(argument, qualified)))}>"
+            : name;
+    }
+
+    private static string WithoutArity(string name) =>
+        name.IndexOf('`') is var tick and >= 0 ? name[..tick] : name;
+>>>>>>> 22a5809a (Tighten core equality semantics (Workstream 3))
 
     /// <summary>
     /// What decided that two values are unequal, and where in them it was decided: a path of members and indexes

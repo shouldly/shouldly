@@ -83,6 +83,10 @@ sealed class Differences
     {
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) ||
             Actual is string || Expected is string ||
+#if NET8_0_OR_GREATER
+            JsonValues.IsJson(CapturedSequence.Original(Actual)) != JsonValues.IsJson(CapturedSequence.Original(Expected)) ||
+#endif
+            !EqualityStep.HaveSameArrayShape(Expected, Actual) ||
             !Actual.TryGetEnumerable(out var actualItems) || !Expected.TryGetEnumerable(out var expectedItems) ||
             UnorderedCollection.IgnoresOrder(Actual, Expected))
             return null;

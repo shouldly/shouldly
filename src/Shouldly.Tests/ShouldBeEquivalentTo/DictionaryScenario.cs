@@ -118,6 +118,7 @@ public class DictionaryScenario
 
         sorted.ShouldBeEquivalentTo(new List<KeyValuePair<string, int>> { new("a", 1), new("b", 2) });
         sorted.ShouldBeEquivalentTo(new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 }.ShouldBeEquivalentTo(sorted);
         Should.Throw<ShouldAssertException>(() =>
             sorted.ShouldBeEquivalentTo(new List<KeyValuePair<string, int>> { new("b", 2), new("a", 1) }));
     }
@@ -135,7 +136,8 @@ public class DictionaryScenario
         first.ShouldBeEquivalentTo(same);
 
         var ex = Should.Throw<ShouldAssertException>(() => first.ShouldBeEquivalentTo(different));
-        ex.Message.ShouldContain("""["num"]""");
+        ex.Message.ShouldContain("42");
+        ex.Message.ShouldContain("99");
     }
 #endif
 
@@ -151,6 +153,41 @@ public class DictionaryScenario
 
         var ex = Should.Throw<ShouldAssertException>(() => first.ShouldBeEquivalentTo(different));
         ex.Message.ShouldContain("""["b"]""");
+    }
+
+    [Fact]
+    public void ShouldCompareTwoOrderedDictionariesInOrder()
+    {
+        var descending = new SortedDictionary<string, int>(Comparer<string>.Create((x, y) => string.Compare(y, x, StringComparison.Ordinal)))
+        {
+            ["a"] = 1,
+            ["b"] = 2
+        };
+        var ascending = new SortedDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
+
+        ascending.ShouldBeEquivalentTo(new SortedDictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        Should.Throw<ShouldAssertException>(() => descending.ShouldBeEquivalentTo(ascending));
+        descending.ShouldBeEquivalentTo(ascending, new EquivalencyOptions { IgnoreOrder = true });
+        descending.ShouldBeEquivalentTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 });
+
+#if NET9_0_OR_GREATER
+        var ba = new OrderedDictionary<string, int> { ["b"] = 2, ["a"] = 1 };
+        var ab = new OrderedDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
+
+        ba.ShouldBeEquivalentTo(new OrderedDictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        ba.ShouldBeEquivalentTo(new List<KeyValuePair<string, int>> { new("b", 2), new("a", 1) });
+        ba.ShouldBeEquivalentTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 });
+        new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }.ShouldBeEquivalentTo(ba);
+
+        Should.Throw<ShouldAssertException>(() => ba.ShouldBeEquivalentTo(ab));
+        ba.ShouldBeEquivalentTo(ab, new EquivalencyOptions { IgnoreOrder = true });
+        Should.Throw<ShouldAssertException>(() => ba.ShouldBeEquivalentTo(new OrderedDictionary<string, int> { ["b"] = 2 }));
+        Should.Throw<ShouldAssertException>(() => ba.ShouldBeEquivalentTo(new OrderedDictionary<string, int> { ["b"] = 99, ["a"] = 1 }));
+
+        var nonGeneric = new System.Collections.Specialized.OrderedDictionary { ["b"] = 2, ["a"] = 1 };
+        nonGeneric.ShouldBeEquivalentTo(ba);
+        Should.Throw<ShouldAssertException>(() => nonGeneric.ShouldBeEquivalentTo(ab));
+#endif
     }
 
     private sealed class MultiEnumerableDictionary(Dictionary<string, int> inner)

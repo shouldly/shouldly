@@ -14,8 +14,8 @@ public class ShouldBeEqualityScenario
         new List<EquatableOnly> { new(1), new(1) }.ShouldBeSubsetOf([new EquatableOnly(2), new EquatableOnly(1)]);
 
     [Fact]
-    public void ComparableElements() =>
-        new[] { new ComparableOnly(1) }.ShouldBeSubsetOf([new ComparableOnly(1)]);
+    public void ComparableOnlyElementsAreNotEqualByCompareTo() =>
+        Should.Throw<ShouldAssertException>(() => new[] { new ComparableOnly(1) }.ShouldBeSubsetOf([new ComparableOnly(1)]));
 
     [Fact]
     public void CrossTypeNumerics() =>

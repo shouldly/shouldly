@@ -148,9 +148,9 @@ public class TupleScenario
     }
 
     [Fact]
-    public void ItemsUseTheirDeclaredTypesComparableInterface() =>
-        // Only IComparable<OnlyGenericComparable> says these are equal, as it does for the item on its own.
-        (1, new OnlyGenericComparable(1)).ShouldBe((1, new OnlyGenericComparable(1)));
+    public void ItemsDoNotUseComparableInterfaceForEquality() =>
+        // IComparable<OnlyGenericComparable> defines ordering, not equality.
+        (1, new OnlyGenericComparable(1)).ShouldNotBe((1, new OnlyGenericComparable(1)));
 
     [Fact]
     public void ItemsAreComparedByTheirRuntimeTypesAsObjectElementsAre()

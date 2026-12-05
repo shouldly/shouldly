@@ -47,6 +47,7 @@ public class UnorderedCollectionTests
         typeof(ImmutableDictionary<string, int>),
         new[] { 1 }.ToFrozenSet().GetType(),
         typeof(System.Collections.Concurrent.ConcurrentDictionary<string, int>),
+        typeof(System.Text.Json.Nodes.JsonObject),
         typeof(DerivedSet)
     ];
 

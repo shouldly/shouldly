@@ -244,7 +244,10 @@ internal sealed class EquivalencyComparison
 
         if (shape.Kind == EquivalencyNodeKind.Dictionary && actualShape?.Kind == EquivalencyNodeKind.Dictionary)
         {
-            CompareDictionaries(actual, expected, shape, actualShape, path);
+            if (_options.IgnoreOrder || OrderIsIgnored(shape, actualShape))
+                CompareDictionaries(actual, expected, shape, actualShape, path);
+            else
+                CompareOrderedDictionaries(actual, expected, shape, actualShape, path);
             return;
         }
 
@@ -259,21 +262,16 @@ internal sealed class EquivalencyComparison
 
     /// <summary>
     /// Whether two collections are compared without regard to order, as <c>ShouldBe</c> decides it (see
-    /// <see cref="UnorderedCollection"/>): both are dictionaries or sets, or one of them is and keeps no order of
-    /// its own. A <c>HashSet&lt;T&gt;</c> has no order to compare with a list's. A <c>SortedSet&lt;T&gt;</c> does.
+    /// <see cref="UnorderedCollection"/>): at least one side is an inherently unordered dictionary or set
+    /// (<c>!KeepsAnOrder</c>). A <c>HashSet&lt;T&gt;</c> or <c>Dictionary&lt;K, V&gt;</c> has no order to compare.
+    /// A <c>SortedSet&lt;T&gt;</c> or <c>OrderedDictionary&lt;K, V&gt;</c> does, so two ordered collections (or an
+    /// ordered collection and a list) are compared in order.
     /// </summary>
-    private static bool OrderIsIgnored(EquivalencyTypeShape expected, EquivalencyTypeShape? actual)
-    {
-        var expectedIsUnordered = IsDictionaryOrSet(expected);
-        var actualIsUnordered = actual is not null && IsDictionaryOrSet(actual);
-        if (expectedIsUnordered && actualIsUnordered)
-            return true;
+    private static bool OrderIsIgnored(EquivalencyTypeShape expected, EquivalencyTypeShape? actual) =>
+        IsInherentlyUnordered(expected) || (actual is not null && IsInherentlyUnordered(actual));
 
-        return expectedIsUnordered ? !expected.KeepsAnOrder : actualIsUnordered && !actual!.KeepsAnOrder;
-
-        static bool IsDictionaryOrSet(EquivalencyTypeShape shape) =>
-            shape.Kind is EquivalencyNodeKind.Dictionary or EquivalencyNodeKind.Set;
-    }
+    private static bool IsInherentlyUnordered(EquivalencyTypeShape shape) =>
+        shape.Kind is EquivalencyNodeKind.Dictionary or EquivalencyNodeKind.Set && !shape.KeepsAnOrder;
 
     private void CompareSequences(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape? actualShape, DeclaredTypes elementType, List<string> path)
     {
@@ -381,6 +379,27 @@ internal sealed class EquivalencyComparison
 
         elements = null;
         return false;
+    }
+
+    private void CompareOrderedDictionaries(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape actualShape, List<string> path)
+    {
+        var expectedEntries = shape.GetEntries(expected).ToList();
+        var actualEntries = actualShape.GetEntries(actual).ToList();
+
+        if (actualEntries.Count != expectedEntries.Count)
+        {
+            AddDifference(EquivalencyDifferenceKind.ValueMismatch, Append(path, "Count"), expectedEntries.Count, actualEntries.Count);
+            return;
+        }
+
+        var keyTypes = new DeclaredTypes(actualShape.KeyType, shape.KeyType);
+        var valueTypes = new DeclaredTypes(actualShape.ValueType, shape.ValueType);
+        for (var i = 0; i < expectedEntries.Count; i++)
+        {
+            var entryPath = Append(path, $"Element [{i}]");
+            CompareNodes(actualEntries[i].Key, expectedEntries[i].Key, keyTypes, Append(entryPath, "Key"));
+            CompareNodes(actualEntries[i].Value, expectedEntries[i].Value, valueTypes, Append(entryPath, "Value"));
+        }
     }
 
     private void CompareDictionaries(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape actualShape, List<string> path)

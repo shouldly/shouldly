@@ -236,7 +236,7 @@ abstract class Equality
     /// closed list of BCL types whose <c>Equals</c> the rules reach unchanged. Not for the floating-point types, which
     /// honour <see cref="ShouldlyConfiguration.DefaultFloatingPointTolerance"/> (see
     /// <see cref="Numbers.HonoursDefaultTolerance"/>), nor for <c>object</c> or user types, whose values may compare
-    /// across types, structurally or through <see cref="IEquatable{T}"/>/<see cref="IComparable{T}"/> without a
+    /// across types, structurally or through <see cref="IEquatable{T}"/> without a
     /// matching <c>GetHashCode</c>.
     /// </summary>
     private protected static bool DefaultComparerAgreesFor(Type type)
@@ -254,6 +254,12 @@ abstract class Equality
                type == typeof(uint) ||
                type == typeof(long) ||
                type == typeof(ulong) ||
+#if NET8_0_OR_GREATER
+               type == typeof(nint) ||
+               type == typeof(nuint) ||
+               type == typeof(Int128) ||
+               type == typeof(UInt128) ||
+#endif
                type == typeof(decimal) ||
                type == typeof(Guid) ||
                type == typeof(DateTime) ||
@@ -321,11 +327,16 @@ abstract class Equality
             else if (ReferenceEquals(elements, Equality<T>.Default))
             {
                 // Shouldly's own rules take the step they take for any pair, so a rule that covers both sequences
-                // decides, as one value, before they are walked. Their elements are then walked here rather than as
-                // objects, so each keeps its declared type.
+                // decides, as one value, before they are walked, and atomic values (strings, JSON) aren't walked
+                // against non-matching collections. Their elements are then walked here rather than as objects,
+                // so each keeps its declared type.
                 var step = EqualityStep.For(expected, actual);
                 if (step.Kind is EqualityStepKind.Rule or EqualityStepKind.Json)
                     return step.Verdict;
+                if (step.Kind == EqualityStepKind.String)
+                    return string.Equals((string)(object)expected, (string)(object)actual);
+                if (step.Kind is not (EqualityStepKind.Sequence or EqualityStepKind.UnorderedCollection))
+                    return Equality<object?>.Default.Equal(actual, expected);
 
                 anyOrder = step.Kind == EqualityStepKind.UnorderedCollection;
             }
