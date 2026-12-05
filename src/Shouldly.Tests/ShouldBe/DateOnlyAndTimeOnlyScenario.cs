@@ -1,3 +1,5 @@
+#if NET6_0_OR_GREATER
+
 namespace Shouldly.Tests.ShouldBe;
 
 public class DateOnlyAndTimeOnlyScenario
@@ -35,3 +37,5 @@ public class DateOnlyAndTimeOnlyScenario
         message.ShouldContain("09:15:20.0000000");
     }
 }
+
+#endif

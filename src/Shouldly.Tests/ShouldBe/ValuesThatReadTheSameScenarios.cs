@@ -1,5 +1,7 @@
 using System.Numerics;
+#if NET8_0_OR_GREATER
 using System.Text.Json;
+#endif
 
 namespace Shouldly.Tests.ShouldBe;
 
@@ -90,6 +92,7 @@ public class ValuesThatReadTheSameScenarios
             amount.ShouldBe(0.1));
     }
 
+#if NET8_0_OR_GREATER
     [Fact]
     public void NullVersusNonNullFormattedAsNullShouldFail()
     {
@@ -98,6 +101,7 @@ public class ValuesThatReadTheSameScenarios
         Verify.ShouldFail(() =>
             element.ShouldBe(null));
     }
+#endif
 
     [Fact]
     public void CustomComparerShouldFail()

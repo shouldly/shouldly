@@ -1,5 +1,7 @@
 using System.Numerics;
+#if NET8_0_OR_GREATER
 using System.Text.Json;
+#endif
 
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
@@ -23,6 +25,7 @@ public class ExplanationScenario
             actual.ShouldBeEquivalentTo(0.1));
     }
 
+#if NET8_0_OR_GREATER
     [Fact]
     public void JsonNullVersusNullShouldExplainNonNullActual()
     {
@@ -40,4 +43,5 @@ public class ExplanationScenario
         Verify.ShouldFail(() =>
             actual.ShouldBeEquivalentTo(JsonDocument.Parse("null").RootElement.Clone()));
     }
+#endif
 }
