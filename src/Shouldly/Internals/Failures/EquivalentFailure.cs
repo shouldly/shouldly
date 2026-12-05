@@ -130,7 +130,7 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
         var sb = new StringBuilder();
         foreach (var type in types)
         {
-            var name = ExplanationWording.ShortName(type);
+            var name = TypeDisplayName.Short(type);
             sb.AppendLine();
             sb.AppendLine();
             sb.AppendLine($"    {name}'s own equality says the {name} values above are equal, but ShouldBeEquivalentTo compares their members.");

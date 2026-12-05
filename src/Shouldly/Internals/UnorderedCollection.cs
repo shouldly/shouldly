@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 #if NET8_0_OR_GREATER
 using System.Collections.Frozen;
 using System.Collections.Immutable;
@@ -43,19 +44,17 @@ static class UnorderedCollection
 #endif
     ];
 
+    // Sorted collections that don't expose positional indexing (IList, IList<T>, IReadOnlyList<T>, or
+    // IOrderedDictionary). Indexed ordered collections (OrderedDictionary, OrderedDictionary<K,V>,
+    // ImmutableSortedSet<T>) are recognized via those interfaces in KeepsAnOrder.
     private static readonly Type[] KnownToKeepAnOrder =
     [
         typeof(SortedSet<>),
         typeof(SortedDictionary<,>),
         typeof(SortedList<,>),
         typeof(SortedList),
-        typeof(System.Collections.Specialized.OrderedDictionary),
 #if NET8_0_OR_GREATER
-        typeof(ImmutableSortedSet<>),
         typeof(ImmutableSortedDictionary<,>),
-#endif
-#if NET9_0_OR_GREATER
-        typeof(OrderedDictionary<,>),
 #endif
     ];
 
@@ -107,18 +106,16 @@ static class UnorderedCollection
         if (IsOrDerivesFrom(type, KnownToKeepAnOrder))
             return true;
 
-        // The same collections where this build of Shouldly can't refer to them, found by name.
+#if !NET8_0_OR_GREATER
+        // ImmutableSortedDictionary<,> lives in System.Collections.Immutable, which netstandard2.0 doesn't reference.
         for (var current = type; current is not null; current = current.BaseType)
         {
-            var name = current.IsGenericType ? current.GetGenericTypeDefinition().FullName : current.FullName;
-            if (name is
-                "System.Collections.Generic.OrderedDictionary`2" or
-                "System.Collections.Immutable.ImmutableSortedSet`1" or
-                "System.Collections.Immutable.ImmutableSortedDictionary`2")
+            if (current.IsGenericType && current.GetGenericTypeDefinition().FullName == "System.Collections.Immutable.ImmutableSortedDictionary`2")
                 return true;
         }
+#endif
 
-        if (typeof(IList).IsAssignableFrom(type))
+        if (typeof(IList).IsAssignableFrom(type) || typeof(IOrderedDictionary).IsAssignableFrom(type))
             return true;
 
         foreach (var @interface in type.GetInterfaces())
@@ -400,8 +397,12 @@ static class UnorderedCollection
             if (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
                 return Kind.Dictionary;
 
+#if NET8_0_OR_GREATER
+            isSet |= definition == typeof(ISet<>) || definition == typeof(IReadOnlySet<>);
+#else
             isSet |= definition == typeof(ISet<>) ||
                      definition.FullName == "System.Collections.Generic.IReadOnlySet`1";
+#endif
         }
 
         return isSet ? Kind.Set : Kind.None;

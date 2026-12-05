@@ -170,7 +170,7 @@ static class ExplanationWording
             var inMember = HaveOneGenericDefinition(actualType, expectedType) && ComparesMemberByMember(expectedType, equalsDeclaredBy)
                 ? InMembers(actual, expected, depth)
                 : null;
-            return inMember ?? new($"they are different types (expected {FullName(expectedType)}, actual {FullName(actualType)})");
+            return inMember ?? new($"they are different types (expected {TypeDisplayName.Full(expectedType)}, actual {TypeDisplayName.Full(actualType)})");
         }
 
         if (ComparesByReference(expectedType, equalsDeclaredBy))
@@ -180,7 +180,7 @@ static class ExplanationWording
             var advice = EquivalencyShapes.TryGetShape(expectedType) is { Kind: EquivalencyNodeKind.Leaf or EquivalencyNodeKind.Opaque } or { Kind: EquivalencyNodeKind.Complex, Members.Count: 0 }
                 ? ""
                 : "; use ShouldBeEquivalentTo to compare members";
-            return new($"they are different instances, and {ShortName(expectedType)} compares by reference{advice}");
+            return new($"they are different instances, and {TypeDisplayName.Short(expectedType)} compares by reference{advice}");
         }
 
         if (ComparesMemberByMember(expectedType, equalsDeclaredBy) && InMembers(actual, expected, depth) is { } memberFinding)
@@ -193,14 +193,14 @@ static class ExplanationWording
     // what calling them again bears out.
     private static string ByOwnVerdict(object actual, object expected, Type type, Type equalsDeclaredBy)
     {
-        var definesEquals = type.IsValueType || equalsDeclaredBy != typeof(object) || ImplementsForItself(type, typeof(IEquatable<>));
+        var definesEquals = type.IsValueType || equalsDeclaredBy != typeof(object) || TypeInspection.ImplementsForItself(type, typeof(IEquatable<>));
         if (definesEquals && Returns(() => !expected.Equals(actual)))
-            return $"{ShortName(type)}.Equals returned false";
+            return $"{TypeDisplayName.Short(type)}.Equals returned false";
 
         if (expected is IComparable comparable && Returns(() => comparable.CompareTo(actual) != 0))
-            return $"{ShortName(type)}.CompareTo did not return 0";
+            return $"{TypeDisplayName.Short(type)}.CompareTo did not return 0";
 
-        return $"they are not equal as {ShortName(type)} compares them";
+        return $"they are not equal as {TypeDisplayName.Short(type)} compares them";
     }
 
     /// <summary>
@@ -264,7 +264,7 @@ static class ExplanationWording
 
     /// <summary>What a failure message says of two values that an equality rule judged unequal.</summary>
     public static string ByRule(Type ruleType) =>
-        $"the equality rule for {ShortName(ruleType)} says they are not equal";
+        $"the equality rule for {TypeDisplayName.Short(ruleType)} says they are not equal";
 
     private static string Differ(object? actual, object? expected) =>
         $"they differ (expected {expected.ToStringAwesomely()}, actual {actual.ToStringAwesomely()})";
@@ -296,92 +296,19 @@ static class ExplanationWording
         !type.IsValueType &&
         equalsDeclaredBy == typeof(object) &&
         !typeof(IComparable).IsAssignableFrom(type) &&
-        !ImplementsForItself(type, typeof(IEquatable<>)) &&
-        !ImplementsForItself(type, typeof(IComparable<>));
+        !TypeInspection.ImplementsForItself(type, typeof(IEquatable<>)) &&
+        !TypeInspection.ImplementsForItself(type, typeof(IComparable<>));
 
     /// <summary>
     /// Whether the equality of <paramref name="type"/> is the compiler's or the runtime's, which compares each member
-    /// with that member's own <c>Equals</c>: a tuple, an anonymous type, a record, or a struct that doesn't override
-    /// <c>Equals</c>.
+    /// with that member's own <c>Equals</c>: a tuple, an anonymous type, a record, or a struct that doesn't define
+    /// equality of its own.
     /// </summary>
     private static bool ComparesMemberByMember(Type type, Type equalsDeclaredBy) =>
-        IsTuple(type) ||
-        IsAnonymous(type) ||
-        IsRecord(type) ||
-        (type.IsValueType && equalsDeclaredBy == typeof(ValueType));
-
-    private static bool IsTuple(Type type) =>
-        type.IsGenericType &&
-        type.GetGenericTypeDefinition().FullName is { } name &&
-        (name.StartsWith("System.ValueTuple`", StringComparison.Ordinal) || name.StartsWith("System.Tuple`", StringComparison.Ordinal));
-
-    private static bool IsAnonymous(Type type) =>
-        type.Name.Contains("AnonymousType") &&
-        (type.Name.StartsWith("<>", StringComparison.Ordinal) || type.Name.StartsWith("VB$", StringComparison.Ordinal)) &&
-        type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
-
-    // A record class has a compiler-generated <Clone>$ method. A record struct doesn't, but it has the PrintMembers
-    // method its ToString calls.
-    [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Looks for a record's compiler-generated methods on a type that has a live instance. If trimming removed them, the type isn't taken for a record, and the explanation says only that its Equals returned false.")]
-    private static bool IsRecord(Type type)
-    {
-        const BindingFlags anyInstance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-        if (!type.IsValueType)
-            return type.GetMethod("<Clone>$", anyInstance) is not null;
-
-        return type.GetMethod("PrintMembers", anyInstance, binder: null, [typeof(StringBuilder)], modifiers: null) is { } printMembers &&
-               printMembers.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
-    }
-
-
-    // Whether the type implements IEquatable<T> or IComparable<T> for a T it is itself an instance of.
-    [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Reads the interfaces of a type that has a live instance. If trimming removed an implementation, the comparison didn't use it either.")]
-    private static bool ImplementsForItself(Type type, Type openInterface)
-    {
-        foreach (var @interface in type.GetInterfaces())
-        {
-            if (@interface.IsGenericType &&
-                @interface.GetGenericTypeDefinition() == openInterface &&
-                @interface.GenericTypeArguments[0].IsAssignableFrom(type))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static string FullName(Type type) => Name(type, qualified: true);
-
-    /// <summary>A type's name as source code would spell it, without its namespace.</summary>
-    internal static string ShortName(Type type) => Name(type, qualified: false);
-
-    // A type's name as source code would spell it, where FullName writes List`1[[System.String, System.Private.CoreLib, ...]].
-    private static string Name(Type type, bool qualified)
-    {
-        if (type.IsArray)
-            return $"{Name(type.GetElementType()!, qualified)}[{new string(',', type.GetArrayRank() - 1)}]";
-
-        if (type.IsGenericParameter)
-            return type.Name;
-
-        var name = WithoutArity(type.Name);
-        if (qualified)
-        {
-            for (var outer = type.DeclaringType; outer is not null; outer = outer.DeclaringType)
-                name = $"{WithoutArity(outer.Name)}+{name}";
-
-            if (!string.IsNullOrEmpty(type.Namespace))
-                name = $"{type.Namespace}.{name}";
-        }
-
-        return type.IsGenericType
-            ? $"{name}<{string.Join(", ", type.GetGenericArguments().Select(argument => Name(argument, qualified)))}>"
-            : name;
-    }
-
-    private static string WithoutArity(string name) =>
-        name.IndexOf('`') is var tick and >= 0 ? name[..tick] : name;
+        Tuples.ComparesItemByItem(type) ||
+        TypeInspection.IsAnonymous(type) ||
+        TypeInspection.IsRecord(type) ||
+        (type.IsValueType && !TypeInspection.DefinesEquality(type, equalsDeclaredBy));
 
     /// <summary>
     /// What decided that two values are unequal, and where in them it was decided: a path of members and indexes

@@ -111,7 +111,8 @@ internal sealed class EquivalencyComparison
         // form cycles; value types are copied and cannot participate in reference-identity cycles.
         // Tracking every composite kind here means a cycle that closes through a
         // collection, dictionary or set terminates instead of recursing until StackOverflow.
-        var tracked = shape.Kind != EquivalencyNodeKind.Leaf && actual is not ValueType && expected is not ValueType;
+        var compareLeafAsComplex = shape.Kind == EquivalencyNodeKind.Leaf && HasIgnoredMember(shape);
+        var tracked = (shape.Kind != EquivalencyNodeKind.Leaf || compareLeafAsComplex) && actual is not ValueType && expected is not ValueType;
         VisitedPair pair = default;
         if (tracked)
         {
@@ -134,7 +135,9 @@ internal sealed class EquivalencyComparison
             switch (shape.Kind)
             {
                 case EquivalencyNodeKind.Leaf:
-                    if (!LeafEquals(actual, expected))
+                    if (compareLeafAsComplex)
+                        CompareComplex(actual, expected, shape, declared.Actual, annotatedPath);
+                    else if (!LeafEquals(actual, expected))
                         AddDifference(EquivalencyDifferenceKind.ValueMismatch, annotatedPath, expected, actual);
                     break;
 
@@ -150,12 +153,7 @@ internal sealed class EquivalencyComparison
                     break;
 
                 default:
-                    var before = new Mark(_differences.Count, _equalByOwnEquality.Count);
-                    var differingMembers = new List<string>();
-                    if (!CompareMembers(actual, expected, shape, declared.Actual, annotatedPath, differingMembers))
-                        AddDifference(EquivalencyDifferenceKind.VacuousComparison, annotatedPath, expected, actual, GetDisplayName(shape.Type));
-                    else if (differingMembers.Count > 0)
-                        ConsultOwnEquality(actual, expected, shape, annotatedPath, before, differingMembers);
+                    CompareComplex(actual, expected, shape, declared.Actual, annotatedPath);
                     break;
             }
         }
@@ -164,6 +162,30 @@ internal sealed class EquivalencyComparison
             if (tracked)
                 _activePairs.Remove(pair);
         }
+    }
+
+    private bool HasIgnoredMember(EquivalencyTypeShape shape)
+    {
+        if (_options.MembersToIgnore.Count == 0 || shape.Members.Count == 0)
+            return false;
+
+        foreach (var member in shape.Members)
+        {
+            if (_options.MembersToIgnore.Contains(member.Name))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void CompareComplex(object actual, object expected, EquivalencyTypeShape shape, Type? actualDeclaredType, List<string> path)
+    {
+        var before = new Mark(_differences.Count, _equalByOwnEquality.Count);
+        var differingMembers = new List<string>();
+        if (!CompareMembers(actual, expected, shape, actualDeclaredType, path, differingMembers))
+            AddDifference(EquivalencyDifferenceKind.VacuousComparison, path, expected, actual, TypeDisplayName.Full(shape.Type));
+        else if (differingMembers.Count > 0)
+            ConsultOwnEquality(actual, expected, shape, path, before, differingMembers);
     }
 
     /// <summary>
@@ -191,7 +213,7 @@ internal sealed class EquivalencyComparison
             var memberPath = Append(path, member.Name);
             var actualMember = actualShape.FindMember(member.Name);
             if (actualMember is null)
-                AddDifference(EquivalencyDifferenceKind.MissingMember, memberPath, member.Name, actual, GetDisplayName(actualType));
+                AddDifference(EquivalencyDifferenceKind.MissingMember, memberPath, member.Name, actual, TypeDisplayName.Full(actualType));
             else
                 CompareNodes(actualMember.GetValue(actual), member.GetValue(expected), new(actualMember.DeclaredType, member.DeclaredType), memberPath);
 
@@ -554,7 +576,7 @@ internal sealed class EquivalencyComparison
         List<string> differingMembers)
     {
         // An anonymous type's Equals compares its members as ShouldBe would, and it has no name to register a rule by.
-        if (!shape.DefinesEquality || shape.Type.Name.Contains("AnonymousType"))
+        if (!shape.DefinesEquality || TypeInspection.IsAnonymous(shape.Type))
             return;
 
         bool equal;
@@ -651,7 +673,7 @@ internal sealed class EquivalencyComparison
     private EquivalencyTypeShape ShapeOf(object value, Type? declaredType, List<string> path) =>
         _shapes.GetShape(value.GetType(), declaredType)
         ?? throw new NotSupportedException(
-            $"ShouldBeEquivalentTo can't compare a value of type {GetDisplayName(value.GetType())}" +
+            $"ShouldBeEquivalentTo can't compare a value of type {TypeDisplayName.Full(value.GetType())}" +
             (path.Count == 0 ? "" : $" (at {string.Join(" > ", path).Trim()})") +
             ": the registered equivalency shape provider has no shape for it. Register a shape for the type.");
 
@@ -674,40 +696,13 @@ internal sealed class EquivalencyComparison
     private static List<string> AnnotateWithType(List<string> path, Type type)
     {
         var annotated = new List<string>(path);
-        var typeName = $" [{GetDisplayName(type)}]";
+        var typeName = $" [{TypeDisplayName.Full(type)}]";
         if (annotated.Count == 0)
             annotated.Add(typeName);
         else
             annotated[annotated.Count - 1] += typeName;
 
         return annotated;
-    }
-
-    /// <summary>
-    /// A stable, readable type name: generic arguments rendered recursively rather than
-    /// assembly-qualified (which would leak runtime versions into failure messages), and
-    /// compiler-generated anonymous type names hidden.
-    /// </summary>
-    private static string GetDisplayName(Type type)
-    {
-        if (type.IsArray)
-            return GetDisplayName(type.GetElementType()!) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
-
-        if (Nullable.GetUnderlyingType(type) is { } underlying)
-            return GetDisplayName(underlying) + "?";
-
-        if (!type.IsGenericType)
-            return type.FullName ?? type.Name;
-
-        if (type.Name.Contains("AnonymousType"))
-            return "<anonymous type>";
-
-        var name = type.FullName ?? type.Name;
-        var backtick = name.IndexOf('`');
-        if (backtick >= 0)
-            name = name.Substring(0, backtick);
-
-        return $"{name}<{string.Join(", ", type.GetGenericArguments().Select(GetDisplayName))}>";
     }
 
     private static List<string> Append(List<string> path, string segment) =>

@@ -33,9 +33,11 @@ internal abstract class EquivalencyTypeShape
     public abstract bool IsRecord { get; }
 
     /// <summary>
-    /// Public instance fields and readable, non-indexer properties: all of them for a Complex node, and for a
-    /// Dictionary, Set or Sequence node only the state it holds beyond its items: the members a type adds to the
-    /// framework collection class it derives from, and a grouping's key (#1431).
+    /// Public instance fields and readable, non-indexer properties: all of them for a Complex node, for a
+    /// Dictionary, Set or Sequence node only the state it holds beyond its items (the members a type adds to the
+    /// framework collection class it derives from, and a grouping's key, #1431), and for a non-framework value-struct
+    /// Leaf node its public members so that <see cref="EquivalencyOptions.MembersToIgnore"/> can fall back to
+    /// member-wise comparison rather than silently ignoring an exclusion.
     /// </summary>
     public abstract IReadOnlyList<EquivalencyMemberShape> Members { get; }
 
