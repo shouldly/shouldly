@@ -144,12 +144,14 @@ public class DictionaryAndSetOrderScenario
         new List<IEnumerable<int>> { new HashSet<int> { 2, 1 } }
             .ShouldBe([new[] { 1, 2 }]);
 
-    // A sorted or ordered collection does have an order of its own, which a test may be about, so against a list it
-    // is compared in order. Against another dictionary or set, it isn't.
+    // A sorted or ordered collection keeps an order of its own, which a test may be about, so against a list or
+    // another sorted/ordered collection it is compared in order. Against an inherently unordered collection (HashSet,
+    // Dictionary), order is ignored.
     [Fact]
-    public void ASortedSetIsComparedInOrderWithAList()
+    public void ASortedSetIsComparedInOrderWithAListAndAnotherSortedSet()
     {
         var descending = new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 };
+        var ascending = new SortedSet<int> { 1, 2, 3 };
 
         descending.ShouldBe([3, 2, 1]);
         descending.ShouldNotBe<IEnumerable<int>>([1, 2, 3]);
@@ -157,11 +159,16 @@ public class DictionaryAndSetOrderScenario
         ImmutableSortedSet.Create(1, 2, 3).ShouldNotBe<IEnumerable<int>>([3, 2, 1]);
 
         descending.ShouldBe(new HashSet<int> { 1, 2, 3 });
-        descending.ShouldBe(new SortedSet<int> { 1, 2, 3 });
+        new HashSet<int> { 1, 2, 3 }.ShouldBe(descending);
+
+        descending.ShouldNotBe(ascending);
+        ascending.ShouldNotBe(descending);
+        descending.ShouldBe(ascending, ignoreOrder: true);
+        descending.ShouldBe(new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 });
     }
 
     [Fact]
-    public void ASortedOrOrderedDictionaryIsComparedInOrderWithAList()
+    public void ASortedOrOrderedDictionaryIsComparedInOrderWithAListAndAnotherOrderedDictionary()
     {
         new SortedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }
             .ShouldBe([new("a", 1), new("b", 2)]);
@@ -169,9 +176,30 @@ public class DictionaryAndSetOrderScenario
             .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("b", 2), new("a", 1)]);
         new SortedList<string, int> { ["b"] = 2, ["a"] = 1 }
             .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("b", 2), new("a", 1)]);
+
+        var descendingSorted = new SortedDictionary<string, int>(Comparer<string>.Create((x, y) => string.Compare(y, x, StringComparison.Ordinal)))
+        {
+            ["a"] = 1,
+            ["b"] = 2
+        };
+        var ascendingSorted = new SortedDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
+        descendingSorted.ShouldNotBe(ascendingSorted);
+        descendingSorted.ShouldBe(ascendingSorted, ignoreOrder: true);
+        descendingSorted.ShouldBe(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 });
+
 #if NET9_0_OR_GREATER
-        new OrderedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }
-            .ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("a", 1), new("b", 2)]);
+        var ba = new OrderedDictionary<string, int> { ["b"] = 2, ["a"] = 1 };
+        var ab = new OrderedDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
+
+        ba.ShouldBe([new("b", 2), new("a", 1)]);
+        ba.ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>([new("a", 1), new("b", 2)]);
+        ba.ShouldBe(new OrderedDictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        ba.ShouldNotBe(ab);
+        ba.ShouldBe(ab, ignoreOrder: true);
+        ba.ShouldNotBe<IEnumerable<KeyValuePair<string, int>>>(ascendingSorted);
+        ab.ShouldBe(ascendingSorted);
+        ba.ShouldBe(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 });
+        new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }.ShouldBe(ba);
 #endif
 
         new SortedDictionary<string, int> { ["b"] = 2, ["a"] = 1 }

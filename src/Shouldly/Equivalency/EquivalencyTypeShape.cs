@@ -33,9 +33,11 @@ internal abstract class EquivalencyTypeShape
     public abstract bool IsRecord { get; }
 
     /// <summary>
-    /// Public instance fields and readable, non-indexer properties: all of them for a Complex node, and for a
-    /// Dictionary, Set or Sequence node only the state it holds beyond its items: the members a type adds to the
-    /// framework collection class it derives from, and a grouping's key (#1431).
+    /// Public instance fields and readable, non-indexer properties: all of them for a Complex node, for a
+    /// Dictionary, Set or Sequence node only the state it holds beyond its items (the members a type adds to the
+    /// framework collection class it derives from, and a grouping's key, #1431), and for a non-framework value-struct
+    /// Leaf node its public members so that <see cref="EquivalencyOptions.MembersToIgnore"/> can fall back to
+    /// member-wise comparison rather than silently ignoring an exclusion.
     /// </summary>
     public abstract IReadOnlyList<EquivalencyMemberShape> Members { get; }
 
@@ -62,6 +64,17 @@ internal abstract class EquivalencyTypeShape
 
     /// <summary>Enumerates the entries of a Dictionary instance of this shape's type.</summary>
     public abstract IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance);
+
+    /// <summary>
+    /// Enumerates the elements of a Sequence, Set or Dictionary instance of this shape's type.
+    /// Defaults to <see cref="TypeExtensions.TryGetEnumerable"/>; source-generated shapes for
+    /// non-<see cref="IEnumerable"/> sequences (such as <see cref="ReadOnlyMemory{T}"/> or
+    /// <see cref="System.Buffers.ReadOnlySequence{T}"/>) can override this to avoid reflection.
+    /// </summary>
+    public virtual IEnumerable GetElements(object instance) =>
+        instance.TryGetEnumerable(out var enumerable)
+            ? enumerable
+            : throw new InvalidOperationException($"Cannot enumerate elements of collection type {Type.FullName}.");
 }
 
 /// <summary>A single readable member (public instance field or property) of a Complex node.</summary>

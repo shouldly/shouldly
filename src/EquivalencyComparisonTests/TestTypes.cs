@@ -117,6 +117,36 @@ public record PersonRecord(string Name, int Age);
 
 public record struct PointRecordStruct(int X, int Y);
 
+public readonly record struct TaggedRecordStruct(string Name, List<string> Tags);
+
+/// <summary>Value struct defining case-insensitive equality (like ASP.NET Core's PathString).</summary>
+public readonly struct CaseInsensitivePath(string value) : IEquatable<CaseInsensitivePath>
+{
+    public string Value { get; } = value;
+    public bool HasValue => !string.IsNullOrEmpty(Value);
+
+    public bool Equals(CaseInsensitivePath other) =>
+        string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    public override bool Equals(object? obj) => obj is CaseInsensitivePath other && Equals(other);
+
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
+}
+
+/// <summary>Reference type implementing IEquatable&lt;T&gt; with a collection property (like OpenAPI/Protobuf models).</summary>
+public sealed class EquatableDto : IEquatable<EquatableDto>
+{
+    public string? Name { get; set; }
+    public List<string> Tags { get; set; } = [];
+
+    public bool Equals(EquatableDto? other) =>
+        other is not null && Name == other.Name && ReferenceEquals(Tags, other.Tags);
+
+    public override bool Equals(object? obj) => obj is EquatableDto other && Equals(other);
+
+    public override int GetHashCode() => HashCode.Combine(Name, Tags);
+}
+
 public struct Point
 {
     public int X { get; set; }

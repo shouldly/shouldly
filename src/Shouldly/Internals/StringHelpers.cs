@@ -4,6 +4,24 @@ namespace Shouldly;
 
 static class StringHelpers
 {
+    // The collections whose items are being formatted, outermost first, on this thread.
+    [ThreadStatic]
+    private static List<object>? _collectionsBeingFormatted;
+
+    private static bool IsBeingFormatted(object collection)
+    {
+        if (_collectionsBeingFormatted is null)
+            return false;
+
+        foreach (var outer in _collectionsBeingFormatted)
+        {
+            if (ReferenceEquals(outer, collection))
+                return true;
+        }
+
+        return false;
+    }
+
     internal static string? ToStringAwesomely(this object? value)
     {
         if (NullEquivalence.IsNull(value))
@@ -40,7 +58,23 @@ static class StringHelpers
 
         if (value.TryGetEnumerable(out var enumerable))
         {
-            var inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
+            // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
+            // be formatted again inside itself until the stack overflows.
+            var original = CapturedSequence.Original(value);
+            if (IsBeingFormatted(original))
+                return "[" + EnumerableTruncationMarker + "]";
+
+            string inspect;
+            (_collectionsBeingFormatted ??= []).Add(original);
+            try
+            {
+                inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
+            }
+            finally
+            {
+                _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
+            }
+
             if (inspect == "[]")
             {
                 value = CapturedSequence.Original(value);
@@ -64,6 +98,14 @@ static class StringHelpers
         if (value is DateTimeOffset dateTimeOffset)
             return dateTimeOffset.ToStringAwesomely();
 
+#if NET8_0_OR_GREATER
+        if (value is DateOnly dateOnly)
+            return dateOnly.ToStringAwesomely();
+
+        if (value is TimeOnly timeOnly)
+            return timeOnly.ToStringAwesomely();
+#endif
+
         if (value is ConstantExpression constantExpression)
             return constantExpression.Value.ToStringAwesomely();
 
@@ -75,6 +117,11 @@ static class StringHelpers
         if (value is BinaryExpression binaryExpression)
         {
             return ExpressionToString.ExpressionStringBuilder.ToString(binaryExpression);
+        }
+
+        if (value is DictionaryEntry entry)
+        {
+            return $"[{entry.Key.ToStringAwesomely()} => {entry.Value.ToStringAwesomely()}]";
         }
 
         if (objectType.IsGenericType && objectType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
@@ -309,4 +356,12 @@ static class StringHelpers
 
     private static string ToStringAwesomely(this DateTimeOffset value) =>
         value.ToString("o");
+
+#if NET8_0_OR_GREATER
+    private static string ToStringAwesomely(this DateOnly value) =>
+        value.ToString("O");
+
+    private static string ToStringAwesomely(this TimeOnly value) =>
+        value.ToString("O");
+#endif
 }

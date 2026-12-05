@@ -1,82 +1,127 @@
 namespace Shouldly.Tests.ShouldBe;
 
 /// <summary>
-/// A type that is equal only through <see cref="IComparable{T}"/> of a type it shares with the other value, here an
-/// interface, is compared with it whatever static type the assertion is made at: as the interface, as
-/// <see cref="object"/>, or as the element of a sequence nested in another.
+/// The most-derived runtime <see cref="IEquatable{T}"/> takes precedence over a static base/interface
+/// <see cref="IEquatable{T}"/>, so <c>ShouldBe&lt;Base&gt;</c>, <c>ShouldBe&lt;Derived&gt;</c> and
+/// <c>ShouldBe&lt;object&gt;</c> always agree. <see cref="IComparable{T}"/> defines ordering and never establishes
+/// equality.
 /// </summary>
 public class RuntimeComparableScenarios
 {
     [Fact]
-    public void AtTheInterface() =>
-        ((IShape)new Circle(1)).ShouldBe(new Circle(1));
-
-    [Fact]
-    public void AsObject()
+    public void RuntimeEquatableTakesPrecedenceOverStaticBaseEquatable()
     {
-        // ReSharper disable once RedundantCast
-        ((object)new Circle(1)).ShouldBe(new Circle(1));
-        // ReSharper disable once RedundantCast
-        ((object)new Circle(1)).ShouldNotBe(new Circle(2));
+        // Base.Equals(Base) compares only Id; Derived.Equals(Derived) compares Id and Tag.
+        Base first = new Derived(1, "a");
+        Base secondSameTag = new Derived(1, "a");
+        Base secondDifferentTag = new Derived(1, "b");
+
+        first.ShouldBe(secondSameTag);
+        ((object)first).ShouldBe(secondSameTag);
+        ((Derived)first).ShouldBe((Derived)secondSameTag);
+
+        first.ShouldNotBe(secondDifferentTag);
+        ((object)first).ShouldNotBe(secondDifferentTag);
+        ((Derived)first).ShouldNotBe((Derived)secondDifferentTag);
+
+        new List<Base> { first }.ShouldBe([secondSameTag]);
+        new List<Base> { first }.ShouldNotBe([secondDifferentTag]);
+        new object[] { first }.ShouldNotBe([secondDifferentTag]);
+        (first, 1).ShouldNotBe((secondDifferentTag, 1));
     }
 
     [Fact]
-    public void ASequenceAsObject() =>
-        // ReSharper disable once RedundantCast
-        ((object)Shapes(1, 2)).ShouldBe(Shapes(1, 2));
-
-    [Fact]
-    public void ANestedSequence()
+    public void RuntimeEquatableCanSayEqualWhenBaseEquatableSaysUnequal()
     {
-        new List<IShape[]> { Shapes(1, 2) }.ShouldBe([Shapes(1, 2)]);
-        Should.Throw<ShouldAssertException>(() => new List<IShape[]> { Shapes(1, 2) }.ShouldBe([Shapes(1, 3)]));
+        // Judge's IEquatable<Animal> returns false while its IEquatable<Dog> returns true.
+        Animal actualDog = new Dog();
+        Animal actualAnimal = new Animal();
+        Animal expectedJudge = new Judge();
+
+        actualDog.ShouldBe(expectedJudge);
+        ((object)actualDog).ShouldBe(expectedJudge);
+        new List<Animal> { actualDog }.ShouldBe([expectedJudge]);
+
+        actualAnimal.ShouldNotBe(expectedJudge);
+        ((object)actualAnimal).ShouldNotBe(expectedJudge);
     }
 
     [Fact]
-    public void AnObjectSequence() =>
-        new List<object> { new Circle(1) }.ShouldBe([new Circle(1)]);
-
-    [Fact]
-    public void RuntimeEquatableDecidesFirst() =>
-        // IEquatable<IShape> says unequal, and is the type's own equality, so it decides before CompareTo (#1428).
-        // ReSharper disable once RedundantCast
-        ((object)new EquatableCircle(1)).ShouldNotBe(new EquatableCircle(1));
-
-    [Fact]
-    public void TheMostDerivedComparableDecides()
+    public void BaseEquatableStillAppliesWhenActualIsNotDerived()
     {
-        // The expected judge's IComparable<IShape> says equal, and its IComparable<Circle> compares radii.
-        // ReSharper disable once RedundantCast
-        ((object)new Circle(2)).ShouldNotBe(new Judge(1));
-        // ReSharper disable once RedundantCast
-        ((object)new Circle(1)).ShouldBe(new Judge(1));
+        // When actual is Base (not Derived), Derived's IEquatable<Derived> does not apply, so Base's IEquatable<Base> decides.
+        Base actualBase = new Base(1);
+        Base expectedDerived = new Derived(1, "a");
+
+        actualBase.ShouldBe(expectedDerived);
+        ((object)actualBase).ShouldBe(expectedDerived);
+        new Base(2).ShouldNotBe(expectedDerived);
+        ((object)new Base(2)).ShouldNotBe(expectedDerived);
     }
 
-    private static IShape[] Shapes(params int[] radii) => [.. radii.Select(IShape (radius) => new Circle(radius))];
+    [Fact]
+    public void RuntimeEquatableAtInterfaceAgreesWithObject()
+    {
+        ((IShape)new EquatableCircle(1)).ShouldBe(new EquatableCircle(1));
+        ((IShape)new EquatableCircle(1)).ShouldNotBe(new EquatableCircle(2));
+        ((object)new EquatableCircle(1)).ShouldBe(new EquatableCircle(1));
+        ((object)new EquatableCircle(1)).ShouldNotBe(new EquatableCircle(2));
+    }
+
+    [Fact]
+    public void ComparableOnlyDoesNotEstablishEqualityAtAnyStaticType()
+    {
+        ((IShape)new ComparableOnlyCircle(1)).ShouldNotBe(new ComparableOnlyCircle(1));
+        ((object)new ComparableOnlyCircle(1)).ShouldNotBe(new ComparableOnlyCircle(1));
+        new List<IShape> { new ComparableOnlyCircle(1) }.ShouldNotBe([new ComparableOnlyCircle(1)]);
+        new List<object> { new ComparableOnlyCircle(1) }.ShouldNotBe([new ComparableOnlyCircle(1)]);
+    }
 
     public interface IShape : IComparable<IShape>
     {
         int Radius { get; }
     }
 
-    private class Circle(int radius) : IShape
+    private sealed class ComparableOnlyCircle(int radius) : IShape
     {
         public int Radius => radius;
 
         public int CompareTo(IShape? other) => Radius.CompareTo(other?.Radius);
     }
 
-#pragma warning disable CA1067 // Deliberately disagrees with object.Equals to show which interface is consulted.
-    private sealed class EquatableCircle(int radius) : Circle(radius), IEquatable<IShape>
+#pragma warning disable CA1067 // Deliberately disagrees with object.Equals to verify IEquatable<T> dispatch.
+    private sealed class EquatableCircle(int radius) : IShape, IEquatable<IShape>
     {
-        public bool Equals(IShape? other) => false;
-    }
-#pragma warning restore CA1067
+        public int Radius => radius;
 
-    private sealed class Judge(int radius) : IComparable<IShape>, IComparable<Circle>
-    {
         public int CompareTo(IShape? other) => 0;
 
-        public int CompareTo(Circle? other) => radius.CompareTo(other?.Radius);
+        public bool Equals(IShape? other) => other is not null && other.Radius == Radius;
     }
+
+    private class Base(int id) : IEquatable<Base>
+    {
+        public int Id => id;
+
+        public bool Equals(Base? other) => other is not null && other.Id == Id;
+    }
+
+    private sealed class Derived(int id, string tag) : Base(id), IEquatable<Derived>
+    {
+        public string Tag => tag;
+
+        public bool Equals(Derived? other) => other is not null && other.Id == Id && other.Tag == Tag;
+    }
+
+    private class Animal;
+
+    private class Dog : Animal;
+
+    private sealed class Judge : Dog, IEquatable<Animal>, IEquatable<Dog>
+    {
+        public bool Equals(Animal? other) => false;
+
+        public bool Equals(Dog? other) => true;
+    }
+#pragma warning restore CA1067
 }

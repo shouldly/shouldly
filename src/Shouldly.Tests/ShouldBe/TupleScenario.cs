@@ -91,6 +91,19 @@ public class TupleScenario
     {
         default(ValueTuple<int, int, int, int, int, int, int, int>)
             .ShouldBe(default(ValueTuple<int, int, int, int, int, int, int, int>));
+
+        var withRestOne = default(ValueTuple<int, int, int, int, int, int, int, int>);
+        withRestOne.Rest = 1;
+        var withRestTwo = default(ValueTuple<int, int, int, int, int, int, int, int>);
+        withRestTwo.Rest = 2;
+        withRestOne.ShouldNotBe(withRestTwo);
+    }
+
+    [Fact]
+    public void UserDefinedITupleKeepsItsOwnEquals()
+    {
+        // Only BCL ValueTuple<...> and Tuple<...> are decomposed; a custom ITuple keeps its own Equals.
+        new UserDefinedTuple(1, [1]).ShouldNotBe(new UserDefinedTuple(1, [1]));
     }
 
     [Fact]
@@ -135,9 +148,9 @@ public class TupleScenario
     }
 
     [Fact]
-    public void ItemsUseTheirDeclaredTypesComparableInterface() =>
-        // Only IComparable<OnlyGenericComparable> says these are equal, as it does for the item on its own.
-        (1, new OnlyGenericComparable(1)).ShouldBe((1, new OnlyGenericComparable(1)));
+    public void ItemsDoNotUseComparableInterfaceForEquality() =>
+        // IComparable<OnlyGenericComparable> defines ordering, not equality.
+        (1, new OnlyGenericComparable(1)).ShouldNotBe((1, new OnlyGenericComparable(1)));
 
     [Fact]
     public void ItemsAreComparedByTheirRuntimeTypesAsObjectElementsAre()
@@ -230,5 +243,17 @@ public class TupleScenario
         public bool Equals((int, int[]) x, (int, int[]) y) => x.Item1 == y.Item1 && ReferenceEquals(x.Item2, y.Item2);
 
         public int GetHashCode((int, int[]) obj) => obj.Item1;
+    }
+
+    private sealed class UserDefinedTuple(int first, int[] second) : System.Runtime.CompilerServices.ITuple
+    {
+        public int Length => 2;
+
+        public object? this[int index] => index switch
+        {
+            0 => first,
+            1 => second,
+            _ => throw new IndexOutOfRangeException(),
+        };
     }
 }

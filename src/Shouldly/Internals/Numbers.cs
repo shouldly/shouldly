@@ -8,14 +8,18 @@ namespace Shouldly.Internals;
 static class Numbers
 {
     /// <summary>
-    /// Whether <paramref name="value"/> is a number: a value of one of .NET's built-in numeric types, <c>Half</c>
-    /// included, and not a <c>char</c>, an enum or a <c>BigInteger</c>.
+    /// Whether <paramref name="value"/> is a number: a value of one of .NET's built-in numeric types (<c>Half</c>,
+    /// <c>nint</c>, <c>nuint</c>, <c>Int128</c> and <c>UInt128</c> included on .NET 8+), and not a <c>char</c>, an
+    /// enum or a <c>BigInteger</c>.
     /// </summary>
     public static bool IsNumber([NotNullWhen(true)] object? value)
     {
         return value is double or float or byte or sbyte or decimal or int or uint or long or ulong or short or ushort
 #if NET5_0_OR_GREATER
             or Half
+#endif
+#if NET8_0_OR_GREATER
+            or nint or nuint or Int128 or UInt128
 #endif
             ;
     }
@@ -60,6 +64,17 @@ static class Numbers
         if (IsFloatingPoint(expected) || IsFloatingPoint(actual))
             return Equal(ToDouble(expected), ToDouble(actual));
 
+#if NET8_0_OR_GREATER
+        if (expected is decimal expectedDecimal)
+            return actual is decimal actualDecimal
+                ? expectedDecimal == actualDecimal
+                : DecimalEqualsInteger(expectedDecimal, actual);
+
+        if (actual is decimal actualDec)
+            return DecimalEqualsInteger(actualDec, expected);
+
+        return IntegersEqual(expected, actual);
+#else
         if (expected is decimal || actual is decimal || MixesSignedWithUnsigned(expected, actual))
             return Convert.ToDecimal(expected) == Convert.ToDecimal(actual);
 
@@ -73,6 +88,7 @@ static class Numbers
             return Convert.ToUInt32(expected) == Convert.ToUInt32(actual);
 
         return Convert.ToInt32(expected) == Convert.ToInt32(actual);
+#endif
     }
 
     /// <summary>
@@ -133,6 +149,7 @@ static class Numbers
             : expected.Equals(actual);
     }
 
+#if !NET8_0_OR_GREATER
     /// <summary>
     ///     True when one value is a <see cref="uint"/> or <see cref="ulong"/> and the other a signed integer. Neither
     ///     type holds both ranges, so converting a negative value to the unsigned type throws (#1426). Such pairs are
@@ -143,6 +160,7 @@ static class Numbers
     private static bool MixesSignedWithUnsigned(object expected, object actual) =>
         (expected is uint or ulong && actual is sbyte or short or int or long) ||
         (actual is uint or ulong && expected is sbyte or short or int or long);
+#endif
 
     private static bool IsFloatingPoint(object value) =>
         value is double or float
@@ -152,13 +170,122 @@ static class Numbers
             ;
 
     /// <summary>
-    ///     Whether a floating-point value holds exactly the same value as an integer or decimal. Every integer and
-    ///     decimal is exact as a decimal, so the floating-point value is converted to decimal, and only counts if
-    ///     that conversion is exact.
+    ///     Whether a floating-point value holds exactly the same value as an integer or decimal.
     /// </summary>
-    private static bool FloatingPointEqualsExactly(object floatingPoint, object other) =>
-        TryConvertToDecimalExactly(ToDouble(floatingPoint), out var value) &&
-        value == Convert.ToDecimal(other);
+    private static bool FloatingPointEqualsExactly(object floatingPoint, object other)
+    {
+        var value = ToDouble(floatingPoint);
+#if NET8_0_OR_GREATER
+        if (other is decimal dec)
+            return TryConvertToDecimalExactly(value, out var exactDecimal) && exactDecimal == dec;
+
+        return DoubleEqualsIntegerExactly(value, other);
+#else
+        return TryConvertToDecimalExactly(value, out var exactDecimal) &&
+               exactDecimal == Convert.ToDecimal(other);
+#endif
+    }
+
+#if NET8_0_OR_GREATER
+    private static bool IntegersEqual(object expected, object actual)
+    {
+        if (TryAsSignedInt128(expected, out var expectedSigned))
+            return TryAsSignedInt128(actual, out var actualSigned)
+                ? expectedSigned == actualSigned
+                : expectedSigned >= 0 && (UInt128)expectedSigned == ToUnsignedInt128(actual);
+
+        var expectedUnsigned = ToUnsignedInt128(expected);
+        return TryAsSignedInt128(actual, out var actualS)
+            ? actualS >= 0 && expectedUnsigned == (UInt128)actualS
+            : expectedUnsigned == ToUnsignedInt128(actual);
+    }
+
+    // Every integer-valued decimal fits within ±(2^96 - 1), which widens losslessly to Int128.
+    private static bool DecimalEqualsInteger(decimal dec, object integer)
+    {
+        if (decimal.Truncate(dec) != dec)
+            return false;
+
+        var asInt128 = (Int128)dec;
+        return TryAsSignedInt128(integer, out var signed)
+            ? asInt128 == signed
+            : asInt128 >= 0 && (UInt128)asInt128 == ToUnsignedInt128(integer);
+    }
+
+    private static bool DoubleEqualsIntegerExactly(double value, object integer)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+            return false;
+
+        if (value == 0.0d)
+            return TryAsSignedInt128(integer, out var signedZero)
+                ? signedZero == 0
+                : ToUnsignedInt128(integer) == 0;
+
+        // value = ±mantissa × 2^exponent, with mantissa odd.
+        var bits = BitConverter.DoubleToInt64Bits(value);
+        var biasedExponent = (int)((bits >> 52) & 0x7FF);
+        var mantissa = (ulong)(bits & 0xFFFFFFFFFFFFFL);
+        if (biasedExponent == 0)
+            biasedExponent = 1;
+        else
+            mantissa |= 1UL << 52;
+        var exponent = biasedExponent - 1075;
+
+        var trailingZeros = System.Numerics.BitOperations.TrailingZeroCount(mantissa);
+        mantissa >>= trailingZeros;
+        exponent += trailingZeros;
+
+        // An odd mantissa × 2^exponent is an integer iff exponent >= 0.
+        if (exponent < 0)
+            return false;
+
+        // Magnitude needs (bits in mantissa + exponent) bits; UInt128 holds integers below 2^128.
+        var mantissaBits = 64 - System.Numerics.BitOperations.LeadingZeroCount(mantissa);
+        if (mantissaBits + exponent > 128)
+            return false;
+
+        var magnitude = ((UInt128)mantissa) << exponent;
+        if (value < 0)
+        {
+            if (!TryAsSignedInt128(integer, out var signed) || signed >= 0)
+                return false;
+
+            // Compare magnitudes in UInt128 so Int128.MinValue (-2^127) never overflows negation.
+            var signedMagnitude = (UInt128)(-(signed + 1)) + 1;
+            return magnitude == signedMagnitude;
+        }
+
+        return TryAsSignedInt128(integer, out var s)
+            ? s >= 0 && (UInt128)s == magnitude
+            : ToUnsignedInt128(integer) == magnitude;
+    }
+
+    private static bool TryAsSignedInt128(object value, out Int128 result)
+    {
+        switch (value)
+        {
+            case sbyte v: result = v; return true;
+            case short v: result = v; return true;
+            case int v: result = v; return true;
+            case long v: result = v; return true;
+            case nint v: result = v; return true;
+            case Int128 v: result = v; return true;
+            default: result = 0; return false;
+        }
+    }
+
+    private static UInt128 ToUnsignedInt128(object value) => value switch
+    {
+        byte v => v,
+        ushort v => v,
+        uint v => v,
+        ulong v => v,
+        nuint v => v,
+        UInt128 v => v,
+        _ => throw new UnreachableException()
+    };
+#endif
 
     /// <summary>
     ///     Converts a double to the decimal holding exactly the same value. Fails for NaN, infinities and values a
@@ -226,9 +353,17 @@ static class Numbers
         return true;
     }
 
-    private static double ToDouble(object value) =>
+    private static double ToDouble(object value) => value switch
+    {
 #if NET5_0_OR_GREATER
-        value is Half half ? (double)half :
+        Half half => (double)half,
 #endif
-        Convert.ToDouble(value);
+#if NET8_0_OR_GREATER
+        Int128 i128 => (double)i128,
+        UInt128 u128 => (double)u128,
+        nint ni => ni,
+        nuint nui => nui,
+#endif
+        _ => Convert.ToDouble(value)
+    };
 }

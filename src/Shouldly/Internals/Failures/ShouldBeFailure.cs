@@ -54,14 +54,19 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
                     ? IgnoringOrderWording.Word(sentence, expected, equality)
                     : WordEquality(sentence, expected, equality, equality.Case));
 
-    // A sequence of strings that should have equalled another says how case was treated.
+    // A sequence of strings that should have equalled another says how case was treated, unless an equality rule
+    // judged the two whole instead of comparing their string elements.
     private string WordEquality(Sentence sentence, object? expected, Equality? equality, Case? caseSensitivity) =>
-        SaysHowCaseWasTreated(sentence.Actual, expected)
+        SaysHowCaseWasTreated(sentence.Actual, expected, equality)
             ? StringSequenceWording.Word(sentence, expected, equality, caseSensitivity)
             : Word(sentence, expected, equality);
 
-    private bool SaysHowCaseWasTreated(object? actual, object? expected) =>
-        !Negated && actual is not null && CapturedSequence.Original(actual) is IEnumerable<string> && expected is not Expression;
+    private bool SaysHowCaseWasTreated(object? actual, object? expected, Equality? equality = null) =>
+        !Negated &&
+        actual is not null &&
+        CapturedSequence.Original(actual) is IEnumerable<string> &&
+        expected is not Expression &&
+        !(equality is not null && equality.DifferencesBetween(actual, expected).Step?.Kind == EqualityStepKind.Rule);
 
     // A default ImmutableArray<T> is IEnumerable but throws when enumerated; it is reported as null (#1406).
     private static bool IsWalkable(object? value) =>

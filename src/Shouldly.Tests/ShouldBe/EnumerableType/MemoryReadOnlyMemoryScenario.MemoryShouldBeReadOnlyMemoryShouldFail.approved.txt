@@ -1,0 +1,10 @@
+actual
+    should be
+[1, 2, 3]
+    but was
+[1, 99, 3]
+    difference
+[1, *99*, 3]
+
+Additional Info:
+    Some additional context

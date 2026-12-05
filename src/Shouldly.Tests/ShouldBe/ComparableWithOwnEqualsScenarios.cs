@@ -1,9 +1,9 @@
 namespace Shouldly.Tests.ShouldBe;
 
 /// <summary>
-/// A type that defines its own equality is compared with it, even when it also implements <see cref="IComparable{T}"/>
-/// or <see cref="IComparable"/> with a different idea of equality, so the answer doesn't depend on the static type the
-/// assertion is made at. <c>CompareTo</c> decides only for a type that doesn't define equality. See issue #1428.
+/// <c>ShouldBe</c> compares values using equality (<see cref="IEquatable{T}"/>, overridden <see cref="object.Equals(object)"/>,
+/// <see cref="ValueType.Equals(object)"/>, or reference equality), never <see cref="IComparable{T}"/> or
+/// <see cref="IComparable"/>, which define sort order rather than equality. See issue #1428.
 /// </summary>
 public class ComparableWithOwnEqualsScenarios
 {
@@ -59,18 +59,22 @@ public class ComparableWithOwnEqualsScenarios
     }
 
     [Fact]
-    public void CompareToStillDecidesForATypeThatDoesNotDefineEquality()
+    public void CompareToDoesNotDecideEqualityForAClassWithoutEquals()
     {
-        new OnlyComparable(1).ShouldBe(new OnlyComparable(1));
+        var same = new OnlyComparable(1);
+        same.ShouldBe(same);
+        new OnlyComparable(1).ShouldNotBe(new OnlyComparable(1));
         new OnlyComparable(1).ShouldNotBe(new OnlyComparable(2));
-        new[] { new OnlyComparable(1) }.ShouldBe([new OnlyComparable(1)]);
+        new[] { new OnlyComparable(1) }.ShouldNotBe([new OnlyComparable(1)]);
     }
 
     [Fact]
-    public void CompareToStillDecidesForAStructThatDoesNotOverrideEquals()
+    public void CompareToDoesNotOverrideValueTypeEqualsForAStruct()
     {
-        // ValueType.Equals compares every field; the struct itself only says how to sort.
-        new SortedById(1, "x").ShouldBe(new SortedById(1, "y"));
+        // ValueType.Equals compares every field; CompareTo only says how to sort.
+        new SortedById(1, "x").ShouldBe(new SortedById(1, "x"));
+        new SortedById(1, "x").ShouldNotBe(new SortedById(1, "y"));
+        ((object)new SortedById(1, "x")).ShouldNotBe(new SortedById(1, "y"));
     }
 
     [Fact]

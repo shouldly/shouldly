@@ -1,0 +1,8 @@
+greeting
+    should not be with options: Ignoring case
+"hello"
+    but was
+"Hello"
+
+Additional Info:
+    Some additional context

@@ -1,0 +1,6 @@
+amount
+    should be
+0.1d
+    but was
+0.1m
+    but their exact numeric values differ (expected System.Double, actual System.Decimal)
