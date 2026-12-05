@@ -142,6 +142,21 @@ public class JsonScenarios
         ((object)Node("""{"a":1,"b":[true,false,null,"x",1.0]}""")).ShouldBe(Element("""{ "b": [true, false, null, "\u0078", 1], "a": 1 }"""));
     }
 
+    // JsonValue.Create(new[] { 1 }) is the JSON [1] without being a JsonArray, and compares as that JSON.
+    [Fact]
+    public void AJsonValueWrappingAnArrayOrObjectIsComparedAsItsJson()
+    {
+        Wrapped(new[] { 1, 2 }).ShouldBe(Element("[1, 2]"));
+        ((object)Element("[1, 2]")).ShouldBe(Wrapped(new[] { 1, 2 }));
+        Wrapped(new Dictionary<string, int> { ["a"] = 1 }).ShouldBe(Element("""{"a":1}"""));
+
+        Wrapped(new[] { 1, 2 }).ShouldNotBe(Element("[2, 1]"));
+        Wrapped(new Dictionary<string, int> { ["a"] = 1 }).ShouldNotBe(Element("""{"a":2}"""));
+        Wrapped(new[] { 1 }).ShouldNotBe(Element("""{"a":1}"""));
+    }
+
+    private static object Wrapped<T>(T value) => JsonValue.Create(value)!;
+
     // A JsonElement may repeat a property name, which JsonObject cannot hold; comparing it against a JsonNode
     // must report inequality cleanly without throwing ArgumentException from JsonObject.Create.
     [Fact]

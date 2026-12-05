@@ -297,7 +297,7 @@ public static partial class ShouldBeEnumerableTestExtensions
             return;
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
 
@@ -318,7 +318,7 @@ public static partial class ShouldBeEnumerableTestExtensions
             throw Fail.ShouldBeSubsetOf.With(expected, Array.Empty<T>()).For(actual, customMessage, actualExpression);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
 
@@ -368,7 +368,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
         var equality = Equality.OfSequences(Equality.ForCase(caseSensitivity));
@@ -396,7 +396,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         }
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
 

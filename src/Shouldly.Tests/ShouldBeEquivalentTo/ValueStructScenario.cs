@@ -96,6 +96,16 @@ public class ValueStructScenario
         exception.Message.ShouldContain("Element [1]");
     }
 
+    // A record struct that writes its own Equals(T) has said what makes two of it equal, as a value struct has.
+    [Fact]
+    public void RecordStructWithHandWrittenEqualsComparesByItsOwnEquality()
+    {
+        new IdRecordStruct(1, "a").ShouldBeEquivalentTo(new IdRecordStruct(1, "b"));
+
+        Should.Throw<ShouldAssertException>(() =>
+            new IdRecordStruct(1, "a").ShouldBeEquivalentTo(new IdRecordStruct(2, "a")));
+    }
+
     [Fact]
     public void RecordClassComparesMemberByMember()
     {
@@ -325,6 +335,13 @@ public class ValueStructScenario
     public readonly record struct TagRecordStruct(string Name, List<string> Tags);
 
     public sealed record TagRecordClass(string Name, List<string> Tags);
+
+    public readonly record struct IdRecordStruct(int Id, string Name)
+    {
+        public bool Equals(IdRecordStruct other) => Id == other.Id;
+
+        public override int GetHashCode() => Id;
+    }
 
     public readonly struct EquatableEnumerableStruct(int[] items) : IEnumerable<int>, IEquatable<EquatableEnumerableStruct>
     {

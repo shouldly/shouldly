@@ -105,12 +105,23 @@ static class JsonValues
 
         return element.ValueKind switch
         {
-            JsonValueKind.Object => node is JsonObject jsonObject && SameObject(jsonObject, element),
-            JsonValueKind.Array => node is JsonArray jsonArray && SameArray(jsonArray, element),
+            JsonValueKind.Object => node is JsonObject jsonObject ? SameObject(jsonObject, element) : SameWrappedValue(node, element),
+            JsonValueKind.Array => node is JsonArray jsonArray ? SameArray(jsonArray, element) : SameWrappedValue(node, element),
             JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False =>
                 node is JsonValue && JsonNode.DeepEquals(node, JsonValue.Create(element)),
             _ => false
         };
+    }
+
+    // A JsonValue can wrap a .NET array or object, such as JsonValue.Create(new[] { 1 }), which is the JSON [1] but
+    // no JsonArray. It is read as the JSON it writes.
+    private static bool SameWrappedValue(JsonNode node, JsonElement element)
+    {
+        if (node is not JsonValue)
+            return false;
+
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        return SameElement(document.RootElement, element);
     }
 
     private static bool SameObject(JsonObject node, JsonElement element)

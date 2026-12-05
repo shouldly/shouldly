@@ -114,6 +114,18 @@ public class HashtableScenario
         ex.Message.ShouldContain("compares by reference");
     }
 
+    // Formatting the failure must not walk the table into itself until the stack overflows.
+    [Fact]
+    public void HashtableThatHoldsItselfIsFormattedWithoutRecursingForever()
+    {
+        var actual = new Hashtable();
+        actual["self"] = actual;
+
+        var ex = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(new Hashtable()));
+
+        ex.Message.ShouldContain("""["self" => [...]]""");
+    }
+
     private sealed class Named(string name)
     {
         public string Name { get; } = name;

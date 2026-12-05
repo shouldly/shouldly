@@ -98,7 +98,7 @@ public static partial class ShouldBeTestExtensions
         expected = NullEquivalence.Normalize(expected);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items;
         expected = capturedExpected.Items;
 
@@ -122,7 +122,7 @@ public static partial class ShouldBeTestExtensions
         expected = NullEquivalence.Normalize(expected);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items;
         expected = capturedExpected.Items;
 
@@ -164,7 +164,7 @@ public static partial class ShouldBeTestExtensions
         expected = NullEquivalence.Normalize(expected);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items;
         expected = capturedExpected.Items;
 
@@ -189,7 +189,7 @@ public static partial class ShouldBeTestExtensions
         expected = NullEquivalence.Normalize(expected);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items;
         expected = capturedExpected.Items;
 
@@ -219,7 +219,7 @@ public static partial class ShouldBeTestExtensions
         actual = NullEquivalence.Normalize(actual)!;
         expected = NullEquivalence.Normalize(expected)!;
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
         if (!actual.Satisfies(v => equality.Equal(v, expected)))
