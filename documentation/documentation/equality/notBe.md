@@ -103,6 +103,8 @@ date
 2000-06-01T01:00:01.0000000
     but was
 2000-06-01T00:00:00.0000000
+    which differs by
+01:00:01
 ```
 <!-- endInclude -->
 
@@ -131,5 +133,7 @@ timeSpan
 02:06:00
     but was
 01:00:00
+    which differs by
+01:06:00
 ```
 <!-- endInclude -->

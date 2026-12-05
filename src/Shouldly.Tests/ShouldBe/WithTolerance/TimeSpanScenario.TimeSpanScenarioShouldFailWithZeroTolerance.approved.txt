@@ -5,6 +5,8 @@ timeSpan
 01:00:00
     but was
 01:00:00
+    which differs by
+00:00:00
 
 Additional Info:
     Some additional context

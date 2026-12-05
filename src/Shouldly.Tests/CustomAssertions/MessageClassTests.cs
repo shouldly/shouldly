@@ -78,6 +78,24 @@ public class MessageClassTests
                 2d
                 """, StringCompareShould.IgnoreLineEndings);
 
+    // Two durations, like two dates, are told apart by how far apart they are, as ShouldBe with a TimeSpan tolerance
+    // tells them apart.
+    [Fact]
+    public void ToleranceMessageSaysHowFarApartTwoDurationsAre() =>
+        new ExpectedActualToleranceShouldlyMessage(TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(12), TimeSpan.FromMinutes(1), null, "ShouldBeCloseTo", "elapsed").ToString()
+            .ShouldBe(
+                """
+                elapsed
+                    should be within
+                00:01:00
+                    of
+                00:05:00
+                    but was
+                00:12:00
+                    which differs by
+                00:07:00
+                """, StringCompareShould.IgnoreLineEndings);
+
     // A message class states its tolerance but not how its assertion compared with it, so it is taken to have
     // compared as ShouldBe does with that tolerance: only the item outside it is marked.
     [Fact]
