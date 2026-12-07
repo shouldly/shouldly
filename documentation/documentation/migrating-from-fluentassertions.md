@@ -100,8 +100,8 @@ changed.
 | `c.Should().ContainSingle()` | `c.ShouldHaveSingleItem()` |
 | `c.Should().ContainSingle().Which.Should().Be(v)` | `c.ShouldHaveSingleItem().ShouldBe(v)` |
 | `c.Should().BeSubsetOf(other)` | `c.ShouldBeSubsetOf(other)` |
-| `c.Should().BeInAscendingOrder()` | `c.ShouldBeInOrder()` |
-| `c.Should().BeInDescendingOrder()` | `c.ShouldBeInOrder(SortDirection.Descending)` |
+| `c.Should().BeInAscendingOrder()` | `c.ShouldBeInOrder()` (strings sort differently; [see below](#collections-order-and-element-equality)) |
+| `c.Should().BeInDescendingOrder()` | `c.ShouldBeInOrder(SortDirection.Descending)` (strings sort differently; [see below](#collections-order-and-element-equality)) |
 | `c.Should().ContainInOrder(a, b)` | no equivalent; [see below](#no-drop-in-for-containinorder-or-containequivalentof) |
 | `c.Should().ContainEquivalentOf(item)` | no equivalent for collections; [see below](#no-drop-in-for-containinorder-or-containequivalentof) |
 
@@ -120,6 +120,7 @@ changed.
 | FluentAssertions | Shouldly |
 |---|---|
 | `s.Should().Be("x")` | `s.ShouldBe("x")` (exact, case-sensitive) |
+| `s.Should().BeEquivalentTo("x")` | `s.ShouldBe("x", StringCompareShould.IgnoreCase)` (FA ignores case; `ShouldBeEquivalentTo` on a string does not) |
 | `s.Should().Contain("x")` | `s.ShouldContain("x")` ([case-sensitive by default](#strings-are-case-sensitive-by-default), matches FA) |
 | `s.Should().ContainEquivalentOf("x")` | `s.ShouldContain("x", Case.Insensitive)` (FA ignores case, so pass `Case.Insensitive`) |
 | `s.Should().StartWith("x")` | `s.ShouldStartWith("x")` (case-sensitive by default, matches FA) |
@@ -137,9 +138,10 @@ changed.
 | `act.Should().ThrowExactly<T>()` | `act.ShouldThrowExactly<T>()` |
 | `await act.Should().ThrowExactlyAsync<T>()` | `await act.ShouldThrowExactlyAsync<T>()` |
 | `act.Should().NotThrow()` | `act.ShouldNotThrow()` |
+| `act.Should().NotThrow<T>()` | `act.ShouldNotThrow<T>()` (any other exception propagates and fails the test; FA lets it pass) |
 | `await act.Should().NotThrowAsync()` | `await act.ShouldNotThrowAsync()` |
 | `(await act.Should().ThrowAsync<T>())` | `await act.ShouldThrowAsync<T>()` |
-| `act.Should().Throw<T>().WithMessage("x*")` | `act.ShouldThrow<T>().Message.ShouldContain("x")` (no `WithMessage`) |
+| `act.Should().Throw<T>().WithMessage("x*")` | `act.ShouldThrow<T>().Message.ShouldContain("x", Case.Insensitive)` (no `WithMessage`; FA's ignores case) |
 
 
 ## Behavioral differences to watch for
@@ -170,6 +172,14 @@ ignores case — pass `Case.Insensitive`:
 ```csharp
 "Hello".Should().ContainEquivalentOf("hello");    // FA, ignores case
 "Hello".ShouldContain("hello", Case.Insensitive); // Shouldly equivalent
+```
+
+FA's `BeEquivalentTo` on a string also ignores case. `ShouldBeEquivalentTo` does not, so a rename
+turns a passing test into a failing one. Use `ShouldBe` with `StringCompareShould.IgnoreCase`:
+
+```csharp
+"Hello".Should().BeEquivalentTo("hello");                 // FA, ignores case
+"Hello".ShouldBe("hello", StringCompareShould.IgnoreCase); // Shouldly equivalent
 ```
 
 ### `ShouldBe` is strongly typed
@@ -220,6 +230,18 @@ var a = new List<Dog> { new Dog { Name = "Rex" } };
 var b = new List<Dog> { new Dog { Name = "Rex" } };
 a.ShouldBe(b);              // fails: different instances
 a.ShouldBeEquivalentTo(b); // passes: compares member by member
+```
+
+`ShouldBeInOrder` uses the default comparer, which for strings is culture-sensitive. FA's
+`BeInAscendingOrder` and `BeInDescendingOrder` compare strings ordinally, so the two disagree on
+mixed-case items. Pass `StringComparer.Ordinal` to keep FA's result:
+
+```csharp
+string[] names = ["a", "B"];
+
+names.Should().BeInAscendingOrder();                                    // FA, fails: 'B' sorts before 'a'
+names.ShouldBeInOrder();                                                // passes
+names.ShouldBeInOrder(SortDirection.Ascending, StringComparer.Ordinal); // fails, like FA
 ```
 
 ### Chaining: `.And` and `.Which`
@@ -445,6 +467,9 @@ ex.Message.ShouldContain("jammed");     // substring, like FA's WithMessage("*ja
 ex.Message.ShouldBe("Widget jammed");   // exact match
 ```
 
+FA's `WithMessage` ignores case and these do not. Where a test relied on that, pass
+`Case.Insensitive` to `ShouldContain`, or `StringCompareShould.IgnoreCase` to `ShouldBe`.
+
 Async is the same shape. `ShouldThrowAsync<T>` returns a `Task<T>`, so `await` it:
 
 ```csharp
@@ -500,7 +525,7 @@ expression and isn't trimming/AOT-safe. Prefer `ShouldSatisfy` or `Should.Satisf
 | `BeEquivalentTo(…).Excluding(…)` | `ShouldBeEquivalentTo(…, new EquivalencyOptions { MembersToIgnore = { … } })` |
 | `BeEquivalentTo(…)` with `.Using<T>(…).WhenTypeIs<T>()` / `.Using(comparer)` | `ShouldBeEquivalentTo(…, new EquivalencyOptions().UseEquality<T>(…))` ([see above](#options)) |
 | `BeEquivalentTo(…)` with a comparison for one member (`.When(…)`) / `.WithAutoConversion` | No fluent equivalent yet; assert members with `ShouldSatisfy`, or use an anonymous-type subset ([see above](#object-equivalence-shouldbeequivalentto)) |
-| `.WithMessage("x*")` | `ex.Message.ShouldContain("x")` or `ShouldMatch(regex)` |
+| `.WithMessage("x*")` | `ex.Message.ShouldContain("x", Case.Insensitive)` or `ShouldMatch(regex)` |
 | `AssertionScope` | `ShouldSatisfy` or `Should.Satisfy` |
 | `.And` / `.Which` chaining | Separate statements, or use the value a `Should…` returns |
 | `SatisfyRespectively(…)` | `ShouldSatisfy` with one condition per element (indexed manually) |
