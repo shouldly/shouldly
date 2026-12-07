@@ -5,7 +5,7 @@ public class NullStringScenario
     [Fact]
     public void NullStringScenarioShouldFail()
     {
-        string actual = null!;
+        string? actual = null;
 
         Verify.ShouldFail(() =>
             actual.ShouldContain("legendary"));
@@ -14,8 +14,19 @@ public class NullStringScenario
     [Fact]
     public void NullStringShouldNotContainShouldPass()
     {
-        string actual = null!;
+        string? actual = null;
 
         actual.ShouldNotContain("legendary");
     }
+
+    [Fact]
+    public void ActualIsNotNullAfterShouldContain()
+    {
+        var actual = MaybeNull("legendary");
+
+        actual.ShouldContain("legend");
+        actual.Length.ShouldBe(9);
+    }
+
+    private static string? MaybeNull(string? value) => value;
 }
