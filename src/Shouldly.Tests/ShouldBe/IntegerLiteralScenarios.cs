@@ -1,6 +1,6 @@
 namespace Shouldly.Tests.ShouldBe;
 
-// C# has no literal for these integer types, so the expected value below is an int constant.
+// The expected values below are unsuffixed literals, which are int constants.
 // With only the generic ShouldBe<T>(T?, T?) these calls infer T as int and do not compile.
 public class IntegerLiteralScenarios
 {

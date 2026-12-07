@@ -4,7 +4,7 @@ using JetBrains.Annotations;
 namespace Shouldly;
 
 /// <summary>
-/// Extension methods for equality assertions on the integer types that have no literal of their own
+/// Extension methods for equality assertions on small and unsigned integer types, so an int literal works as the expected value
 /// </summary>
 // The generic ShouldBe<T>(T?, T?) infers T from both the actual and the expected value, so
 // `byte b = 5; b.ShouldBe(5);` infers int and rejects the byte receiver (CS1929). With a

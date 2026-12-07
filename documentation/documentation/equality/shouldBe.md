@@ -171,7 +171,7 @@ pi
 
 ### Integer literals
 
-C# has no literal for `byte`, `sbyte`, `short`, `ushort`, `uint`, `ulong` or `nuint`. `ShouldBe` and `ShouldNotBe` have an overload for each of them, and for their nullable forms, so an `int` literal or constant works as the expected value:
+An unsuffixed literal such as `255` is an `int`, so `ShouldBe<T>` can't infer `T` when the receiver is a `byte`, `sbyte`, `short`, `ushort`, `uint`, `ulong` or `nuint`. `ShouldBe` and `ShouldNotBe` have an overload for each of these types, and for their nullable forms, so an `int` literal or constant works as the expected value:
 
 ```cs
 byte red = 255;
