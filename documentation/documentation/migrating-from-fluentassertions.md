@@ -138,10 +138,10 @@ changed.
 | `act.Should().ThrowExactly<T>()` | `act.ShouldThrowExactly<T>()` |
 | `await act.Should().ThrowExactlyAsync<T>()` | `await act.ShouldThrowExactlyAsync<T>()` |
 | `act.Should().NotThrow()` | `act.ShouldNotThrow()` |
-| `act.Should().NotThrow<T>()` | `act.ShouldNotThrow<T>()` (any other exception propagates and fails the test; FA lets it pass) |
+| `act.Should().NotThrow<T>()` | `act.ShouldNotThrow<T>()` (`act` must be an `Action`, a `Func` does not compile; any other exception propagates and fails the test, FA lets it pass) |
 | `await act.Should().NotThrowAsync()` | `await act.ShouldNotThrowAsync()` |
 | `(await act.Should().ThrowAsync<T>())` | `await act.ShouldThrowAsync<T>()` |
-| `act.Should().Throw<T>().WithMessage("x*")` | `act.ShouldThrow<T>().Message.ShouldContain("x", Case.Insensitive)` (no `WithMessage`; FA's ignores case) |
+| `act.Should().Throw<T>().WithMessage("x*")` | `act.ShouldThrow<T>().Message.ShouldStartWith("x", Case.Insensitive)` (no `WithMessage`; FA's ignores case) |
 
 
 ## Behavioral differences to watch for
@@ -525,7 +525,7 @@ expression and isn't trimming/AOT-safe. Prefer `ShouldSatisfy` or `Should.Satisf
 | `BeEquivalentTo(…).Excluding(…)` | `ShouldBeEquivalentTo(…, new EquivalencyOptions { MembersToIgnore = { … } })` |
 | `BeEquivalentTo(…)` with `.Using<T>(…).WhenTypeIs<T>()` / `.Using(comparer)` | `ShouldBeEquivalentTo(…, new EquivalencyOptions().UseEquality<T>(…))` ([see above](#options)) |
 | `BeEquivalentTo(…)` with a comparison for one member (`.When(…)`) / `.WithAutoConversion` | No fluent equivalent yet; assert members with `ShouldSatisfy`, or use an anonymous-type subset ([see above](#object-equivalence-shouldbeequivalentto)) |
-| `.WithMessage("x*")` | `ex.Message.ShouldContain("x", Case.Insensitive)` or `ShouldMatch(regex)` |
+| `.WithMessage("x*")` | `ex.Message.ShouldStartWith("x", Case.Insensitive)` or `ShouldMatch(regex)` |
 | `AssertionScope` | `ShouldSatisfy` or `Should.Satisfy` |
 | `.And` / `.Which` chaining | Separate statements, or use the value a `Should…` returns |
 | `SatisfyRespectively(…)` | `ShouldSatisfy` with one condition per element (indexed manually) |
