@@ -122,6 +122,34 @@ public static partial class ShouldBeEnumerableTestExtensions
     }
 
     /// <summary>
+    /// Asserts that every element in the enumerable passes the assertions in the condition, reporting every failing element at once.
+    /// </summary>
+    public static void ShouldAllSatisfy<T>(this IEnumerable<T> actual, [InstantHandle] Action<T> elementCondition, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        using var captured = CapturedSequence.Of(actual);
+        actual = captured.Items!;
+        var errors = new List<(string Label, string? Message)>();
+        var index = 0;
+        foreach (var element in actual)
+        {
+            try
+            {
+                elementCondition(element);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(($"Element [{index}]", exception.Message));
+            }
+
+            index++;
+        }
+
+        if (errors.Count > 0)
+            throw Fail.ShouldAllSatisfy.With(AssertionErrorFormatter.FormatErrors(errors)).For(actual, customMessage, actualExpression);
+    }
+
+    /// <summary>
     /// Asserts that the enumerable is empty.
     /// </summary>
     public static void ShouldBeEmpty<T>([NotNull] this IEnumerable<T>? actual, string? customMessage = null,
