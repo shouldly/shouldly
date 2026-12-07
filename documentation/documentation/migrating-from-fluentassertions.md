@@ -134,7 +134,7 @@ changed.
 
 | FluentAssertions | Shouldly |
 |---|---|
-| `act.Should().Throw<T>()` | `act.ShouldThrow<T>()` |
+| `act.Should().Throw<T>()` | `act.ShouldThrow<T>()` (does not compile on a `Func` that returns a value type, such as `Func<int>`; use `Should.Throw<T>(() => act())`) |
 | `act.Should().ThrowExactly<T>()` | `act.ShouldThrowExactly<T>()` |
 | `await act.Should().ThrowExactlyAsync<T>()` | `await act.ShouldThrowExactlyAsync<T>()` |
 | `act.Should().NotThrow()` | `act.ShouldNotThrow()` |
