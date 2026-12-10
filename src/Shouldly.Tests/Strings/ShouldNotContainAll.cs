@@ -51,4 +51,11 @@ public class ShouldNotContainAll
         Verify.ShouldFail(() =>
             target.ShouldNotContainAll(["name", "slim", "shady"], Case.Insensitive, "Custom error message"));
     }
+
+    [Fact]
+    public void NullActualShouldPass()
+    {
+        string? target = null;
+        target.ShouldNotContainAll(["a"]);
+    }
 }

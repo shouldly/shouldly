@@ -14,4 +14,11 @@ public class ShouldNotMatch
     {
         "Cheese".ShouldNotMatch("Cat");
     }
+
+    [Fact]
+    public void NullActualShouldPass()
+    {
+        string? target = null;
+        target.ShouldNotMatch("a");
+    }
 }
