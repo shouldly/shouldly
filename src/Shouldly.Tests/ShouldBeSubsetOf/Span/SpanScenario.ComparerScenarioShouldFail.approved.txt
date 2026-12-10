@@ -1,0 +1,9 @@
+target
+    should be subset of
+["A", "b"]
+    but
+["c"]
+    is outside subset
+
+Additional Info:
+    Some additional context
