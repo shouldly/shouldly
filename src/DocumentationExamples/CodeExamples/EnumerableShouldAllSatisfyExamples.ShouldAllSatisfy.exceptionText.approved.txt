@@ -1,0 +1,13 @@
+```
+millionaires
+    should all satisfy the condition specified, but some elements do not.
+The following errors were found ...
+-------------- Element [2] --------------
+    m.Salary
+        should be greater than
+    1000000
+        but was
+    30000
+
+-----------------------------------------
+```

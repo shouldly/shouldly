@@ -14,18 +14,22 @@ internal static class AssertionErrorFormatter
     /// <summary>
     /// Builds the "Error N" blocks for the supplied failure messages.
     /// </summary>
-    internal static string FormatErrors(IEnumerable<string?> errorMessages)
+    internal static string FormatErrors(IEnumerable<string?> errorMessages) =>
+        FormatErrors(errorMessages.Select((message, index) => ($"Error {index + 1}", message)));
+
+    /// <summary>
+    /// Builds a block for each of the supplied failure messages, headed by its label.
+    /// </summary>
+    internal static string FormatErrors(IEnumerable<(string Label, string? Message)> errors)
     {
         var sb = new StringBuilder();
-        var errorCount = 1;
-        foreach (var message in errorMessages)
+        foreach (var (label, message) in errors)
         {
-            sb.AppendLine(Divider($"Error {errorCount}"));
+            sb.AppendLine(Divider(label));
             var lines = (message ?? string.Empty).Replace("\r\n", "\n").Split('\n');
             var paddedLines = lines.Select(l => string.IsNullOrEmpty(l) ? l : "    " + l);
             sb.AppendLine(string.Join(Environment.NewLine, [.. paddedLines]));
             sb.AppendLine();
-            errorCount++;
         }
 
         sb.AppendLine(Divider());

@@ -1,0 +1,21 @@
+labels
+    should all satisfy the condition specified, but some elements do not.
+The following errors were found ...
+-------------- Element [1] --------------
+    label
+        should start with
+    "<"
+        but was
+    "b>"
+
+-------------- Element [3] --------------
+    label
+        should end with
+    ">"
+        but was
+    "<d"
+
+-----------------------------------------
+
+Additional Info:
+    Some additional context
