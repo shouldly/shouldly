@@ -1,0 +1,7 @@
+new[] { 1, 2, 2 }
+    should all be equal but had
+1 (1 occurrence)
+2 (2 occurrences)
+
+Additional Info:
+    Some additional context

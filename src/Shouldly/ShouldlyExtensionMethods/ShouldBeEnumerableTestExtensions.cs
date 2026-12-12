@@ -304,6 +304,46 @@ public static partial class ShouldBeEnumerableTestExtensions
     }
 
     /// <summary>
+    /// Asserts that every element of the enumerable equals the others, comparing elements as <c>ShouldBe</c> does,
+    /// and returns the first. Fails for a null or empty enumerable, which has no element to return.
+    /// </summary>
+    public static T ShouldAllBeEqual<T>([NotNull] this IEnumerable<T>? actual, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        actual = NullEquivalence.Normalize(actual);
+        using var captured = CapturedSequence.Of(actual);
+        actual = captured.Items;
+        if (actual == null || !actual.Any())
+            throw Fail.ShouldAllBeEqual.For(actual, customMessage, actualExpression);
+
+        var occurrences = Membership.Occurrences(actual);
+        if (occurrences.Count > 1)
+            throw Fail.ShouldAllBeEqual.With(occurrences).For(actual, customMessage, actualExpression);
+
+        return occurrences[0].Value;
+    }
+
+    /// <summary>
+    /// Asserts that every element of the enumerable equals the others using the specified comparer, and returns the
+    /// first. Fails for a null or empty enumerable, which has no element to return.
+    /// </summary>
+    public static T ShouldAllBeEqual<T>([NotNull] this IEnumerable<T>? actual, IEqualityComparer<T> comparer, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        actual = NullEquivalence.Normalize(actual);
+        using var captured = CapturedSequence.Of(actual);
+        actual = captured.Items;
+        if (actual == null || !actual.Any())
+            throw Fail.ShouldAllBeEqual.For(actual, customMessage, actualExpression);
+
+        var occurrences = Membership.Occurrences(actual, comparer);
+        if (occurrences.Count > 1)
+            throw Fail.ShouldAllBeEqual.With(occurrences).For(actual, customMessage, actualExpression);
+
+        return occurrences[0].Value;
+    }
+
+    /// <summary>
     /// Asserts that the string enumerable equals the expected enumerable with the specified case sensitivity.
     /// </summary>
     public static void ShouldBe(this IEnumerable<string> actual, IEnumerable<string> expected, Case caseSensitivity, string? customMessage = null,

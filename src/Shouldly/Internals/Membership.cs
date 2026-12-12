@@ -171,6 +171,42 @@ static class Membership
         return duplicates;
     }
 
+    /// <summary>
+    /// The distinct values of <paramref name="items"/>, in the order first found, each with how many elements equal
+    /// it.
+    /// </summary>
+    public static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items) =>
+        Occurrences(items, Equality<T>.Default);
+
+    /// <summary>
+    /// The distinct values of <paramref name="items"/> as <paramref name="comparer"/>, a comparer of the caller's,
+    /// finds them, in the order first found, each with how many elements equal it.
+    /// </summary>
+    public static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items, IEqualityComparer<T> comparer) =>
+        Occurrences(items, Equality.Using(comparer));
+
+    private static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items, Equality<T> equality)
+    {
+        // A lookup keeps each group's first element as its key and calls Equals on it, the earlier one.
+        if (equality.HashingComparer is { } hashing)
+            return [.. items.GroupBy(item => item, hashing).Select(group => (group.Key, group.Count()))];
+
+        // Each element is counted under the first value it equals, compared with that value rather than with the
+        // other elements counted under it: tolerance-based equality isn't transitive.
+        var occurrences = new List<(T Value, int Count)>();
+        foreach (var item in items)
+        {
+            // The earlier value is the one Equals is called on.
+            var index = occurrences.FindIndex(occurrence => equality.Equal(item, occurrence.Value));
+            if (index < 0)
+                occurrences.Add((item, 1));
+            else
+                occurrences[index] = (occurrences[index].Value, occurrences[index].Count + 1);
+        }
+
+        return occurrences;
+    }
+
     private static bool OwnLookupContains<T>(IEnumerable<T> actual, T expected) =>
         actual switch
         {
