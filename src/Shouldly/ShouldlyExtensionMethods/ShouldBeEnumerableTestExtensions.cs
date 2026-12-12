@@ -304,9 +304,13 @@ public static partial class ShouldBeEnumerableTestExtensions
     }
 
     /// <summary>
-    /// Asserts that every element of the enumerable equals the others, comparing elements as <c>ShouldBe</c> does,
+    /// Asserts that every element of the enumerable equals the first, comparing elements as <c>ShouldBe</c> does,
     /// and returns the first. Fails for a null or empty enumerable, which has no element to return.
     /// </summary>
+    /// <remarks>
+    /// Equality within a floating-point tolerance isn't transitive, so two elements that each equal the first may
+    /// not equal each other.
+    /// </remarks>
     public static T ShouldAllBeEqual<T>([NotNull] this IEnumerable<T>? actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
@@ -324,7 +328,7 @@ public static partial class ShouldBeEnumerableTestExtensions
     }
 
     /// <summary>
-    /// Asserts that every element of the enumerable equals the others using the specified comparer, and returns the
+    /// Asserts that every element of the enumerable equals the first using the specified comparer, and returns the
     /// first. Fails for a null or empty enumerable, which has no element to return.
     /// </summary>
     public static T ShouldAllBeEqual<T>([NotNull] this IEnumerable<T>? actual, IEqualityComparer<T> comparer, string? customMessage = null,

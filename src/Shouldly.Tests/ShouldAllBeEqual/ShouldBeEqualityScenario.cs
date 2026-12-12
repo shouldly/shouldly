@@ -42,6 +42,21 @@ public class ShouldBeEqualityScenario
     }
 
     [Fact]
+    public void EveryElementEqualToTheFirstShouldPass()
+    {
+        // Tolerance isn't transitive: 0.75 and -0.75 each equal 0, the first, though they don't equal each other.
+        ShouldlyConfiguration.DefaultFloatingPointTolerance = 1;
+        try
+        {
+            new[] { 0d, 0.75d, -0.75d }.ShouldAllBeEqual().ShouldBe(0d);
+        }
+        finally
+        {
+            ShouldlyConfiguration.DefaultFloatingPointTolerance = 0.0;
+        }
+    }
+
+    [Fact]
     public void NonTransitiveToleranceScenarioShouldFail()
     {
         // Tolerance isn't transitive: 0.75 and -0.75 each equal 0, so they are counted under it, though they don't

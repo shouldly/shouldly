@@ -187,13 +187,31 @@ static class Membership
 
     private static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items, Equality<T> equality)
     {
-        // A lookup keeps each group's first element as its key and calls Equals on it, the earlier one.
+        var occurrences = new List<(T Value, int Count)>();
         if (equality.HashingComparer is { } hashing)
-            return [.. items.GroupBy(item => item, hashing).Select(group => (group.Key, group.Count()))];
+        {
+            // Each value is kept once, with where it is counted, rather than every element equal to it. A dictionary
+            // calls Equals on the key it already holds, the earlier element.
+            var indexes = new Dictionary<ElementKey<T>, int>(new ElementKeyComparer<T>(hashing));
+            foreach (var item in items)
+            {
+                var key = new ElementKey<T>(item);
+                if (indexes.TryGetValue(key, out var index))
+                {
+                    occurrences[index] = (occurrences[index].Value, occurrences[index].Count + 1);
+                }
+                else
+                {
+                    indexes.Add(key, occurrences.Count);
+                    occurrences.Add((item, 1));
+                }
+            }
+
+            return occurrences;
+        }
 
         // Each element is counted under the first value it equals, compared with that value rather than with the
         // other elements counted under it: tolerance-based equality isn't transitive.
-        var occurrences = new List<(T Value, int Count)>();
         foreach (var item in items)
         {
             // The earlier value is the one Equals is called on.
@@ -205,6 +223,20 @@ static class Membership
         }
 
         return occurrences;
+    }
+
+    // A dictionary key can't be null, but an element can, so elements are keyed through this.
+    private readonly struct ElementKey<T>(T value)
+    {
+        public T Value { get; } = value;
+    }
+
+    private sealed class ElementKeyComparer<T>(IEqualityComparer<T> comparer) : IEqualityComparer<ElementKey<T>>
+    {
+        public bool Equals(ElementKey<T> x, ElementKey<T> y) => comparer.Equals(x.Value, y.Value);
+
+        // A null element hashes without reaching the comparer, which may not accept null, as LINQ's lookups do.
+        public int GetHashCode(ElementKey<T> key) => key.Value is { } value ? comparer.GetHashCode(value) : 0;
     }
 
     private static bool OwnLookupContains<T>(IEnumerable<T> actual, T expected) =>

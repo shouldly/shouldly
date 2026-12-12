@@ -1,8 +1,8 @@
 # ShouldAllBeEqual
 
-`ShouldAllBeEqual` checks that every element equals the others and returns the first, so a non-empty collection of one repeated value can be checked and used in one step. A null or empty collection fails, since it has no element to return. On failure, each distinct value is listed once, in the order first found, with how many elements equal it.
+`ShouldAllBeEqual` checks that every element equals the first and returns it, so a non-empty collection of one repeated value can be checked and used in one step. A null or empty collection fails, since it has no element to return. On failure, each distinct value is listed once, in the order first found, with how many elements equal it.
 
-Without a comparer, elements are compared the way [`ShouldBe`](../equality/shouldBe.md) compares values. Pass an `IEqualityComparer<T>` to decide equality yourself; it is used through its `GetHashCode`.
+Without a comparer, elements are compared the way [`ShouldBe`](../equality/shouldBe.md) compares values. Pass an `IEqualityComparer<T>` to decide equality yourself; it is used through its `GetHashCode`. Equality within a floating-point tolerance isn't transitive, so two elements that each equal the first may not equal each other.
 
 <!-- snippet: EnumerableShouldAllBeEqualExamples.ShouldAllBeEqual.codeSample.approved.cs -->
 <a id='snippet-EnumerableShouldAllBeEqualExamples.ShouldAllBeEqual.codeSample.approved.cs'></a>
