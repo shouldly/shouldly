@@ -27,7 +27,7 @@ websters
 <!-- endInclude -->
 
 
-## ShouldNotContainKeyAndValue
+## ShouldNotContainValueForKey
 
 <!-- snippet: DictionaryShouldContainKeyAndValueExamples.ShouldNotContainKeyAndValue.codeSample.approved.cs -->
 <a id='snippet-DictionaryShouldContainKeyAndValueExamples.ShouldNotContainKeyAndValue.codeSample.approved.cs'></a>

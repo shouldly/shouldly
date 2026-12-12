@@ -12,10 +12,16 @@ sealed class InOrderFailure([CallerMemberName] string name = "") : Failure(name,
         new(this, sentence => Word(sentence, direction, outOfOrderIndex, outOfOrderItem));
 
     internal static string Word(Sentence sentence, SortDirection direction, int outOfOrderIndex, object? outOfOrderItem) =>
-        $"""
-         {sentence.Subject}
-             should be in {direction.ToString().ToLower()} order but was not.
-             The first out-of-order item was found at index {outOfOrderIndex}:
-         {outOfOrderItem}
-         """;
+        NullEquivalence.IsNull(sentence.Actual)
+            ? $"""
+               {sentence.Subject}
+                   should be in {direction.ToString().ToLower()} order but was
+               null
+               """
+            : $"""
+               {sentence.Subject}
+                   should be in {direction.ToString().ToLower()} order but was not.
+                   The first out-of-order item was found at index {outOfOrderIndex}:
+               {outOfOrderItem}
+               """;
 }

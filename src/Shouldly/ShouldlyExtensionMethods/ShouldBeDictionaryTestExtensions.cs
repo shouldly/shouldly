@@ -140,7 +140,7 @@ public static partial class ShouldBeDictionaryTestExtensions
             default:
                 foreach (var pair in dictionary)
                 {
-                    if (EqualityComparer<TKey>.Default.Equals(pair.Key, key))
+                    if (Internals.Equality<TKey>.Default.Equal(pair.Key, key))
                     {
                         value = pair.Value;
                         return true;

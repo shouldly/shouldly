@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 #if NET8_0_OR_GREATER
 using System.Collections.Frozen;
 using System.Collections.Immutable;
@@ -9,15 +10,16 @@ namespace Shouldly.Internals;
 /// <summary>
 /// Dictionaries and sets, the collections whose enumeration order is an implementation detail of the collection
 /// rather than part of its value. <see cref="Equality"/> matches the items of two collections one for one in any
-/// order when both are dictionaries or sets, or when one is and has no order of its own to compare (a
-/// <c>HashSet&lt;T&gt;</c> against an array). A failure message then reports what one has that the other doesn't,
-/// rather than where they first differ (issue #1430).
+/// order when at least one side is an inherently unordered dictionary or set (a <c>Dictionary&lt;K, V&gt;</c> or a
+/// <c>HashSet&lt;T&gt;</c> against another collection). A failure message then reports what one has that the other
+/// doesn't, rather than where they first differ (issue #1430).
 /// </summary>
 /// <remarks>
 /// <para>
-/// A sorted or ordered collection (a <c>SortedSet&lt;T&gt;</c>, an <c>OrderedDictionary</c>) does have an order of
-/// its own, so against a list or an array it is compared in order, like any other sequence: the test may be about
-/// that order.
+/// A sorted or ordered collection (a <c>SortedSet&lt;T&gt;</c>, an <c>OrderedDictionary</c>) keeps an order of its
+/// own, so against a list, an array or another sorted or ordered collection it is compared in order, like any other
+/// sequence: the test may be about that order. Against an inherently unordered collection (a <c>HashSet&lt;T&gt;</c>
+/// or a <c>Dictionary&lt;K, V&gt;</c>), order is ignored.
 /// </para>
 /// <para>
 /// A dictionary's entries are matched by key and their values compared, each by <see cref="Equality"/>, as
@@ -43,19 +45,17 @@ static class UnorderedCollection
 #endif
     ];
 
+    // Sorted collections that don't expose positional indexing (IList, IList<T>, IReadOnlyList<T>, or
+    // IOrderedDictionary). Indexed ordered collections (OrderedDictionary, OrderedDictionary<K,V>,
+    // ImmutableSortedSet<T>) are recognized via those interfaces in KeepsAnOrder.
     private static readonly Type[] KnownToKeepAnOrder =
     [
         typeof(SortedSet<>),
         typeof(SortedDictionary<,>),
         typeof(SortedList<,>),
         typeof(SortedList),
-        typeof(System.Collections.Specialized.OrderedDictionary),
 #if NET8_0_OR_GREATER
-        typeof(ImmutableSortedSet<>),
         typeof(ImmutableSortedDictionary<,>),
-#endif
-#if NET9_0_OR_GREATER
-        typeof(OrderedDictionary<,>),
 #endif
     ];
 
@@ -67,8 +67,8 @@ static class UnorderedCollection
     }
 
     /// <summary>
-    /// Whether <paramref name="actual"/> and <paramref name="expected"/> are compared without regard to order: both
-    /// are dictionaries or sets, or one of them is and keeps no order of its own. A captured sequence is judged by
+    /// Whether <paramref name="actual"/> and <paramref name="expected"/> are compared without regard to order: at least
+    /// one of them is an inherently unordered dictionary or set (<c>!KeepsAnOrder</c>). A captured sequence is judged by
     /// the sequence it captured.
     /// </summary>
     public static bool IgnoresOrder(object? actual, object? expected) =>
@@ -84,11 +84,21 @@ static class UnorderedCollection
         if (actual is null || expected is null)
             return Kind.None;
 
-        var actualTraits = TraitsOf(CapturedSequence.Original(actual));
-        var expectedTraits = TraitsOf(CapturedSequence.Original(expected));
-        var ignoresOrder = actualTraits.Kind != Kind.None && expectedTraits.Kind != Kind.None ||
-                           actualTraits.Kind != Kind.None && !actualTraits.KeepsAnOrder ||
-                           expectedTraits.Kind != Kind.None && !expectedTraits.KeepsAnOrder;
+        var originalActual = CapturedSequence.Original(actual);
+        var originalExpected = CapturedSequence.Original(expected);
+        if (originalActual is string || originalExpected is string)
+            return Kind.None;
+#if NET8_0_OR_GREATER
+        if (JsonValues.IsJson(originalActual) != JsonValues.IsJson(originalExpected))
+            return Kind.None;
+#endif
+        if (!EqualityStep.HaveSameArrayShape(originalExpected, originalActual))
+            return Kind.None;
+
+        var actualTraits = TraitsOf(originalActual);
+        var expectedTraits = TraitsOf(originalExpected);
+        var ignoresOrder = (actualTraits.Kind != Kind.None && !actualTraits.KeepsAnOrder) ||
+                           (expectedTraits.Kind != Kind.None && !expectedTraits.KeepsAnOrder);
         if (!ignoresOrder)
             return Kind.None;
 
@@ -104,21 +114,26 @@ static class UnorderedCollection
         Justification = "Reads the interfaces of a type that has a live instance. If trimming removed one, the collection is taken to have no order of its own unless it is one of the sorted types named here.")]
     public static bool KeepsAnOrder(Type type)
     {
+#if NET8_0_OR_GREATER
+        // JsonObject implements IList<KeyValuePair<string, JsonNode?>> from .NET 9, but JSON object equality ignores
+        // property order, so its failure diff should match properties by key rather than by position.
+        if (typeof(System.Text.Json.Nodes.JsonObject).IsAssignableFrom(type))
+            return false;
+#endif
+
         if (IsOrDerivesFrom(type, KnownToKeepAnOrder))
             return true;
 
-        // The same collections where this build of Shouldly can't refer to them, found by name.
+#if !NET8_0_OR_GREATER
+        // ImmutableSortedDictionary<,> lives in System.Collections.Immutable, which netstandard2.0 doesn't reference.
         for (var current = type; current is not null; current = current.BaseType)
         {
-            var name = current.IsGenericType ? current.GetGenericTypeDefinition().FullName : current.FullName;
-            if (name is
-                "System.Collections.Generic.OrderedDictionary`2" or
-                "System.Collections.Immutable.ImmutableSortedSet`1" or
-                "System.Collections.Immutable.ImmutableSortedDictionary`2")
+            if (current.IsGenericType && current.GetGenericTypeDefinition().FullName == "System.Collections.Immutable.ImmutableSortedDictionary`2")
                 return true;
         }
+#endif
 
-        if (typeof(IList).IsAssignableFrom(type))
+        if (typeof(IList).IsAssignableFrom(type) || typeof(IOrderedDictionary).IsAssignableFrom(type))
             return true;
 
         foreach (var @interface in type.GetInterfaces())
@@ -400,8 +415,12 @@ static class UnorderedCollection
             if (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
                 return Kind.Dictionary;
 
+#if NET8_0_OR_GREATER
+            isSet |= definition == typeof(ISet<>) || definition == typeof(IReadOnlySet<>);
+#else
             isSet |= definition == typeof(ISet<>) ||
                      definition.FullName == "System.Collections.Generic.IReadOnlySet`1";
+#endif
         }
 
         return isSet ? Kind.Set : Kind.None;

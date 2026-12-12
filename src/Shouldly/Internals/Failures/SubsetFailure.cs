@@ -22,6 +22,18 @@ sealed class SubsetFailure([CallerMemberName] string name = "") : Failure(name, 
     {
         var subject = sentence.Subject;
         var expected = expectedValue.ToStringAwesomely();
+        if (NullEquivalence.IsNull(sentence.Actual) || NullEquivalence.IsNull(expectedValue))
+        {
+            return
+                $"""
+                 {subject}
+                     should be subset of
+                 {expected}
+                     but was
+                 {sentence.ActualText}
+                 """;
+        }
+
         // The items the assertion found outside the subset, so any custom comparer is honored.
         var missing = outside.Cast<object>().ToList();
 

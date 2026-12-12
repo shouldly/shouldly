@@ -1,4 +1,7 @@
 using System.Numerics;
+#if NET8_0_OR_GREATER
+using System.Text.Json;
+#endif
 
 namespace Shouldly.Tests.ShouldBe;
 
@@ -44,6 +47,61 @@ public class ValuesThatReadTheSameScenarios
         Verify.ShouldFail(() =>
             bag.ShouldBe(new IdBag(2, 1, 2, 3)));
     }
+
+    [Fact]
+    public void EqualityRuleWithDifferentItemsDoesNotHighlightElements()
+    {
+        var bag = new IdBag(1, 1, 2, 3);
+
+        var message = Should.Throw<ShouldAssertException>(() =>
+            bag.ShouldBe(new IdBag(2, 1, 2, 4))).Message;
+
+        message.ShouldNotContain("difference");
+        message.ShouldNotContain("*3*");
+    }
+
+    [Fact]
+    public void StringEnumerableWithEqualityRuleDoesNotShowCaseComparisonOrElementDiff()
+    {
+        var sameTags = new TagBag(1, "a", "b");
+        Verify.ShouldFail(() =>
+            sameTags.ShouldBe(new TagBag(2, "a", "b")));
+
+        var diffTags = new TagBag(1, "a", "b");
+        var diffMessage = Should.Throw<ShouldAssertException>(() =>
+            diffTags.ShouldBe(new TagBag(2, "a", "c"))).Message;
+
+        diffMessage.ShouldNotContain("case sensitive comparison");
+        diffMessage.ShouldNotContain("difference");
+        diffMessage.ShouldNotContain("""*"b"*""");
+
+        // Explicit Case option compares the string elements rather than using the whole-value rule.
+        var caseMessage = Should.Throw<ShouldAssertException>(() =>
+            diffTags.ShouldBe(new TagBag(2, "A", "c"), Case.Insensitive)).Message;
+
+        caseMessage.ShouldContain("(case insensitive comparison)");
+        caseMessage.ShouldContain("""["a", *"b"*]""");
+    }
+
+    [Fact]
+    public void NumericPrecisionDifferenceShouldFail()
+    {
+        object amount = 0.1m;
+
+        Verify.ShouldFail(() =>
+            amount.ShouldBe(0.1));
+    }
+
+#if NET8_0_OR_GREATER
+    [Fact]
+    public void NullVersusNonNullFormattedAsNullShouldFail()
+    {
+        object element = JsonDocument.Parse("null").RootElement.Clone();
+
+        Verify.ShouldFail(() =>
+            element.ShouldBe(null));
+    }
+#endif
 
     [Fact]
     public void CustomComparerShouldFail()

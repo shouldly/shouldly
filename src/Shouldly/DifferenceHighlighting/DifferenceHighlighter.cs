@@ -20,11 +20,15 @@ static class DifferenceHighlighter
             : null;
 
     /// <summary>
-    /// What walking the two in step found, when they are sequences a message shows item by item. A
-    /// <see cref="Memory{T}"/> is compared as a sequence but shown as a value, so it isn't highlighted.
+    /// What walking the two in step found, when they were compared as sequences a message shows item by item.
+    /// Values judged whole by an equality rule were not compared item by item and are not highlighted.
     /// </summary>
     public static SequenceDifference? Find(Differences differences) =>
-        differences.Actual is IEnumerable && differences.Expected is IEnumerable
+        differences.Step?.Kind != EqualityStepKind.Rule &&
+        differences.Actual is not null &&
+        differences.Expected is not null &&
+        differences.Actual.TryGetEnumerable(out _) &&
+        differences.Expected.TryGetEnumerable(out _)
             ? differences.InOrder
             : null;
 
