@@ -1,0 +1,7 @@
+new[] { "Homer", null, null }
+    should all be equal but had
+"Homer" (1 occurrence)
+null (2 occurrences)
+
+Additional Info:
+    Some additional context

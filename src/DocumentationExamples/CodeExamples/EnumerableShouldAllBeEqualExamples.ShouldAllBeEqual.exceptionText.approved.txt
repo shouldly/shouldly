@@ -1,0 +1,6 @@
+```
+plantWorkers.Select(p => p.Salary)
+    should all be equal but had
+30000 (2 occurrences)
+35000 (1 occurrence)
+```

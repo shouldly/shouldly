@@ -161,6 +161,12 @@ public class SequencesAreReadOnce
         new("ShouldBeEnumerableTestExtensions.ShouldBeUnique(IEnumerable<T>, IEqualityComparer<T>, String, String)",
             s => s.Of(1, 2).ShouldBeUnique(Comparer),
             s => s.Of(1, 1).ShouldBeUnique(Comparer)),
+        new("ShouldBeEnumerableTestExtensions.ShouldAllBeEqual(IEnumerable<T>, String, String)",
+            s => s.Of(1, 1).ShouldAllBeEqual().ShouldBe(1),
+            s => s.Of(1, 2).ShouldAllBeEqual()),
+        new("ShouldBeEnumerableTestExtensions.ShouldAllBeEqual(IEnumerable<T>, IEqualityComparer<T>, String, String)",
+            s => s.Of(1, 1).ShouldAllBeEqual(Comparer).ShouldBe(1),
+            s => s.Of(1, 2).ShouldAllBeEqual(Comparer)),
 
         // Emptiness and count
         new("ShouldBeEnumerableTestExtensions.ShouldBeEmpty(IEnumerable<T>, String, String)",
