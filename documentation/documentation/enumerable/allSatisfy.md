@@ -6,7 +6,7 @@ Runs the assertions in the condition against every element, and reports every fa
 <a id='snippet-EnumerableShouldAllSatisfyExamples.ShouldAllSatisfy.codeSample.approved.cs'></a>
 ```cs
 var mrBurns = new Person { Name = "Mr.Burns", Salary = 3000000 };
-var kentBrockman = new Person { Name = "Homer", Salary = 3000000 };
+var kentBrockman = new Person { Name = "Kent Brockman", Salary = 3000000 };
 var homer = new Person { Name = "Homer", Salary = 30000 };
 var millionaires = new List<Person> { mrBurns, kentBrockman, homer };
 millionaires.ShouldAllSatisfy(m =>

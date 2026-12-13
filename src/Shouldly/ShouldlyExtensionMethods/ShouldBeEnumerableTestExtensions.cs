@@ -127,6 +127,13 @@ public static partial class ShouldBeEnumerableTestExtensions
     public static void ShouldAllSatisfy<T>(this IEnumerable<T> actual, [InstantHandle] Action<T> elementCondition, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        if (elementCondition is null)
+            throw new ArgumentNullException(nameof(elementCondition));
+
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldAllSatisfy.With(string.Empty).For(actual, customMessage, actualExpression);
+
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var errors = new List<(string Label, string? Message)>();

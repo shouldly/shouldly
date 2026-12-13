@@ -12,10 +12,16 @@ sealed class AllSatisfyFailure([CallerMemberName] string name = "") : Failure(na
         new(this, sentence => Word(sentence, errors));
 
     internal static string Word(Sentence sentence, string errors) =>
-        $"""
-         {sentence.Subject}
-             should all satisfy the condition specified, but some elements do not.
-         The following errors were found ...
-         {errors}
-         """;
+        NullEquivalence.IsNull(sentence.Actual)
+            ? $"""
+               {sentence.Subject}
+                   should all satisfy the condition specified but was
+               null
+               """
+            : $"""
+               {sentence.Subject}
+                   should all satisfy the condition specified, but some elements do not.
+               The following errors were found ...
+               {errors}
+               """;
 }

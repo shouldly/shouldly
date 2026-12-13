@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Shouldly.Tests.ShouldAllSatisfy;
 
 public class StringArrayScenario
@@ -14,6 +16,35 @@ public class StringArrayScenario
                     label.ShouldEndWith(">");
                 },
                 "Some additional context"));
+    }
+
+    [Fact]
+    public void NullActualShouldFail()
+    {
+        string[]? labels = null;
+        Verify.ShouldFail(() =>
+            labels!.ShouldAllSatisfy(label => label.ShouldNotBeEmpty(), "Some additional context"));
+    }
+
+    [Fact]
+    public void DefaultImmutableArrayShouldFail()
+    {
+        ImmutableArray<string> labels = default;
+
+        var ex = Should.Throw<ShouldAssertException>(() =>
+            labels.ShouldAllSatisfy(label => label.ShouldNotBeEmpty()));
+
+        ex.Message.ShouldContain("but was");
+        ex.Message.ShouldContain("null");
+    }
+
+    [Fact]
+    public void NullConditionShouldThrowArgumentNullException()
+    {
+        Should.Throw<ArgumentNullException>(() => new[] { "<a>" }.ShouldAllSatisfy(null!))
+            .ParamName.ShouldBe("elementCondition");
+        Should.Throw<ArgumentNullException>(() => Array.Empty<string>().ShouldAllSatisfy(null!))
+            .ParamName.ShouldBe("elementCondition");
     }
 
     [Fact]
