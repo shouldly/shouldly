@@ -70,6 +70,13 @@ public static partial class DynamicShould
             if (metaObject.GetDynamicMemberNames().Contains(propertyName))
                 return true;
 
+            // A dynamic provider can also expose plain CLR properties (e.g. a
+            // DynamicObject subclass with `public int Answer => 42`). C# dynamic
+            // access resolves those without ever calling TryGetMember, so check
+            // them before probing — the probe alone would report them absent.
+            if (HasClrProperty(provider, propertyName))
+                return true;
+
             // GetDynamicMemberNames is optional: many DynamicObject subclasses only override
             // TryGetMember and report no member names, so probe by binding a get-member
             // operation instead of trusting the (possibly empty) name list.
@@ -77,6 +84,12 @@ public static partial class DynamicShould
         }
 
         // Plain CLR object — fall through to reflected properties.
+        return HasClrProperty(instance, propertyName);
+    }
+
+    [RequiresUnreferencedCode("Reflects over the runtime type's public properties.")]
+    private static bool HasClrProperty(object? instance, string propertyName)
+    {
         var properties = instance?.GetType().GetProperties() ?? [];
         return properties.Select(x => x.Name).Contains(propertyName);
     }
