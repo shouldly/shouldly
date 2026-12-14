@@ -71,6 +71,7 @@ static class Fail
 
     // Collections
     public static readonly AllBeFailure ShouldAllBe = new();
+    public static readonly AllSatisfyFailure ShouldAllSatisfy = new();
     public static readonly SingleItemFailure ShouldHaveSingleItem = new();
     public static readonly CountFailure ShouldHaveCount = new();
     public static readonly SubsetFailure ShouldBeSubsetOf = new();

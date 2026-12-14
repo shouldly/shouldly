@@ -96,7 +96,7 @@ changed.
 | `c.Should().OnlyHaveUniqueItems()` | `c.ShouldBeUnique()` (not `ShouldAllBeUnique`) |
 | `c.Should().OnlyContain(x => …)` | `c.ShouldAllBe(x => …)` |
 | `c.Should().AllBeAssignableTo<T>()` | `c.ShouldAllBe(x => x is T)` (no `ShouldAllBeAssignableTo`) |
-| `c.Should().AllSatisfy(x => x.Should()…)` | `Should.Satisfy([.. c.Select(x => new Action(() => …))])` (assertion per element, all failures aggregated; [see below](#per-element-assertions-allsatisfy)) |
+| `c.Should().AllSatisfy(x => x.Should()…)` | `c.ShouldAllSatisfy(x => x.Should…)` (assertion per element, all failures aggregated; [see below](#per-element-assertions-allsatisfy)) |
 | `c.Should().ContainSingle()` | `c.ShouldHaveSingleItem()` |
 | `c.Should().ContainSingle().Which.Should().Be(v)` | `c.ShouldHaveSingleItem().ShouldBe(v)` |
 | `c.Should().BeSubsetOf(other)` | `c.ShouldBeSubsetOf(other)` |
@@ -279,18 +279,10 @@ one to the right tool:
 items.Should().OnlyContain(x => x.IsActive);
 items.ShouldAllBe(x => x.IsActive);
 
-// FA, an assertion action per element: project each element into a condition and pass them to
-// Should.Satisfy, which runs them all and aggregates every failure just like AllSatisfy.
+// FA, an assertion action per element: use ShouldAllSatisfy, which runs it against every element
+// and reports every failing element at once with its index.
 inputs.Should().AllSatisfy(i => i.GetAttribute("type").Should().Be("checkbox"));
-Should.Satisfy([.. inputs.Select(i => new Action(() => i.GetAttribute("type").ShouldBe("checkbox")))]);
-```
-
-If you do not need the aggregated report, a plain `foreach` of assertions also works, but it stops
-at the first failing element rather than listing them all:
-
-```csharp
-foreach (var i in inputs)
-    i.GetAttribute("type").ShouldBe("checkbox");
+inputs.ShouldAllSatisfy(i => i.GetAttribute("type").ShouldBe("checkbox"));
 ```
 
 ### No drop-in for `ContainInOrder` or `ContainEquivalentOf`

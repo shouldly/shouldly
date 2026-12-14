@@ -40,6 +40,8 @@ public class SequencesAreReadOnce
             where type is { IsAbstract: true, IsSealed: true }
             from method in type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             where method.GetParameters().Any(p => IsSequence(p.ParameterType))
+            // An overload that is a compile error to call reads nothing, and a case couldn't call it.
+            where method.GetCustomAttribute<ObsoleteAttribute>() is not { IsError: true }
             select Describe(method);
 
         var listed = Cases.Select(c => c.Assertion);
@@ -149,6 +151,9 @@ public class SequencesAreReadOnce
         new("ShouldBeEnumerableTestExtensions.ShouldAllBe(IEnumerable<T>, Expression<Func<T, Boolean>>, String, String)",
             s => s.Of(1, 2).ShouldAllBe(x => x > 0),
             s => s.Of(1, 2).ShouldAllBe(x => x > 1)),
+        new("ShouldBeEnumerableTestExtensions.ShouldAllSatisfy(IEnumerable<T>, Action<T>, String, String)",
+            s => s.Of(1, 2).ShouldAllSatisfy(x => x.ShouldBeGreaterThan(0)),
+            s => s.Of(1, 2).ShouldAllSatisfy(x => x.ShouldBeGreaterThan(1))),
         new("ShouldBeEnumerableTestExtensions.ShouldBeSubsetOf(IEnumerable<T>, IEnumerable<T>, String, String)",
             s => s.Of(1, 2).ShouldBeSubsetOf(s.Of(1, 2, 3)),
             s => s.Of(1, 4).ShouldBeSubsetOf(s.Of(1, 2, 3))),

@@ -122,6 +122,54 @@ public static partial class ShouldBeEnumerableTestExtensions
     }
 
     /// <summary>
+    /// Asserts that every element in the enumerable passes the assertions in the condition, reporting every failing element at once.
+    /// </summary>
+    public static void ShouldAllSatisfy<T>(this IEnumerable<T> actual, [InstantHandle] Action<T> elementCondition, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        if (elementCondition is null)
+            throw new ArgumentNullException(nameof(elementCondition));
+
+        actual = NullEquivalence.Normalize(actual)!;
+        if (actual == null)
+            throw Fail.ShouldAllSatisfy.With(string.Empty).For(actual, customMessage, actualExpression);
+
+        using var captured = CapturedSequence.Of(actual);
+        actual = captured.Items!;
+        var failures = new ElementFailures();
+        var index = 0;
+        foreach (var element in actual)
+        {
+            try
+            {
+                elementCondition(element);
+            }
+            catch (Exception exception)
+            {
+                if (!failures.TryAdd(index, exception))
+                    break;
+            }
+
+            index++;
+        }
+
+        if (failures.Any)
+            throw Fail.ShouldAllSatisfy.With(failures.ToString()).For(actual, customMessage, actualExpression, failures.Unexpected);
+    }
+
+    /// <summary>
+    /// Not supported, and a compile error to call: nothing would wait for the task the condition returns, so its assertions could never fail the test.
+    /// </summary>
+    [Obsolete(AsyncConditionMessage, error: true)]
+    public static void ShouldAllSatisfy<T>(this IEnumerable<T> actual, Func<T, Task> elementCondition, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
+        throw new NotSupportedException(AsyncConditionMessage);
+
+    private const string AsyncConditionMessage =
+        "ShouldAllSatisfy does not wait for a condition that returns a Task, so its assertions could never fail the test. " +
+        "Pass a synchronous condition, or await each element's assertions in a foreach loop.";
+
+    /// <summary>
     /// Asserts that the enumerable is empty.
     /// </summary>
     public static void ShouldBeEmpty<T>([NotNull] this IEnumerable<T>? actual, string? customMessage = null,

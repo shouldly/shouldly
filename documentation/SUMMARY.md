@@ -34,6 +34,7 @@
 * [Enumerable](documentation/enumerable/README.md)
   * [ShouldBe](documentation/enumerable/shouldBe.md)
   * [All](documentation/enumerable/allBe.md)
+  * [AllSatisfy](documentation/enumerable/allSatisfy.md)
   * [Empty](documentation/enumerable/empty.md)
   * [OneOf](documentation/enumerable/oneOf.md)
   * [Contain](documentation/enumerable/contain.md)
