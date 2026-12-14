@@ -1,5 +1,7 @@
 using System.Dynamic;
+using System.Runtime.CompilerServices;
 using JetBrains.Annotations;
+using Microsoft.CSharp.RuntimeBinder;
 using Shouldly.Internals.Failures;
 
 namespace Shouldly;
@@ -32,6 +34,9 @@ public static partial class DynamicShould
     /// dispatched and the caller expression can be captured.
     /// </summary>
     [RequiresUnreferencedCode("DynamicShould.HaveProperty reflects over the runtime type's public properties when the instance is a plain CLR object. The trimmer cannot statically determine which properties are read.")]
+#if NET7_0_OR_GREATER
+    [RequiresDynamicCode("DynamicShould.HaveProperty binds a dynamic get-member operation when the instance is a dynamic object whose meta-object reports no member names.")]
+#endif
     public static void HaveProperty(
         [InstantHandle] Func<object?> dynamicTestObject,
         string propertyName,
@@ -48,6 +53,9 @@ public static partial class DynamicShould
     }
 
     [RequiresUnreferencedCode("Reflects over the runtime type's public properties when the instance is a plain CLR object.")]
+#if NET7_0_OR_GREATER
+    [RequiresDynamicCode("Binds a dynamic get-member operation when the instance is a dynamic object whose meta-object reports no member names.")]
+#endif
     private static bool HasProperty(object? instance, string propertyName)
     {
         // ExpandoObject (and other property-bag dynamics) — fastest direct check.
@@ -59,11 +67,40 @@ public static partial class DynamicShould
         if (instance is IDynamicMetaObjectProvider provider)
         {
             var metaObject = provider.GetMetaObject(Expression.Constant(provider));
-            return metaObject.GetDynamicMemberNames().Contains(propertyName);
+            if (metaObject.GetDynamicMemberNames().Contains(propertyName))
+                return true;
+
+            // GetDynamicMemberNames is optional: many DynamicObject subclasses only override
+            // TryGetMember and report no member names, so probe by binding a get-member
+            // operation instead of trusting the (possibly empty) name list.
+            return TryGetDynamicMember(provider, propertyName);
         }
 
         // Plain CLR object — fall through to reflected properties.
         var properties = instance?.GetType().GetProperties() ?? [];
         return properties.Select(x => x.Name).Contains(propertyName);
+    }
+
+    [RequiresUnreferencedCode("Binds a dynamic get-member operation against the runtime type.")]
+#if NET7_0_OR_GREATER
+    [RequiresDynamicCode("Binds a dynamic get-member operation against the runtime type.")]
+#endif
+    private static bool TryGetDynamicMember(object instance, string propertyName)
+    {
+        var site = CallSite<Func<CallSite, object, object>>.Create(
+            Microsoft.CSharp.RuntimeBinder.Binder.GetMember(
+                CSharpBinderFlags.None,
+                propertyName,
+                typeof(DynamicShould),
+                [CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.None, null)]));
+        try
+        {
+            site.Target(site, instance);
+            return true;
+        }
+        catch (RuntimeBinderException)
+        {
+            return false;
+        }
     }
 }
