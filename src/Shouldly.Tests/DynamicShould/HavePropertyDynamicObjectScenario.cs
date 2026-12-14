@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace Shouldly.Tests.DynamicShould;
 
 /// <summary>
@@ -136,5 +138,111 @@ public class HavePropertyDynamicObjectScenario
         var ex = Should.Throw<ShouldAssertException>(() =>
             Shouldly.DynamicShould.HaveProperty(() => testDynamicObject, "Foo"));
         ex.Message.ShouldContain("Foo");
+    }
+
+    /// <summary>
+    /// A dynamic provider that is not a DynamicObject: it reports no member names
+    /// and resolves members only through BindGetMember, so HaveProperty must take
+    /// the call-site probe path.
+    /// </summary>
+    private class CustomProvider : IDynamicMetaObjectProvider
+    {
+        public DynamicMetaObject GetMetaObject(Expression parameter) =>
+            new CustomProviderMetaObject(parameter, this);
+
+        private class CustomProviderMetaObject : DynamicMetaObject
+        {
+            public CustomProviderMetaObject(Expression expression, CustomProvider value)
+                : base(expression, BindingRestrictions.Empty, value)
+            {
+            }
+
+            public override IEnumerable<string> GetDynamicMemberNames() => [];
+
+            public override DynamicMetaObject BindGetMember(GetMemberBinder binder)
+            {
+                if (binder.Name == "Answer")
+                {
+                    return new DynamicMetaObject(
+                        Expression.Convert(Expression.Constant(42), typeof(object)),
+                        BindingRestrictions.GetTypeRestriction(Expression, typeof(CustomProvider)));
+                }
+
+                return binder.FallbackGetMember(this);
+            }
+        }
+    }
+
+    [Fact]
+    public void ShouldPass_when_custom_provider_resolves_member_via_BindGetMember()
+    {
+        dynamic testDynamicObject = new CustomProvider();
+        int answer = testDynamicObject.Answer;
+        answer.ShouldBe(42);
+        Shouldly.DynamicShould.HaveProperty(() => testDynamicObject, "Answer");
+    }
+
+    [Fact]
+    public void ShouldFail_when_custom_provider_lacks_member()
+    {
+        dynamic testDynamicObject = new CustomProvider();
+        var ex = Should.Throw<ShouldAssertException>(() =>
+            Shouldly.DynamicShould.HaveProperty(() => testDynamicObject, "Foo"));
+        ex.Message.ShouldContain("Foo");
+    }
+
+    /// <summary>
+    /// An indexer is reported by reflection as a property named "Item", but dynamic
+    /// member access cannot read it by that name, so HaveProperty must not pass.
+    /// </summary>
+    private class IndexerDynamic : DynamicObject
+    {
+        public int this[int index] => index;
+
+        public override bool TryGetMember(GetMemberBinder binder, out object? result)
+        {
+            result = null;
+            return false;
+        }
+    }
+
+    [Fact]
+    public void ShouldFail_for_indexer_named_Item()
+    {
+        dynamic testDynamicObject = new IndexerDynamic();
+        var ex = Should.Throw<ShouldAssertException>(() =>
+            Shouldly.DynamicShould.HaveProperty(() => testDynamicObject, "Item"));
+        ex.Message.ShouldContain("Item");
+    }
+
+    [Fact]
+    public void ShouldFail_for_null_property_name()
+    {
+        dynamic testDynamicObject = new TryGetMemberOnlyDynamic();
+        Should.Throw<ShouldAssertException>(() =>
+            Shouldly.DynamicShould.HaveProperty(() => testDynamicObject, null!));
+    }
+
+    private class WriteOnlyDynamic : DynamicObject
+    {
+        public int Answer
+        {
+            set { }
+        }
+
+        public override bool TryGetMember(GetMemberBinder binder, out object? result)
+        {
+            result = null;
+            return false;
+        }
+    }
+
+    [Fact]
+    public void ShouldFail_for_write_only_property()
+    {
+        dynamic testDynamicObject = new WriteOnlyDynamic();
+        var ex = Should.Throw<ShouldAssertException>(() =>
+            Shouldly.DynamicShould.HaveProperty(() => testDynamicObject, "Answer"));
+        ex.Message.ShouldContain("Answer");
     }
 }
