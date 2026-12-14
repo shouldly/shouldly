@@ -31,7 +31,10 @@ public static partial class DynamicShould
     /// <summary>
     /// Verifies that the dynamic object has the specified property. The dynamic value must be
     /// wrapped in a lambda (<c>() =&gt; myDynamic</c>) so the call site stays statically
-    /// dispatched and the caller expression can be captured.
+    /// dispatched and the caller expression can be captured. For dynamic objects whose
+    /// meta-object reports no member names, the member is probed by reading it, so a
+    /// member getter with side effects will run; an exception thrown by the member
+    /// read propagates instead of being reported as a missing property.
     /// </summary>
     [RequiresUnreferencedCode("DynamicShould.HaveProperty reflects over the runtime type's public properties when the instance is a plain CLR object. The trimmer cannot statically determine which properties are read.")]
 #if NET7_0_OR_GREATER
@@ -58,6 +61,11 @@ public static partial class DynamicShould
 #endif
     private static bool HasProperty(object? instance, string propertyName)
     {
+        // A null name can never match a member. Report it as absent (assertion
+        // failure) instead of letting the dynamic binder throw ArgumentNullException
+        // from inside the assertion.
+        if (propertyName is null)
+            return false;
         // ExpandoObject (and other property-bag dynamics) — fastest direct check.
         if (instance is IDictionary<string, object> bag)
             return bag.ContainsKey(propertyName);
@@ -90,8 +98,14 @@ public static partial class DynamicShould
     [RequiresUnreferencedCode("Reflects over the runtime type's public properties.")]
     private static bool HasClrProperty(object? instance, string propertyName)
     {
+        // Only readable, non-indexer properties count: dynamic member access cannot
+        // read an indexer ("Item") or a setter-only property by name, so reporting
+        // them as present would be a false pass.
         var properties = instance?.GetType().GetProperties() ?? [];
-        return properties.Select(x => x.Name).Contains(propertyName);
+        return properties
+            .Where(x => x.GetIndexParameters().Length == 0 && x.GetMethod != null)
+            .Select(x => x.Name)
+            .Contains(propertyName);
     }
 
     [RequiresUnreferencedCode("Binds a dynamic get-member operation against the runtime type.")]
@@ -107,6 +121,13 @@ public static partial class DynamicShould
         if (instance is DynamicObject dynamicObject)
             return dynamicObject.TryGetMember(new ProbeGetMemberBinder(propertyName), out _);
 
+        // Other IDynamicMetaObjectProvider implementations cannot be probed without
+        // binding, so fall back to a C# get-member call site. Two limits of this
+        // path: the binder context is this assembly, so members only accessible
+        // from the caller's assembly probe as absent; and a RuntimeBinderException
+        // (missing member, ambiguity, or one thrown by the member implementation)
+        // cannot be distinguished from "absent" — plain dynamic access surfaces
+        // all of these the same way.
         var site = CallSite<Func<CallSite, object, object>>.Create(
             Microsoft.CSharp.RuntimeBinder.Binder.GetMember(
                 CSharpBinderFlags.None,
