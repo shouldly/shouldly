@@ -175,6 +175,8 @@ Should.ThrowExactly<ArgumentException>(() => new Person(null!));
 System.ArgumentException
     but threw
 System.ArgumentNullException
+    with message
+"Value cannot be null. (Parameter 'name')"
 ```
 <!-- endInclude -->
 
@@ -199,6 +201,8 @@ func.ShouldThrowExactly<ArgumentException>();
 System.ArgumentException
     but threw
 System.ArgumentNullException
+    with message
+"Value cannot be null. (Parameter 'name')"
 ```
 <!-- endInclude -->
 
@@ -212,5 +216,5 @@ Task<int> registerAsync(string name) => Task.FromException<int>(new ArgumentNull
 var exception = await Should.ThrowExactlyAsync<ArgumentNullException>(() => registerAsync(null!));
 exception.ParamName.ShouldBe("name");
 ```
-<sup><a href='/src/Shouldly.Tests/ShouldThrowExactly/FuncOfTaskScenarioAsync.cs#L44-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldThrowExactlyAsync' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/Shouldly.Tests/ShouldThrowExactly/FuncOfTaskScenarioAsync.cs#L45-L50' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldThrowExactlyAsync' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

@@ -82,7 +82,7 @@ public static partial class Should
         if (e is TException exception)
             return exception;
 
-        throw failure.With(typeof(TException), e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
+        throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
     }
 
     /// <summary>
@@ -115,7 +115,7 @@ public static partial class Should
         if (exceptionType.IsInstanceOfType(e))
             return e;
 
-        throw failure.With(exceptionType, e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
+        throw failure.With(exceptionType, e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public static partial class Should
         if (e.GetType() == typeof(TException))
             return (TException)e;
 
-        throw failure.With(typeof(TException), e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
+        throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
     }
 
     /// <summary>

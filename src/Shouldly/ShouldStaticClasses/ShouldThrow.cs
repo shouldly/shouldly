@@ -34,7 +34,7 @@ public static partial class Should
         }
         catch (Exception e)
         {
-            throw failure.With(typeof(TException), e.GetType(), isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
+            throw failure.With(typeof(TException), e, isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
         }
 
         throw failure.With(typeof(TException), thrown: null, isTask: false).ForDelegate(customMessage, actualExpression);
@@ -64,7 +64,7 @@ public static partial class Should
                 return e;
             }
 
-            throw failure.With(exceptionType, e.GetType(), isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
+            throw failure.With(exceptionType, e, isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
         }
 
         throw failure.With(exceptionType, thrown: null, isTask: false).ForDelegate(customMessage, actualExpression);
@@ -97,7 +97,7 @@ public static partial class Should
         }
         catch (Exception e)
         {
-            throw failure.With(typeof(TException), e.GetType(), isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
+            throw failure.With(typeof(TException), e, isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
         }
 
         throw failure.With(typeof(TException), thrown: null, isTask: false).ForDelegate(customMessage, actualExpression);
@@ -134,7 +134,7 @@ public static partial class Should
                 return e;
             }
 
-            throw failure.With(exceptionType, e.GetType(), isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
+            throw failure.With(exceptionType, e, isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
         }
 
         throw failure.With(exceptionType, thrown: null, isTask: false).ForDelegate(customMessage, actualExpression);
@@ -178,7 +178,7 @@ public static partial class Should
                 return (TException)e;
             }
 
-            throw failure.With(typeof(TException), e.GetType(), isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
+            throw failure.With(typeof(TException), e, isTask: false).ForDelegate(customMessage, actualExpression, inner: e);
         }
 
         throw failure.With(typeof(TException), thrown: null, isTask: false).ForDelegate(customMessage, actualExpression);
