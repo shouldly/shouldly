@@ -16,10 +16,15 @@ sealed class ElementFailures
     public Exception? Unexpected { get; private set; }
 
     /// <summary>
-    /// Records what the condition threw for the element at <paramref name="index"/>. Returns false, recording nothing, once the message holds all the failures it shows, so the caller can stop reading the sequence.
+    /// Records what the condition threw for the element at <paramref name="index"/>. Returns false, adding nothing to the message, once it holds all the failures it shows, so the caller can stop reading the sequence.
     /// </summary>
     public bool TryAdd(int index, Exception exception)
     {
+        // Kept even for the failure the message has no room for, which is the last one the caller reads.
+        var isAssertionFailure = exception is ShouldAssertException;
+        if (!isAssertionFailure)
+            Unexpected ??= exception;
+
         if (_errors.Count == _limit)
         {
             _truncated = true;
@@ -27,10 +32,6 @@ sealed class ElementFailures
         }
 
         // An assertion failure's message says everything; any other exception is only recognisable by its type.
-        var isAssertionFailure = exception is ShouldAssertException;
-        if (!isAssertionFailure)
-            Unexpected ??= exception;
-
         _errors.Add(($"Element [{index}]", isAssertionFailure ? exception.Message : $"{exception.GetType().FullName}: {exception.Message}"));
         return true;
     }
