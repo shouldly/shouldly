@@ -214,7 +214,7 @@ public static partial class Should
         }
         catch (Exception ex)
         {
-            throw failure.With(ex.GetType(), ex.Message, isTask: false).ForDelegate(customMessage, actualExpression);
+            throw failure.With(ex.GetType(), ex.Message, isTask: false).ForDelegate(customMessage, actualExpression, inner: ex);
         }
     }
 
@@ -249,7 +249,7 @@ public static partial class Should
         }
         catch (Exception ex)
         {
-            throw failure.With(ex.GetType(), ex.Message, isTask: false).ForDelegate(customMessage, actualExpression);
+            throw failure.With(ex.GetType(), ex.Message, isTask: false).ForDelegate(customMessage, actualExpression, inner: ex);
         }
     }
 
