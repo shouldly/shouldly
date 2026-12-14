@@ -249,9 +249,10 @@ public static partial class Should
         string? actualExpression = null)
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
+        Task? task = null;
         try
         {
-            RunAndWait(action, timeoutAfter, customMessage, actualExpression);
+            RunAndWait(() => task = action(), timeoutAfter, customMessage, actualExpression);
         }
         catch (ShouldlyTimeoutException)
         {
@@ -261,7 +262,7 @@ public static partial class Should
         {
             var reported = (ex as AggregateException)?.InnerException ?? ex;
 
-            throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: ex);
+            throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: OwnExceptionOf(task) ?? ex);
         }
     }
 
@@ -295,12 +296,13 @@ public static partial class Should
         string? actualExpression = null)
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
+        Task<T>? task = null;
         try
         {
             // Drop the sync context so continuations will not post to it, causing a deadlock
             using (Utils.WithSynchronizationContext(null))
             {
-                return CompleteIn(action, timeoutAfter, customMessage, actualExpression);
+                return CompleteIn<T>(() => task = action(), timeoutAfter, customMessage, actualExpression);
             }
         }
         catch (ShouldlyTimeoutException)
@@ -311,9 +313,13 @@ public static partial class Should
         {
             var reported = (ex as AggregateException)?.InnerException ?? ex;
 
-            throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: ex);
+            throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: OwnExceptionOf(task) ?? ex);
         }
     }
+
+    // CompleteIn unwraps an AggregateException the code failed the task with, so the exception is taken from the task.
+    private static Exception? OwnExceptionOf(Task? task) =>
+        task is { IsFaulted: true, Exception.InnerExceptions: [var only] } ? only : null;
 
     private static void RunAndWait(Func<Task> actual, TimeSpan timeoutAfter, string? customMessage, string? actualExpression)
     {

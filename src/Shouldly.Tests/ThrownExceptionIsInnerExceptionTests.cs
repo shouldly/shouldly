@@ -113,6 +113,19 @@ public class ThrownExceptionIsInnerExceptionTests
             .InnerException.ShouldBeSameAs(aggregate);
     }
 
+    [Fact]
+    public void AnAggregateExceptionATaskFailedWithIsKept()
+    {
+        var aggregate = new AggregateException(_thrown);
+        Func<Task> funcOfTask = () => Task.FromException(aggregate);
+        Func<Task<string>> funcOfTaskOfString = () => Task.FromException<string>(aggregate);
+
+        Should.Throw<ShouldAssertException>(() => funcOfTask.ShouldNotThrow())
+            .InnerException.ShouldBeSameAs(aggregate);
+        Should.Throw<ShouldAssertException>(() => funcOfTaskOfString.ShouldNotThrow())
+            .InnerException.ShouldBeSameAs(aggregate);
+    }
+
     private void ShouldKeepThrown(Action failing) =>
         Should.Throw<ShouldAssertException>(failing).InnerException.ShouldBeSameAs(_thrown);
 
