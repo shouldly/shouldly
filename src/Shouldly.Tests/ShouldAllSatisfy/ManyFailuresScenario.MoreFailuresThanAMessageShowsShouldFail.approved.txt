@@ -1,0 +1,20 @@
+numbers
+    should all satisfy the condition specified, but some elements do not.
+The following errors were found ...
+-------------- Element [1] --------------
+    x
+        should be
+    0
+        but was
+    1
+
+-------------- Element [3] --------------
+    x
+        should be
+    0
+        but was
+    2
+
+...
+
+-----------------------------------------

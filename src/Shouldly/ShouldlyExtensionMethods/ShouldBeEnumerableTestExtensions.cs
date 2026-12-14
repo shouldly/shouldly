@@ -136,7 +136,7 @@ public static partial class ShouldBeEnumerableTestExtensions
 
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
-        var errors = new List<(string Label, string? Message)>();
+        var failures = new ElementFailures();
         var index = 0;
         foreach (var element in actual)
         {
@@ -146,15 +146,28 @@ public static partial class ShouldBeEnumerableTestExtensions
             }
             catch (Exception exception)
             {
-                errors.Add(($"Element [{index}]", exception.Message));
+                if (!failures.TryAdd(index, exception))
+                    break;
             }
 
             index++;
         }
 
-        if (errors.Count > 0)
-            throw Fail.ShouldAllSatisfy.With(AssertionErrorFormatter.FormatErrors(errors)).For(actual, customMessage, actualExpression);
+        if (failures.Any)
+            throw Fail.ShouldAllSatisfy.With(failures.ToString()).For(actual, customMessage, actualExpression, failures.Unexpected);
     }
+
+    /// <summary>
+    /// Not supported, and a compile error to call: nothing would wait for the task the condition returns, so its assertions could never fail the test.
+    /// </summary>
+    [Obsolete(AsyncConditionMessage, error: true)]
+    public static void ShouldAllSatisfy<T>(this IEnumerable<T> actual, Func<T, Task> elementCondition, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
+        throw new NotSupportedException(AsyncConditionMessage);
+
+    private const string AsyncConditionMessage =
+        "ShouldAllSatisfy does not wait for a condition that returns a Task, so its assertions could never fail the test. " +
+        "Pass a synchronous condition, or await each element's assertions in a foreach loop.";
 
     /// <summary>
     /// Asserts that the enumerable is empty.

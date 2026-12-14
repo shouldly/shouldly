@@ -35,3 +35,7 @@ The following errors were found ...
 -----------------------------------------
 ```
 <!-- endInclude -->
+
+An exception from the condition that isn't an assertion failure is reported with its type, and the first one is kept as the `InnerException`. Checking stops once `ShouldlyConfiguration.MaxEnumerableItemsInMessages` elements have failed, and the message then ends with `...`.
+
+The condition has to be synchronous. One that returns a `Task`, such as an `async` lambda, is a compile error, because nothing would await it and its assertions could never fail the test. Await each element's assertions in a `foreach` loop instead.

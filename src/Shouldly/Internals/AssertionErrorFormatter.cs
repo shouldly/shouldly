@@ -18,9 +18,9 @@ internal static class AssertionErrorFormatter
         FormatErrors(errorMessages.Select((message, index) => ($"Error {index + 1}", message)));
 
     /// <summary>
-    /// Builds a block for each of the supplied failure messages, headed by its label.
+    /// Builds a block for each of the supplied failure messages, headed by its label, ending with <c>...</c> when more failures were left out.
     /// </summary>
-    internal static string FormatErrors(IEnumerable<(string Label, string? Message)> errors)
+    internal static string FormatErrors(IEnumerable<(string Label, string? Message)> errors, bool truncated = false)
     {
         var sb = new StringBuilder();
         foreach (var (label, message) in errors)
@@ -29,6 +29,12 @@ internal static class AssertionErrorFormatter
             var lines = (message ?? string.Empty).Replace("\r\n", "\n").Split('\n');
             var paddedLines = lines.Select(l => string.IsNullOrEmpty(l) ? l : "    " + l);
             sb.AppendLine(string.Join(Environment.NewLine, [.. paddedLines]));
+            sb.AppendLine();
+        }
+
+        if (truncated)
+        {
+            sb.AppendLine(StringHelpers.EnumerableTruncationMarker);
             sb.AppendLine();
         }
 

@@ -1,0 +1,14 @@
+labels
+    should all satisfy the condition specified, but some elements do not.
+The following errors were found ...
+-------------- Element [1] --------------
+    System.InvalidOperationException: The label is empty.
+
+-------------- Element [2] --------------
+    label
+        should start with
+    "<"
+        but was
+    "c>"
+
+-----------------------------------------

@@ -41,9 +41,9 @@ public class StringArrayScenario
     [Fact]
     public void NullConditionShouldThrowArgumentNullException()
     {
-        Should.Throw<ArgumentNullException>(() => new[] { "<a>" }.ShouldAllSatisfy(null!))
+        Should.Throw<ArgumentNullException>(() => new[] { "<a>" }.ShouldAllSatisfy((Action<string>)null!))
             .ParamName.ShouldBe("elementCondition");
-        Should.Throw<ArgumentNullException>(() => Array.Empty<string>().ShouldAllSatisfy(null!))
+        Should.Throw<ArgumentNullException>(() => Array.Empty<string>().ShouldAllSatisfy((Action<string>)null!))
             .ParamName.ShouldBe("elementCondition");
     }
 

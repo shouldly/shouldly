@@ -40,6 +40,8 @@ public class SequencesAreReadOnce
             where type is { IsAbstract: true, IsSealed: true }
             from method in type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             where method.GetParameters().Any(p => IsSequence(p.ParameterType))
+            // An overload that is a compile error to call reads nothing, and a case couldn't call it.
+            where method.GetCustomAttribute<ObsoleteAttribute>() is not { IsError: true }
             select Describe(method);
 
         var listed = Cases.Select(c => c.Assertion);
