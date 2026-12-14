@@ -87,6 +87,13 @@ public static partial class DynamicShould
 #endif
     private static bool TryGetDynamicMember(object instance, string propertyName)
     {
+        // DynamicObject subclasses report a missing member by returning false from
+        // TryGetMember, while a failing member read throws. Calling TryGetMember
+        // directly keeps that distinction: a RuntimeBinderException raised inside
+        // the member implementation propagates instead of looking like "absent".
+        if (instance is DynamicObject dynamicObject)
+            return dynamicObject.TryGetMember(new ProbeGetMemberBinder(propertyName), out _);
+
         var site = CallSite<Func<CallSite, object, object>>.Create(
             Microsoft.CSharp.RuntimeBinder.Binder.GetMember(
                 CSharpBinderFlags.None,
@@ -102,5 +109,18 @@ public static partial class DynamicShould
         {
             return false;
         }
+    }
+
+    private sealed class ProbeGetMemberBinder : GetMemberBinder
+    {
+#if NET7_0_OR_GREATER
+        [RequiresDynamicCode("GetMemberBinder may require dynamic code generation.")]
+#endif
+        public ProbeGetMemberBinder(string name) : base(name, ignoreCase: false)
+        {
+        }
+
+        public override DynamicMetaObject FallbackGetMember(DynamicMetaObject target, DynamicMetaObject? errorSuggestion) =>
+            errorSuggestion ?? throw new RuntimeBinderException($"'{target.LimitType.Name}' does not contain a definition for '{Name}'");
     }
 }
