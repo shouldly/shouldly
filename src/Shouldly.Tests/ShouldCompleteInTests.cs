@@ -4,6 +4,58 @@ namespace Shouldly.Tests;
 
 public class ShouldCompleteInTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NotThrowKeepsSynchronousTimerException(bool genericTask)
+    {
+        var timeout = new ShouldlyTimeoutException();
+        Func<Task> action = () => throw timeout;
+        Func<Task<int>> function = () => throw timeout;
+
+        var observed = Should.Throw<ShouldlyTimeoutException>(() =>
+        {
+            if (genericTask)
+                Should.NotThrow(function, TimeSpan.FromSeconds(1));
+            else
+                Should.NotThrow(action, TimeSpan.FromSeconds(1));
+        });
+
+        observed.ShouldBeSameAs(timeout);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NestedCompletionFailureKeepsItsOriginalException(bool genericTask)
+    {
+        var inner = Should.Throw<ShouldCompleteInException>(() =>
+            Should.CompleteIn(new TaskCompletionSource<int>().Task, TimeSpan.Zero, "inner timeout"));
+        var task = Task.FromException<int>(inner);
+
+        var observed = Should.Throw<ShouldCompleteInException>(() =>
+        {
+            if (genericTask)
+                Should.CompleteIn(task, TimeSpan.FromSeconds(1), "outer timeout");
+            else
+                Should.CompleteIn((Task)task, TimeSpan.FromSeconds(1), "outer timeout");
+        });
+
+        observed.ShouldBeSameAs(inner);
+    }
+
+    [Fact]
+    public void CompletionFailureIsAnAssertionRatherThanATestTimeout()
+    {
+        var inner = new ShouldlyTimeoutException();
+        var exception = new ShouldCompleteInException("completion failed", inner);
+
+        exception.ShouldBeAssignableTo<ShouldAssertException>();
+        exception.GetType().GetInterfaces().ShouldNotContain(type => type.FullName == "Xunit.Sdk.ITestTimeoutException");
+        exception.Message.ShouldBe("completion failed");
+        exception.InnerException.ShouldBeSameAs(inner);
+    }
+
     [Fact]
     public void ShouldCompleteIn_WhenFinishBeforeTimeout()
     {
@@ -16,7 +68,7 @@ public class ShouldCompleteInTests
     [Fact]
     public void ShouldCompleteIn_WhenFinishAfterTimeout()
     {
-        var ex = Should.Throw<ShouldlyTimeoutException>(
+        var ex = Should.Throw<ShouldCompleteInException>(
             () => Should.CompleteIn(
                 () => Thread.Sleep(LongWait),
                 ShortWait,
@@ -36,7 +88,7 @@ public class ShouldCompleteInTests
     [Fact]
     public void ShouldCompleteInTask_WhenFinishAfterTimeout()
     {
-        var ex = Should.Throw<ShouldlyTimeoutException>(() =>
+        var ex = Should.Throw<ShouldCompleteInException>(() =>
             Should.CompleteIn(
                 () => Task.Run(
                     () => Thread.Sleep(LongWait)),
@@ -79,7 +131,7 @@ public class ShouldCompleteInTests
     [Fact]
     public void ShouldCompleteInT_WhenFinishAfterTimeout()
     {
-        var ex = Should.Throw<ShouldlyTimeoutException>(
+        var ex = Should.Throw<ShouldCompleteInException>(
             () => Should.CompleteIn(
                 () =>
                 {
@@ -103,7 +155,7 @@ public class ShouldCompleteInTests
     [Fact]
     public void ShouldCompleteInTaskT_WhenFinishAfterTimeout()
     {
-        var ex = Should.Throw<ShouldlyTimeoutException>(
+        var ex = Should.Throw<ShouldCompleteInException>(
             () => Should.CompleteIn(() =>
                 {
                     return Task.Run(
