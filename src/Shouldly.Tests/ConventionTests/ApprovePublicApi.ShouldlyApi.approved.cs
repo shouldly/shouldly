@@ -17,6 +17,8 @@ namespace Shouldly
     [Shouldly.ShouldlyMethods]
     public static class DynamicShould
     {
+        [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("DynamicShould.HaveProperty binds a dynamic get-member operation when the instance" +
+            " is a dynamic object whose meta-object reports no member names.")]
         [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("DynamicShould.HaveProperty reflects over the runtime type\'s public properties whe" +
             "n the instance is a plain CLR object. The trimmer cannot statically determine wh" +
             "ich properties are read.")]
