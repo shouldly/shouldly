@@ -179,7 +179,7 @@ public static partial class Should
             {
                 CompleteInInternal(task, timeoutAfter, customMessage, "Task", nameof(actual));
             }
-            catch (ShouldlyTimeoutException)
+            catch (Exception exception) when (exception is ShouldCompleteInException or ShouldlyTimeoutException)
             {
                 throw;
             }
@@ -254,7 +254,7 @@ public static partial class Should
         {
             RunAndWait(action, timeoutAfter, customMessage, actualExpression);
         }
-        catch (ShouldlyTimeoutException)
+        catch (Exception exception) when (exception is ShouldCompleteInException or ShouldlyTimeoutException)
         {
             throw;
         }
@@ -339,7 +339,7 @@ public static partial class Should
                 return CompleteIn(action, timeoutAfter, customMessage, actualExpression);
             }
         }
-        catch (ShouldlyTimeoutException)
+        catch (Exception exception) when (exception is ShouldCompleteInException or ShouldlyTimeoutException)
         {
             throw;
         }

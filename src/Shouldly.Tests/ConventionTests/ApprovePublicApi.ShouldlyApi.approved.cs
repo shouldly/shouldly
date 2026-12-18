@@ -437,7 +437,7 @@ namespace Shouldly
         public static void ShouldNotBeOneOf<T>(this T? actual, T[] expected, System.Collections.Generic.IEqualityComparer<T> comparer, string? customMessage = null, [System.Runtime.CompilerServices.CallerArgumentExpression("actual")] string? actualExpression = null) { }
         public static void ShouldNotBeSameAs(this object? actual, object? expected, string? customMessage = null, [System.Runtime.CompilerServices.CallerArgumentExpression("actual")] string? actualExpression = null) { }
     }
-    public class ShouldCompleteInException : Shouldly.ShouldlyTimeoutException
+    public class ShouldCompleteInException : Shouldly.ShouldAssertException
     {
         public ShouldCompleteInException(string? message, Shouldly.ShouldlyTimeoutException? inner) { }
     }
