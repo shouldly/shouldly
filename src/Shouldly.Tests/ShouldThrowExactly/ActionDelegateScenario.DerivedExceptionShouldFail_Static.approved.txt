@@ -3,3 +3,5 @@ Task `throw new ArgumentNullException()`
 System.ArgumentException
     but threw
 System.ArgumentNullException
+    with message
+"Value cannot be null."

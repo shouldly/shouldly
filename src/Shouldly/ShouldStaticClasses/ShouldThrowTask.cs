@@ -83,7 +83,7 @@ public static partial class Should
         if (e is TException exception)
             return exception;
 
-        throw failure.With(typeof(TException), e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression);
+        throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
     }
 
     /// <summary>
@@ -116,7 +116,7 @@ public static partial class Should
         if (exceptionType.IsInstanceOfType(e))
             return e;
 
-        throw failure.With(exceptionType, e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression);
+        throw failure.With(exceptionType, e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
     }
 
     /// <summary>
@@ -153,7 +153,7 @@ public static partial class Should
         if (e.GetType() == typeof(TException))
             return (TException)e;
 
-        throw failure.With(typeof(TException), e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression);
+        throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e);
     }
 
     /// <summary>
@@ -250,9 +250,10 @@ public static partial class Should
         string? actualExpression = null)
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
+        Task? task = null;
         try
         {
-            RunAndWait(action, timeoutAfter, customMessage, actualExpression);
+            RunAndWait(() => task = action(), timeoutAfter, customMessage, actualExpression);
         }
         catch (ShouldlyTimeoutException)
         {
@@ -260,9 +261,9 @@ public static partial class Should
         }
         catch (Exception ex)
         {
-            ex = (ex as AggregateException)?.InnerException ?? ex;
+            var reported = (ex as AggregateException)?.InnerException ?? ex;
 
-            throw failure.With(ex.GetType(), ex.Message, isTask: true).ForDelegate(customMessage, actualExpression);
+            throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: OwnExceptionOf(task) ?? ex);
         }
     }
 
@@ -331,12 +332,13 @@ public static partial class Should
         string? actualExpression = null)
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
+        Task<T>? task = null;
         try
         {
             // Drop the sync context so continuations will not post to it, causing a deadlock
             using (Utils.WithSynchronizationContext(null))
             {
-                return CompleteIn(action, timeoutAfter, customMessage, actualExpression);
+                return CompleteIn<T>(() => task = action(), timeoutAfter, customMessage, actualExpression);
             }
         }
         catch (ShouldlyTimeoutException)
@@ -345,11 +347,15 @@ public static partial class Should
         }
         catch (Exception ex)
         {
-            ex = (ex as AggregateException)?.InnerException ?? ex;
+            var reported = (ex as AggregateException)?.InnerException ?? ex;
 
-            throw failure.With(ex.GetType(), ex.Message, isTask: true).ForDelegate(customMessage, actualExpression);
+            throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: OwnExceptionOf(task) ?? ex);
         }
     }
+
+    // CompleteIn unwraps an AggregateException the code failed the task with, so the exception is taken from the task.
+    private static Exception? OwnExceptionOf(Task? task) =>
+        task is { IsFaulted: true, Exception.InnerExceptions: [var only] } ? only : null;
 
     private static void RunAndWait(Func<Task> actual, TimeSpan timeoutAfter, string? customMessage, string? actualExpression)
     {

@@ -220,6 +220,19 @@ public class MessageClassTests
                     but did not
                 """, StringCompareShould.IgnoreLineEndings);
 
+    [Fact]
+    public void ThrowMessageShowsTheExceptionMessageOnItsOwnLine() =>
+        new ShouldlyThrowMessage(typeof(ArgumentException), "db down", null, "ShouldBlowUp", "action").ToString()
+            .ShouldBe(
+                """
+                `action`
+                    should throw
+                System.ArgumentException
+                    but did not
+                    with message
+                "db down"
+                """, StringCompareShould.IgnoreLineEndings);
+
     // The first segment of a path continues the subject's line, as Shouldly's own paths do with the root's type.
     [Fact]
     public void EquivalenceMessageShowsThePath() =>
