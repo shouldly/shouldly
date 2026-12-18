@@ -118,7 +118,7 @@ public class ShouldlyPassesCallerArgumentExpressionsExplicitly
     }
 
     // The running framework's own assemblies, leaving out the test's dependencies, Shouldly.dll among them.
-    static IEnumerable<MetadataReference> FrameworkReferences()
+    internal static IEnumerable<MetadataReference> FrameworkReferences()
     {
         var frameworkDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location);
         return ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

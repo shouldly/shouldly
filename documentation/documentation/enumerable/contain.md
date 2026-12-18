@@ -2,6 +2,8 @@
 
 Without a comparer, `ShouldContain` and `ShouldNotContain` compare elements the way [`ShouldBe`](../equality/shouldBe.md) compares values, whatever the collection type. A set (`ISet<T>`, `IReadOnlySet<T>`) or the `Keys` of a `Dictionary`, `SortedDictionary`, `SortedList` or `ReadOnlyDictionary` also contains whatever its own comparer finds, so a `HashSet<string>` created with `StringComparer.OrdinalIgnoreCase` contains `"A"` when it holds `"a"`. Pass an `IEqualityComparer<T>` to compare elements differently.
 
+`Span<T>` and `ReadOnlySpan<T>` have the same `ShouldContain` and `ShouldNotContain` overloads, which compare elements the same way and fail with the same messages (see [Spans](README.md#spans)).
+
 ## ShouldContain
 
 <!-- snippet: EnumerableShouldContainExamples.ShouldContain.codeSample.approved.cs -->

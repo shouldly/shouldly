@@ -1,0 +1,10 @@
+target
+    should be
+[System.Int32, System.String, System.Int32]
+    but was
+[System.Int32, System.String, System.Double]
+    difference
+[System.Int32, System.String, *System.Double*]
+
+Additional Info:
+    Some additional context
