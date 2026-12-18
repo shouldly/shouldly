@@ -27,7 +27,20 @@ public static class DocExampleWriter
 
     public static void Document(Action shouldMethod, ITestOutputHelper testOutputHelper, Action<ShouldMatchConfigurationBuilder>? additionConfig = null,
         [CallerMemberName] string testMethodName = "",
+        [CallerFilePath] string sourceFilePath = "") =>
+        Write(Should.Throw<Exception>(shouldMethod).Message, testOutputHelper, additionConfig, testMethodName, sourceFilePath);
+
+    public static async Task DocumentAsync(Func<Task> shouldMethod, ITestOutputHelper testOutputHelper, Action<ShouldMatchConfigurationBuilder>? additionConfig = null,
+        [CallerMemberName] string testMethodName = "",
         [CallerFilePath] string sourceFilePath = "")
+    {
+        var exception = await Should.ThrowAsync<Exception>(shouldMethod);
+        Write(exception.Message, testOutputHelper, additionConfig, testMethodName, sourceFilePath);
+    }
+
+    private static void Write(string exceptionText, ITestOutputHelper testOutputHelper, Action<ShouldMatchConfigurationBuilder>? additionConfig,
+        string testMethodName,
+        string sourceFilePath)
     {
         var testMethod = FileMethodsLookup.GetOrAdd(sourceFilePath, fn =>
         {
@@ -50,7 +63,6 @@ public static class DocExampleWriter
             .Statements
             .Select(s => s.WithoutLeadingTrivia().ToFullString());
         var body = string.Join(string.Empty, enumerable).Trim();
-        var exceptionText = Should.Throw<Exception>(shouldMethod).Message;
 
         testOutputHelper.WriteLine("Docs body:");
         testOutputHelper.WriteLine("");
