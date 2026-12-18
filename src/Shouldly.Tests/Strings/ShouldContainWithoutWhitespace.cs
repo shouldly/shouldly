@@ -32,4 +32,22 @@ public class ShouldContainWithoutWhitespace
     {
         public override string? ToString() => null;
     }
+
+    [Fact]
+    public void NullActualShouldFail()
+    {
+        string? target = null;
+        Verify.ShouldFail(() =>
+            target.ShouldContainWithoutWhitespace("a"));
+    }
+
+    [Fact]
+    public void ActualIsNotNullAfterAssertion()
+    {
+        var target = MaybeNull("Cheese");
+        target.ShouldContainWithoutWhitespace("e");
+        target.Length.ShouldBe(6);
+    }
+
+    private static string? MaybeNull(string? value) => value;
 }

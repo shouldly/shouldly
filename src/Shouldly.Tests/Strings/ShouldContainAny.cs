@@ -37,4 +37,22 @@ public class ShouldContainAny
         Verify.ShouldFail(() =>
             target.ShouldContainAny(["marshall", "mathers", "eminem"], Case.Insensitive, "Custom error message"));
     }
+
+    [Fact]
+    public void NullActualShouldFail()
+    {
+        string? target = null;
+        Verify.ShouldFail(() =>
+            target.ShouldContainAny(["a"]));
+    }
+
+    [Fact]
+    public void ActualIsNotNullAfterAssertion()
+    {
+        var target = MaybeNull("Cheese");
+        target.ShouldContainAny(["e"]);
+        target.Length.ShouldBe(6);
+    }
+
+    private static string? MaybeNull(string? value) => value;
 }
