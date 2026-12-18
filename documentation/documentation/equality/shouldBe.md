@@ -169,6 +169,21 @@ pi
 ```
 <!-- endInclude -->
 
+### Integer literals
+
+An unsuffixed literal such as `255` is an `int`, so `ShouldBe<T>` can't infer `T` when the receiver is a `byte`, `sbyte`, `short`, `ushort`, `uint`, `ulong` or `nuint`. `ShouldBe` and `ShouldNotBe` have an overload for each of these types, and for their nullable forms, so an `int` literal or constant works as the expected value:
+
+```cs
+byte red = 255;
+red.ShouldBe(255);
+red.ShouldNotBe(0);
+
+uint? count = 3;
+count.ShouldBe(3);
+```
+
+The expected value has to be a constant that fits the type, or a value of that type. `red.ShouldBe(300)` and `red.ShouldBe(someInt)` don't compile.
+
 
 ## DateTime(Offset)
 
