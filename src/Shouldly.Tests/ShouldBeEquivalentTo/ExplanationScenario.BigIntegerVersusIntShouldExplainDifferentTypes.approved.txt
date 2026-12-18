@@ -1,0 +1,8 @@
+Comparing object equivalence, at path:
+actual [System.Int32]
+
+    Expected value to be
+1
+    but was
+1
+    and they are different types (expected System.Int32, actual System.Numerics.BigInteger)

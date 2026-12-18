@@ -73,9 +73,10 @@ sealed class Differences
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) || Equality.ComparesValuesItself)
             return null;
 
-        var step = Equality.UsesCustomComparer
-            ? EqualityStep.Structural(Expected, Actual)
-            : EqualityStep.For(Expected, Actual);
+        var usesOwnRules = !Equality.UsesCustomComparer && !Equality.IgnoresOrder && Equality.Case is null && Equality.Tolerance is null;
+        var step = usesOwnRules
+            ? EqualityStep.For(Expected, Actual)
+            : EqualityStep.Structural(Expected, Actual);
         return step.Kind == EqualityStepKind.Json ? EqualityStep.Structural(Expected, Actual) : step;
     }
 
@@ -83,6 +84,10 @@ sealed class Differences
     {
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) ||
             Actual is string || Expected is string ||
+#if NET8_0_OR_GREATER
+            JsonValues.IsJson(CapturedSequence.Original(Actual)) != JsonValues.IsJson(CapturedSequence.Original(Expected)) ||
+#endif
+            !EqualityStep.HaveSameArrayShape(Expected, Actual) ||
             !Actual.TryGetEnumerable(out var actualItems) || !Expected.TryGetEnumerable(out var expectedItems) ||
             UnorderedCollection.IgnoresOrder(Actual, Expected))
             return null;
@@ -170,8 +175,8 @@ sealed class Differences
         if (!TryReadWhole(Actual, out var actualList) || !TryReadWhole(Expected, out var expectedList))
             return new(ByKey: false, []);
 
-        // A dictionary is read by key only when its entries are key/value pairs (a Hashtable's are DictionaryEntry
-        // structs) and Shouldly's own equality compared them.
+        // A dictionary is read by key when its entries are key/value pairs (KeyValuePair<,> or DictionaryEntry)
+        // and Shouldly's own equality compared them.
         var byKey = kind == UnorderedCollection.Kind.Dictionary &&
                     !Equality.UsesCustomComparer &&
                     actualList.Concat(expectedList).All(entry => entry is not null && Tuples.TryDeconstructKeyValuePair(entry, out _, out _));

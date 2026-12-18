@@ -1,0 +1,6 @@
+sameTags
+    should be
+["a", "b"]
+    but was
+["a", "b"]
+    but the equality rule for TagBag says they are not equal

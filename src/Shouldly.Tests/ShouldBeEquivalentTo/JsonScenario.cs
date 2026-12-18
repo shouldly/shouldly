@@ -87,7 +87,7 @@ public class JsonScenario
         Should.Throw<ShouldAssertException>(() => new List<JsonNode>().ShouldBeEquivalentTo(new JsonArray()));
     }
 
-    // A JsonDocument is compared by its one member, the root element.
+    // A JsonDocument is compared as JSON, agreeing with ShouldBe and matching JsonElement/JsonNode cross-type.
     [Fact]
     public void ShouldCompareDocumentsByTheirRootElement()
     {
@@ -96,7 +96,18 @@ public class JsonScenario
         using var different = JsonDocument.Parse("""{"a":2}""");
 
         subject.ShouldBeEquivalentTo(same);
+        subject.ShouldBeEquivalentTo(Element("""{ "a": 1 }"""));
+        subject.ShouldBeEquivalentTo(Node("""{ "a": 1 }"""));
         Should.Throw<ShouldAssertException>(() => subject.ShouldBeEquivalentTo(different));
+    }
+
+    [Fact]
+    public void ShouldCompareNodeAgainstDuplicateKeyElementWithoutThrowingArgumentException()
+    {
+        Should.Throw<ShouldAssertException>(() =>
+            Node("""{"x":1}""").ShouldBeEquivalentTo(Element("""{"x":1,"x":2}""")));
+        Should.Throw<ShouldAssertException>(() =>
+            Element("""{"x":1,"x":2}""").ShouldBeEquivalentTo(Node("""{"x":1}""")));
     }
 
     private class Message

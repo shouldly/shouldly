@@ -406,9 +406,7 @@ order.ShouldBeEquivalentTo(expectedOrder, new EquivalencyOptions()
 
 - **Sequences are ordered by default.** Opt into `IgnoreOrder` for FA's unordered collection
   behavior.
-- **`Equals` overrides on complex types are ignored** — comparison is always member-wise, so a type
-  with a custom `Equals` is still compared property-by-property. (Well-known value-semantic types
-  such as `string`, `Guid`, `DateTime`, and `Uri` are treated as leaves and compared with `Equals`.)
+- **`Equals` overrides on classes are ignored** — reference types (including entities and generated `IEquatable<T>` DTOs), `record class`es, `record struct`s, and plain `struct`s without custom `Equals` are compared property-by-property. Non-record value `struct`s that explicitly define `Equals` or `IEquatable<T>` (such as `Guid`, `DateTime`, `PathString`, `UnitsNet` quantities, and `NodaTime` structs) and framework value classes (`Uri`, `Version`, `CultureInfo`, etc.) are treated as leaves and compared with their own equality.
 - **Members come from the expected value's own type, not the declared type.** A `Dog` held in a
   member declared as `Animal` is compared by a dog's members, which FA only does with
   `RespectingRuntimeTypes()`. An FA assertion that passed because a derived-only member was never

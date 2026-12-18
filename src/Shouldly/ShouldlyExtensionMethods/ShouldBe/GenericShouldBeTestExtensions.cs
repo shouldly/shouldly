@@ -98,7 +98,7 @@ public static partial class ShouldBeTestExtensions
         expected = NullEquivalence.Normalize(expected);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items;
         expected = capturedExpected.Items;
 
@@ -122,7 +122,7 @@ public static partial class ShouldBeTestExtensions
         expected = NullEquivalence.Normalize(expected);
 
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items;
         expected = capturedExpected.Items;
 
@@ -132,16 +132,96 @@ public static partial class ShouldBeTestExtensions
     }
 
     /// <summary>
+    /// Asserts that an enumerable is not equal to another enumerable.
+    /// </summary>
+    // Same arity as scalar ShouldNotBe<T>(T?, T?, ...) so the "more specific parameter type"
+    // tie-break selects this enumerable overload at every LangVersion, including < C# 13 where
+    // [OverloadResolutionPriority] is ignored (see issue #1278).
+    [OverloadResolutionPriority(1)]
+    [ContractAnnotation("actual:null,expected:null => halt")]
+    public static void ShouldNotBe<T>(
+        this IEnumerable<T>? actual,
+        IEnumerable<T>? expected,
+        string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        actual.ShouldNotBe(expected, ignoreOrder: false, customMessage, actualExpression);
+    }
+
+    /// <summary>
+    /// Asserts that an enumerable is not equal to another enumerable, optionally ignoring order.
+    /// </summary>
+    [OverloadResolutionPriority(1)]
+    [ContractAnnotation("actual:null,expected:null => halt")]
+    public static void ShouldNotBe<T>(
+        this IEnumerable<T>? actual,
+        IEnumerable<T>? expected,
+        bool ignoreOrder,
+        string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        actual = NullEquivalence.Normalize(actual);
+        expected = NullEquivalence.Normalize(expected);
+
+        using var capturedActual = CapturedSequence.Of(actual);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
+        actual = capturedActual.Items;
+        expected = capturedExpected.Items;
+
+        var equality = Equality.OfSequences(Equality<T>.Default, ignoreOrder);
+        if (!actual.Satisfies(v => !equality.Equal(v, expected)))
+            throw Fail.ShouldNotBe.With(expected, equality).For(actual, customMessage, actualExpression);
+    }
+
+    /// <summary>
+    /// Asserts that an enumerable is not equal to another enumerable using the specified comparer, optionally ignoring order.
+    /// </summary>
+    [ContractAnnotation("actual:null,expected:null => halt")]
+    public static void ShouldNotBe<T>(
+        this IEnumerable<T>? actual,
+        IEnumerable<T>? expected,
+        IEqualityComparer<T> comparer,
+        bool ignoreOrder = false,
+        string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        actual = NullEquivalence.Normalize(actual);
+        expected = NullEquivalence.Normalize(expected);
+
+        using var capturedActual = CapturedSequence.Of(actual);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
+        actual = capturedActual.Items;
+        expected = capturedExpected.Items;
+
+        var equality = Equality.OfSequences(Equality.Using(comparer), ignoreOrder);
+        if (!actual.Satisfies(v => !equality.Equal(v, expected)))
+            throw Fail.ShouldNotBe.With(expected, equality).For(actual, customMessage, actualExpression);
+    }
+
+    /// <summary>
     /// Asserts that a decimal enumerable is equal to another decimal enumerable within the specified tolerance
     /// </summary>
     public static void ShouldBe(this IEnumerable<decimal> actual, IEnumerable<decimal> expected, decimal tolerance, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
+        actual.ShouldBe(expected, tolerance, ignoreOrder: false, customMessage, actualExpression);
+    }
+
+    /// <summary>
+    /// Asserts that a decimal enumerable is equal to another decimal enumerable within the specified tolerance,
+    /// optionally ignoring order
+    /// </summary>
+    public static void ShouldBe(this IEnumerable<decimal> actual, IEnumerable<decimal> expected, decimal tolerance, bool ignoreOrder,
+        string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+    {
+        var equality = Equality.OfSequences(Equality.WithinTolerance<decimal>(tolerance), ignoreOrder);
+        actual = NullEquivalence.Normalize(actual)!;
+        expected = NullEquivalence.Normalize(expected)!;
         using var capturedActual = CapturedSequence.Of(actual);
-        using var capturedExpected = CapturedSequence.Of(expected);
+        using var capturedExpected = CapturedSequence.Of(expected, capturedActual);
         actual = capturedActual.Items!;
         expected = capturedExpected.Items!;
-        var equality = Equality.OfSequences(Equality.WithinTolerance<decimal>(tolerance));
         if (!actual.Satisfies(v => equality.Equal(v, expected)))
             throw Fail.ShouldBe.With(expected, equality).For(actual, customMessage, actualExpression);
     }

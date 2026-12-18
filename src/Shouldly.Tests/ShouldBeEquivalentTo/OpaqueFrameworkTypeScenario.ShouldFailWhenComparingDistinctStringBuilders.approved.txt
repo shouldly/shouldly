@@ -1,0 +1,9 @@
+Comparing object equivalence, at path:
+subject [System.Text.StringBuilder]
+
+    Cannot compare members of
+System.Text.StringBuilder
+    because its contents are not exposed through public properties; compare a derived value or register an equality rule with ShouldlyConfiguration.UseEquality
+
+Additional Info:
+    Some additional context

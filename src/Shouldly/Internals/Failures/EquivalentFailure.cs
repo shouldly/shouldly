@@ -103,6 +103,13 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
                  which would make the assertion vacuously pass; assert on specific members instead
              """,
 
+        EquivalencyDifferenceKind.OpaqueType =>
+            $"""
+                 Cannot compare members of
+             {difference.Detail}
+                 because its contents are not exposed through public properties; compare a derived value or register an equality rule with ShouldlyConfiguration.UseEquality
+             """,
+
         // The detail of a value mismatch is what decided it, when that isn't plain from the two values.
         _ when difference.Detail is { } decidedBy =>
             $"""
@@ -123,7 +130,7 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
         var sb = new StringBuilder();
         foreach (var type in types)
         {
-            var name = ExplanationWording.ShortName(type);
+            var name = TypeDisplayName.Short(type);
             sb.AppendLine();
             sb.AppendLine();
             sb.AppendLine($"    {name}'s own equality says the {name} values above are equal, but ShouldBeEquivalentTo compares their members.");

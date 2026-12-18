@@ -1,0 +1,13 @@
+readings
+    should be within
+0.01m
+    of (ignoring order)
+[1.0m, 2.0m, 3.0m]
+    but was
+[2.005m, 1.0m, 3.5m]
+    difference
+3.0m is missing
+3.5m is not expected
+
+Additional Info:
+    Some additional context

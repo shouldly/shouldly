@@ -97,4 +97,13 @@ public class ValueTypeSpecs
         int? actual = 5;
         Compare.Run<object>(actual, 5).ShouldAgree(Outcome.Pass);
     }
+
+    [Fact]
+    public void Value_struct_defining_own_equality_is_compared_by_Equals()
+    {
+        // Strategy 2C: non-record value structs with custom Equals/IEquatable<T> (like PathString, UnitsNet, NodaTime)
+        // are compared by their own equality in both Shouldly and FluentAssertions.
+        Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/API/USERS")).ShouldAgree(Outcome.Pass);
+        Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/api/orders")).ShouldAgree(Outcome.Fail);
+    }
 }

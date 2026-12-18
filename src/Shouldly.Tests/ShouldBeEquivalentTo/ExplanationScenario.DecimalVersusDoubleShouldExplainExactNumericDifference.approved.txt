@@ -1,0 +1,8 @@
+Comparing object equivalence, at path:
+actual [System.Double]
+
+    Expected value to be
+0.1d
+    but was
+0.1m
+    and their exact numeric values differ (expected System.Double, actual System.Decimal)

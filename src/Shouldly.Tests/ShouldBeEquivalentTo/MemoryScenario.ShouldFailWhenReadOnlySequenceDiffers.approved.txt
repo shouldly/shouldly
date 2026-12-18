@@ -1,0 +1,11 @@
+Comparing object equivalence, at path:
+subject [System.Buffers.ReadOnlySequence<System.Byte>]
+    Element [2] [System.Byte]
+
+    Expected value to be
+3
+    but was
+9
+
+Additional Info:
+    Some additional context

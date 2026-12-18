@@ -48,23 +48,33 @@ static class WithinWording
         }
         else
         {
-            closing = "    but was not";
+            closing = sentence.Negated ? "    but was" : "    but was not";
         }
 
         var negated = sentence.Negated ? "not " : string.Empty;
+        var ignoringOrder = equality is { IgnoresOrder: true } && !UnorderedCollection.IgnoresOrder(sentence.Actual, expectedValue)
+            ? " (ignoring order)"
+            : string.Empty;
 
         var message =
             $"""
              {subject}
                  should {negated}be within
              {tolerance}
-                 of
+                 of{ignoringOrder}
              {expected}
              {closing}
              """;
 
+        if (sentence.Negated)
+            return message;
+
         var differences = (equality ?? Equality<object?>.Default).DifferencesBetween(sentence.Actual, expectedValue);
-        if (DifferenceHighlighter.Between(differences) is { } difference)
+        if (equality is { IgnoresOrder: true })
+        {
+            message += UnorderedWording.Difference(differences) ?? UnpairedDifference(differences);
+        }
+        else if (DifferenceHighlighter.Between(differences) is { } difference)
         {
             message += $"""
                         
@@ -72,13 +82,48 @@ static class WithinWording
                         {difference}
                         """;
         }
-        else if (!sentence.Negated && equality is not null)
+        else if (equality is not null)
         {
             // Two sets of numbers aren't compared in order, so they are told apart by what one has that the other doesn't.
             message += UnorderedWording.Difference(differences);
         }
 
         return message;
+    }
+
+    private static string? UnpairedDifference(Differences found)
+    {
+        if (found.Unpaired is not { } unpaired)
+            return null;
+
+        var lines = new List<string>();
+        if (!unpaired.ActualCutShort)
+        {
+            foreach (var item in unpaired.OnlyInExpected)
+                lines.Add($"{item.ToStringAwesomely()} is missing");
+        }
+
+        if (!unpaired.ExpectedCutShort)
+        {
+            foreach (var item in unpaired.OnlyInActual)
+                lines.Add($"{item.ToStringAwesomely()} is not expected");
+        }
+
+        if (lines.Count == 0)
+            return null;
+
+        var limit = ShouldlyConfiguration.MaxEnumerableItemsInMessages;
+        var truncated = lines.Count > limit || unpaired.ActualCutShort || unpaired.ExpectedCutShort;
+        if (lines.Count > limit)
+            lines = lines.Take(limit).ToList();
+        if (truncated)
+            lines.Add(StringHelpers.EnumerableTruncationMarker);
+
+        return $"""
+
+                    difference
+                {string.Join("\r\n", lines)}
+                """;
     }
 
     /// <summary>
@@ -120,8 +165,8 @@ static class WithinWording
     public static Equality? ImpliedBy(object? tolerance) =>
         tolerance switch
         {
-            decimal decimalTolerance => Equality.OfSequences(Equality.WithinTolerance<object?>(decimalTolerance)),
-            double doubleTolerance => Equality.OfSequences(Equality.WithinTolerance<object?>(doubleTolerance)),
+            decimal decimalTolerance when decimalTolerance >= 0m => Equality.OfSequences(Equality.WithinTolerance<object?>(decimalTolerance)),
+            double doubleTolerance when doubleTolerance >= 0d => Equality.OfSequences(Equality.WithinTolerance<object?>(doubleTolerance)),
             _ => null
         };
 }

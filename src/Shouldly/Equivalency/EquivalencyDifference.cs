@@ -19,6 +19,9 @@ internal enum EquivalencyDifferenceKind
 
     /// <summary>The comparison selected zero members, which would make the assertion vacuously pass.</summary>
     VacuousComparison,
+
+    /// <summary>A type whose contents are not exposed through public properties, so member-wise comparison cannot judge it.</summary>
+    OpaqueType,
 }
 
 /// <summary>
