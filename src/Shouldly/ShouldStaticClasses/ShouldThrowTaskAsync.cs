@@ -151,6 +151,36 @@ public static partial class Should
         return await task!;
     }
 
+    /// <summary>
+    /// Asynchronously verifies that the provided task function does not throw an exception of type <typeparamref name="TException"/>.
+    /// Exceptions of other types are not caught and will propagate to the caller.
+    /// </summary>
+    public static Task NotThrowAsync<TException>(Func<Task> actual, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+        where TException : Exception =>
+        NotThrowAsyncInternal<TException>(actual, customMessage, Fail.NotThrowAsync, actualExpression);
+
+    [DebuggerDisableUserUnhandledExceptions]
+    internal static async Task NotThrowAsyncInternal<TException>(
+        [InstantHandle] Func<Task> actual,
+        string? customMessage,
+        NotThrowFailure failure,
+        string? actualExpression = null)
+        where TException : Exception
+    {
+        actualExpression = actualExpression.NormalizeDelegateExpression();
+        var stackTrace = actualExpression == null ? new StackTrace(true) : null;
+        try
+        {
+            // Invoked inside the try so an exception thrown before a task is returned is checked too.
+            await actual();
+        }
+        catch (TException exception)
+        {
+            throw failure.WithDisallowed(typeof(TException), exception, isTask: true).ForDelegate(customMessage, actualExpression, inner: exception, stackTrace: stackTrace);
+        }
+    }
+
     [DebuggerDisableUserUnhandledExceptions]
     internal static async Task NotThrowAsyncInternal(
         [InstantHandle] Func<Task> actual,

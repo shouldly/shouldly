@@ -161,7 +161,7 @@ public static partial class ShouldBeEnumerableTestExtensions
     }
 
     /// <summary>
-    /// Asserts that the enumerable is neither null nor empty. Equivalent to <see cref="ShouldNotBeEmpty{T}"/>, which also fails for null.
+    /// Asserts that the enumerable is neither null nor empty. Equivalent to <see cref="ShouldNotBeEmpty{T}(IEnumerable{T}, string, string)"/>, which also fails for null.
     /// </summary>
     public static void ShouldNotBeNullOrEmpty<T>([NotNull] this IEnumerable<T>? actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using JetBrains.Annotations;
 using Shouldly.Internals.Failures;
 
@@ -263,6 +264,41 @@ public static partial class Should
 
             throw failure.With(ex.GetType(), ex.Message, isTask: true).ForDelegate(customMessage, actualExpression);
         }
+    }
+
+    /// <summary>
+    /// Verifies that the provided task function does not throw an exception of type <typeparamref name="TException"/>.
+    /// Exceptions of other types are not caught and will propagate to the caller.
+    /// </summary>
+    public static void NotThrow<TException>([InstantHandle] Func<Task> action, string? customMessage = null,
+        [CallerArgumentExpression(nameof(action))] string? actualExpression = null)
+        where TException : Exception =>
+        NotThrowInternal<TException>(action, ShouldlyConfiguration.DefaultTaskTimeout, customMessage, Fail.NotThrow, actualExpression);
+
+    /// <summary>
+    /// Verifies that the provided task function does not throw an exception of type <typeparamref name="TException"/>
+    /// within the specified timeout. Exceptions of other types are not caught and will propagate to the caller.
+    /// </summary>
+    public static void NotThrow<TException>([InstantHandle] Func<Task> action, TimeSpan timeoutAfter, string? customMessage = null,
+        [CallerArgumentExpression(nameof(action))] string? actualExpression = null)
+        where TException : Exception =>
+        NotThrowInternal<TException>(action, timeoutAfter, customMessage, Fail.NotThrow, actualExpression);
+
+    [DebuggerDisableUserUnhandledExceptions]
+    internal static void NotThrowInternal<TException>(
+        [InstantHandle] Func<Task> action, TimeSpan timeoutAfter,
+        string? customMessage,
+        NotThrowFailure failure,
+        string? actualExpression = null)
+        where TException : Exception
+    {
+        actualExpression = actualExpression.NormalizeDelegateExpression();
+        var exception = RunAndCaptureException(action, timeoutAfter, customMessage);
+        if (exception is TException disallowed)
+            throw failure.WithDisallowed(typeof(TException), disallowed, isTask: true).ForDelegate(customMessage, actualExpression, inner: disallowed);
+
+        if (exception != null)
+            ExceptionDispatchInfo.Capture(exception).Throw();
     }
 
     /// <summary>

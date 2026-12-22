@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Shouldly.Internals.Failures;
 
 namespace Shouldly;
 
@@ -31,4 +32,13 @@ public static partial class ShouldNotThrowTaskAsyncExtensions
     public static Task<T> ShouldNotThrowAsync<T>(this Func<Task<T>> actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
         Should.NotThrowAsync(actual, customMessage, actualExpression);
+
+    /// <summary>
+    /// Asynchronously verifies that the function returning a Task does not throw an exception of type <typeparamref name="TException"/>.
+    /// Exceptions of other types are not caught and will propagate to the caller.
+    /// </summary>
+    public static Task ShouldNotThrowAsync<TException>(this Func<Task> actual, string? customMessage = null,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+        where TException : Exception =>
+        Should.NotThrowAsyncInternal<TException>(actual, customMessage, Fail.ShouldNotThrowAsync, actualExpression);
 }
