@@ -54,7 +54,11 @@ public static partial class Should
     public static void CompleteIn(Func<Task> actual, TimeSpan timeout, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        CompleteInInternal(actual(), timeout, customMessage, "Task", actualExpression);
+        // Drop the sync context so continuations will not post to it, causing a deadlock
+        using (Utils.WithSynchronizationContext(null))
+        {
+            CompleteInInternal(actual(), timeout, customMessage, "Task", actualExpression);
+        }
     }
 
     /// <summary>
@@ -70,9 +74,13 @@ public static partial class Should
     public static T CompleteIn<T>(Func<Task<T>> actual, TimeSpan timeout, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        var task = actual();
-        CompleteInInternal(task, timeout, customMessage, "Task", actualExpression);
-        return task.Result;
+        // Drop the sync context so continuations will not post to it, causing a deadlock
+        using (Utils.WithSynchronizationContext(null))
+        {
+            var task = actual();
+            CompleteInInternal(task, timeout, customMessage, "Task", actualExpression);
+            return task.Result;
+        }
     }
 
     /// <summary>
