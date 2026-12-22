@@ -55,7 +55,7 @@ public static partial class Should
         }
         catch (Exception e)
         {
-            throw failure.With(typeof(TException), e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
+            throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e, stackTrace: stackTrace);
         }
 
         throw failure.With(typeof(TException), thrown: null, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
@@ -84,7 +84,7 @@ public static partial class Should
             if (exceptionType.IsInstanceOfType(e))
                 return e;
 
-            throw failure.With(exceptionType, e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
+            throw failure.With(exceptionType, e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e, stackTrace: stackTrace);
         }
 
         throw failure.With(exceptionType, thrown: null, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
@@ -116,7 +116,7 @@ public static partial class Should
             if (e.GetType() == typeof(TException))
                 return (TException)e;
 
-            throw failure.With(typeof(TException), e.GetType(), isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
+            throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e, stackTrace: stackTrace);
         }
 
         throw failure.With(typeof(TException), thrown: null, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
@@ -207,13 +207,13 @@ public static partial class Should
                 if (flattened.InnerExceptions.Count == 1 && flattened.InnerException != null)
                 {
                     var inner = flattened.InnerException;
-                    throw failure.With(inner.GetType(), inner.Message, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
+                    throw failure.With(inner.GetType(), inner.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: ex, stackTrace: stackTrace);
                 }
 
-                throw failure.With(aggregate.GetType(), aggregate.Message, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
+                throw failure.With(aggregate.GetType(), aggregate.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: aggregate, stackTrace: stackTrace);
             }
 
-            throw failure.With(ex.GetType(), ex.Message, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
+            throw failure.With(ex.GetType(), ex.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: ex, stackTrace: stackTrace);
         }
     }
 }
