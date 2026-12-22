@@ -104,7 +104,7 @@ changed.
 | `c.Should().BeSubsetOf(other)` | `c.ShouldBeSubsetOf(other)` |
 | `c.Should().BeInAscendingOrder()` | `c.ShouldBeInOrder()` |
 | `c.Should().BeInDescendingOrder()` | `c.ShouldBeInOrder(SortDirection.Descending)` |
-| `c.Should().NotBeInAscendingOrder()` | `c.ShouldNotBe([.. c.Order()])` (no `ShouldNotBeInOrder`; see [Not in order](enumerable/inOrder.md#not-in-order)) |
+| `c.Should().NotBeInAscendingOrder()` | `c.ToArray().ShouldNotBe([.. c.Order()])` (no `ShouldNotBeInOrder`; see [Not in order](enumerable/inOrder.md#not-in-order)) |
 | `c.Should().ContainInOrder(a, b)` | no equivalent; [see below](#no-drop-in-for-containinorder-or-containequivalentof) |
 | `c.Should().ContainEquivalentOf(item)` | no equivalent for collections; [see below](#no-drop-in-for-containinorder-or-containequivalentof) |
 

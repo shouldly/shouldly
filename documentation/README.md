@@ -75,9 +75,11 @@ Contributions to Shouldly are very welcome. For guidance, please see [CONTRIBUTI
 
 ## Running on a build server
 
-There is nothing to set up. Since Shouldly 5 the C# compiler supplies the source text that failure messages show, through `CallerArgumentExpression`, so the messages don't depend on PDBs or on the source code being where the tests run. Shouldly 4 read the text from the source code, and needed "full" PDBs to find it.
+Failure messages need nothing set up. Since Shouldly 5 the C# compiler supplies the source text that failure messages show, through `CallerArgumentExpression`, so the messages don't depend on PDBs or on the source code being where the tests run. Shouldly 4 read the text from the source code, and needed "full" PDBs to find it.
 
 A compiler that doesn't supply the text, such as F#'s, leaves the message to start with the value instead.
+
+[`ShouldMatchApproved`](documentation/equality/matchApproved.md) does need the source folders. It reads the `.approved` file from the folder of the test's source file and writes a `.received` file there, even when the test passes. Where those tests run, that folder has to exist and be writable.
 
 
 ## Currently maintained by

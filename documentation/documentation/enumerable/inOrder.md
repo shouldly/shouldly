@@ -78,4 +78,6 @@ numbers.ShouldNotBe([.. numbers.OrderDescending()]); // not in descending order
 <sup><a href='/src/DocumentationExamples/EnumerableShouldBeInOrderExamples.cs#L46-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldNotBeInOrder' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+If the sequence isn't an array or a list, call `ToArray()` on it first: `set.ToArray().ShouldNotBe([.. set.Order()])`. `ShouldNotBe` ignores the order of a set such as `HashSet<T>`, so without `ToArray()` this would fail for every set.
+
 `Order` and `OrderDescending` need .NET 7 or later. On earlier versions, use `OrderBy(_ => _)` and `OrderByDescending(_ => _)`.
