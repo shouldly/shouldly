@@ -49,6 +49,37 @@ System.DivideByZeroException
     but did not<!-- endInclude -->
 
 
+## Asserting on the exception
+
+Every assertion on this page returns the exception, so its message, its parameter name or any other property can be asserted on:
+
+<!-- snippet: ShouldThrowExamples.ShouldThrowReturnsTheException.codeSample.approved.cs -->
+<a id='snippet-ShouldThrowExamples.ShouldThrowReturnsTheException.codeSample.approved.cs'></a>
+```cs
+var exception = Should.Throw<ArgumentNullException>(() => new Person(null!));
+exception.ParamName.ShouldBe("firstName");
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldThrowExamples.ShouldThrowReturnsTheException.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldThrowExamples.ShouldThrowReturnsTheException.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldThrowExamples.ShouldThrowReturnsTheException.exceptionText.approved.txt -->
+```
+exception.ParamName
+    should be
+"firstName"
+    but was
+"name"
+    difference
+Expected: "firstName"
+Actual:   "name"
+```
+<!-- endInclude -->
+
+The async assertions return a task, so `await` them first.
+
+
 ## ShouldThrow Action Extension
 
 <!-- snippet: ShouldThrowExamples.ShouldThrowActionExtension.codeSample.approved.cs -->
@@ -120,6 +151,15 @@ System.ArgumentNullException
     but did not
 ```
 <!-- endInclude -->
+
+The extension method takes a `Func<object?>`. A function that returns a value type, such as a `Func<int>`, doesn't convert to one, so call it in a lambda instead:
+
+```cs
+Func<int> parse = () => int.Parse("D'oh");
+
+parse.ShouldThrow<FormatException>();         // doesn't compile
+Should.Throw<FormatException>(() => parse()); // passes
+```
 
 
 ## ShouldThrowFuncOfTask

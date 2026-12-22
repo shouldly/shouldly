@@ -132,3 +132,17 @@ nullableValue.ShouldNotBeNull().IntProperty
 41
 ```
 <!-- endInclude -->
+
+## An assertion after `?.` can be skipped
+
+An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes:
+
+```cs
+Person? person = null;
+
+person?.Name.ShouldBe("Homer");                  // passes: ShouldBe is never called
+person.ShouldNotBeNull().Name.ShouldBe("Homer"); // fails: person should not be null but was
+(person?.Name).ShouldBe("Homer");                // fails: person?.Name should be "Homer" but was null
+```
+
+Prefer `ShouldNotBeNull`, whose message says which value was null. The parentheses are for when a null `person` is a valid case, as in `(person?.Name).ShouldBeNull()`.

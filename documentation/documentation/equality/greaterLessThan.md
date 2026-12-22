@@ -97,3 +97,61 @@ homer.Salary
 30001
 ```
 <!-- endInclude -->
+
+
+## ShouldBePositive
+
+`ShouldBePositive` and `ShouldBeNegative` take a `decimal`, `double`, `float`, `int`, `long` or `short`.
+
+<!-- snippet: ShouldBePositiveNegativeExamples.ShouldBePositive.codeSample.approved.cs -->
+<a id='snippet-ShouldBePositiveNegativeExamples.ShouldBePositive.codeSample.approved.cs'></a>
+```cs
+var homer = new Person { Name = "Homer", Salary = -500 };
+homer.Salary.ShouldBePositive();
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBePositiveNegativeExamples.ShouldBePositive.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBePositiveNegativeExamples.ShouldBePositive.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBePositiveNegativeExamples.ShouldBePositive.exceptionText.approved.txt -->
+```
+homer.Salary
+    should be positive but
+-500
+    is negative
+```
+<!-- endInclude -->
+
+
+## ShouldBeNegative
+
+<!-- snippet: ShouldBePositiveNegativeExamples.ShouldBeNegative.codeSample.approved.cs -->
+<a id='snippet-ShouldBePositiveNegativeExamples.ShouldBeNegative.codeSample.approved.cs'></a>
+```cs
+var mrBurns = new Person { Name = "Mr. Burns", Salary = 30000 };
+mrBurns.Salary.ShouldBeNegative();
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBePositiveNegativeExamples.ShouldBeNegative.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBePositiveNegativeExamples.ShouldBeNegative.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBePositiveNegativeExamples.ShouldBeNegative.exceptionText.approved.txt -->
+```
+mrBurns.Salary
+    should be negative but
+30000
+    is positive
+```
+<!-- endInclude -->
+
+
+## Not negative, not positive
+
+Zero is neither positive nor negative, so it fails both assertions. To allow it, compare with zero:
+
+```cs
+balance.ShouldBeGreaterThanOrEqualTo(0);   // not negative
+balance.ShouldBeLessThanOrEqualTo(0);      // not positive
+```

@@ -59,6 +59,18 @@ public class ShouldBeExamples
     }
 
     [Fact]
+    public void EnumHeldAsAnInteger()
+    {
+        DocExampleWriter.Document(
+            () =>
+            {
+                var moesIsClosedOn = 1;
+                ((DayOfWeek)moesIsClosedOn).ShouldBe(DayOfWeek.Sunday);
+            },
+            _testOutputHelper);
+    }
+
+    [Fact]
     public void Enumerables()
     {
         DocExampleWriter.Document(

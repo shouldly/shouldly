@@ -85,6 +85,7 @@ changed.
 | `c.Should().Contain(item)` | `c.ShouldContain(item)` |
 | `c.Should().NotContain(item)` | `c.ShouldNotContain(item)` |
 | `c.Should().Contain(x => …)` | `c.ShouldContain(x => …)` |
+| `c.Should().Contain([a, b])` | `new[] { a, b }.ShouldBeSubsetOf(c)` (the two sides swap) |
 | `c.Should().BeEmpty()` | `c.ShouldBeEmpty()` |
 | `c.Should().NotBeEmpty()` | `c.ShouldNotBeEmpty()` |
 | `c.Should().BeNullOrEmpty()` | `c.ShouldBeNullOrEmpty()` |
@@ -99,9 +100,11 @@ changed.
 | `c.Should().AllSatisfy(x => x.Should()…)` | `Should.Satisfy([.. c.Select(x => new Action(() => …))])` (assertion per element, all failures aggregated; [see below](#per-element-assertions-allsatisfy)) |
 | `c.Should().ContainSingle()` | `c.ShouldHaveSingleItem()` |
 | `c.Should().ContainSingle().Which.Should().Be(v)` | `c.ShouldHaveSingleItem().ShouldBe(v)` |
+| `c.Should().ContainSingle(x => …)` | `c.Where(x => …).ShouldHaveSingleItem()` |
 | `c.Should().BeSubsetOf(other)` | `c.ShouldBeSubsetOf(other)` |
 | `c.Should().BeInAscendingOrder()` | `c.ShouldBeInOrder()` |
 | `c.Should().BeInDescendingOrder()` | `c.ShouldBeInOrder(SortDirection.Descending)` |
+| `c.Should().NotBeInAscendingOrder()` | `c.ShouldNotBe([.. c.Order()])` (no `ShouldNotBeInOrder`; see [Not in order](enumerable/inOrder.md#not-in-order)) |
 | `c.Should().ContainInOrder(a, b)` | no equivalent; [see below](#no-drop-in-for-containinorder-or-containequivalentof) |
 | `c.Should().ContainEquivalentOf(item)` | no equivalent for collections; [see below](#no-drop-in-for-containinorder-or-containequivalentof) |
 
@@ -140,6 +143,7 @@ changed.
 | `await act.Should().NotThrowAsync()` | `await act.ShouldNotThrowAsync()` |
 | `(await act.Should().ThrowAsync<T>())` | `await act.ShouldThrowAsync<T>()` |
 | `act.Should().Throw<T>().WithMessage("x*")` | `act.ShouldThrow<T>().Message.ShouldContain("x")` (no `WithMessage`) |
+| `act.Should().Throw<T>().WithParameterName("x")` | `act.ShouldThrow<T>().ParamName.ShouldBe("x")` (no `WithParameterName`) |
 
 
 ## Behavioral differences to watch for

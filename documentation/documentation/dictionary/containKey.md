@@ -22,6 +22,22 @@ websters
 ```
 <!-- endInclude -->
 
+The message doesn't list the keys the dictionary has. To see them, assert on `Keys`:
+
+```cs
+websters.Keys.ShouldContain("Cromulent");
+```
+
+```
+websters.Keys
+    should contain
+"Cromulent"
+    but was actually
+["Embiggen"]
+```
+
+To check the value as well as the key, use [`ShouldContainKeyAndValue`](containKeyAndValue.md).
+
 
 ## ShouldNotContainKey
 

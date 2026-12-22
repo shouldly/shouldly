@@ -29,3 +29,17 @@ simpsonsKids
     is outside subset
 ```
 <!-- endInclude -->
+
+
+## Superset
+
+There is no `ShouldBeSupersetOf`. To assert that a collection contains all of several items, swap the two sides:
+
+```cs
+int[] numbers = [1, 2, 3];
+int[] required = [2, 3];
+
+required.ShouldBeSubsetOf(numbers);   // passes: numbers contains 2 and 3
+```
+
+A failure lists the items of `required` that `numbers` doesn't contain.

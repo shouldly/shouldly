@@ -98,4 +98,16 @@ public class ShouldThrowExamples
             },
             _testOutputHelper);
     }
+
+    [Fact]
+    public void ShouldThrowReturnsTheException()
+    {
+        DocExampleWriter.Document(
+            () =>
+            {
+                var exception = Should.Throw<ArgumentNullException>(() => new Person(null!));
+                exception.ParamName.ShouldBe("firstName");
+            },
+            _testOutputHelper);
+    }
 }

@@ -56,6 +56,8 @@ millionaires
 ```
 <!-- endInclude -->
 
+`ShouldContain` doesn't return the element it found. To go on and assert on that element, use [`ShouldHaveSingleItem` on the filtered collection](have.md#the-single-item-that-matches-a-condition).
+
 
 ## ShouldNotContain
 

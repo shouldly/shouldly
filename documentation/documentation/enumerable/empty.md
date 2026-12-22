@@ -25,6 +25,12 @@ powerPlantOnTheWeekend
 ```
 <!-- endInclude -->
 
+The message lists the items as their `ToString` writes them. When that doesn't tell them apart, select what you want to see, rather than building a `customMessage` from the collection:
+
+```cs
+machines.Except(expectedMachines).Select(m => m.Name).ShouldBeEmpty();
+```
+
 
 ## ShouldNotBeEmpty
 
