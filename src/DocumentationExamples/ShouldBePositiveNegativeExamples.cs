@@ -28,4 +28,16 @@ public class ShouldBePositiveNegativeExamples
             },
             _testOutputHelper);
     }
+
+    [Fact]
+    public void NotNegativeNotPositive()
+    {
+        #region NotNegativeNotPositive
+
+        var balance = 0;
+        balance.ShouldBeGreaterThanOrEqualTo(0); // not negative
+        balance.ShouldBeLessThanOrEqualTo(0);    // not positive
+
+        #endregion
+    }
 }

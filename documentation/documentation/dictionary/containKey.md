@@ -24,10 +24,18 @@ websters
 
 The message doesn't list the keys the dictionary has. To see them, assert on `Keys`:
 
+<!-- snippet: DictionaryShouldContainKeyExamples.ShouldContainKey_ShowingTheKeys.codeSample.approved.cs -->
+<a id='snippet-DictionaryShouldContainKeyExamples.ShouldContainKey_ShowingTheKeys.codeSample.approved.cs'></a>
 ```cs
+var websters = new Dictionary<string, string> { { "Embiggen", "To empower or embolden." } };
 websters.Keys.ShouldContain("Cromulent");
 ```
+<sup><a href='/src/DocumentationExamples/CodeExamples/DictionaryShouldContainKeyExamples.ShouldContainKey_ShowingTheKeys.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-DictionaryShouldContainKeyExamples.ShouldContainKey_ShowingTheKeys.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
+**Exception**
+
+<!-- include: DictionaryShouldContainKeyExamples.ShouldContainKey_ShowingTheKeys.exceptionText.approved.txt -->
 ```
 websters.Keys
     should contain
@@ -35,6 +43,7 @@ websters.Keys
     but was actually
 ["Embiggen"]
 ```
+<!-- endInclude -->
 
 To check the value as well as the key, use [`ShouldContainKeyAndValue`](containKeyAndValue.md).
 

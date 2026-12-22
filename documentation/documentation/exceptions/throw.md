@@ -154,12 +154,16 @@ System.ArgumentNullException
 
 The extension method takes a `Func<object?>`. A function that returns a value type, such as a `Func<int>`, doesn't convert to one, so call it in a lambda instead:
 
+<!-- snippet: ShouldThrowFuncOfValueType -->
+<a id='snippet-ShouldThrowFuncOfValueType'></a>
 ```cs
 Func<int> parse = () => int.Parse("D'oh");
 
-parse.ShouldThrow<FormatException>();         // doesn't compile
-Should.Throw<FormatException>(() => parse()); // passes
+// parse.ShouldThrow<FormatException>() doesn't compile
+Should.Throw<FormatException>(() => parse());
 ```
+<sup><a href='/src/DocumentationExamples/ShouldThrowExamples.cs#L64-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldThrowFuncOfValueType' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 
 ## ShouldThrowFuncOfTask

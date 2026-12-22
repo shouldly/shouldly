@@ -151,7 +151,12 @@ mrBurns.Salary
 
 Zero is neither positive nor negative, so it fails both assertions. To allow it, compare with zero:
 
+<!-- snippet: NotNegativeNotPositive -->
+<a id='snippet-NotNegativeNotPositive'></a>
 ```cs
-balance.ShouldBeGreaterThanOrEqualTo(0);   // not negative
-balance.ShouldBeLessThanOrEqualTo(0);      // not positive
+var balance = 0;
+balance.ShouldBeGreaterThanOrEqualTo(0); // not negative
+balance.ShouldBeLessThanOrEqualTo(0);    // not positive
 ```
+<sup><a href='/src/DocumentationExamples/ShouldBePositiveNegativeExamples.cs#L35-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-NotNegativeNotPositive' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->

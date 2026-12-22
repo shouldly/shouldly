@@ -59,6 +59,19 @@ public class ShouldThrowExamples
     }
 
     [Fact]
+    public void ShouldThrowFuncOfValueType()
+    {
+        #region ShouldThrowFuncOfValueType
+
+        Func<int> parse = () => int.Parse("D'oh");
+
+        // parse.ShouldThrow<FormatException>() doesn't compile
+        Should.Throw<FormatException>(() => parse());
+
+        #endregion
+    }
+
+    [Fact]
     public void ShouldThrowFuncOfTask()
     {
         DocExampleWriter.Document(

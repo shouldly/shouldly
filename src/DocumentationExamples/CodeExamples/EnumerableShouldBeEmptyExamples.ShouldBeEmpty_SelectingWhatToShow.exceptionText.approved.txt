@@ -1,0 +1,7 @@
+```
+overpaid.Select(_ => $"{_.Name}: {_.Salary}")
+    should be empty but had
+1
+    item and was
+["Mr. Burns: 1000000"]
+```

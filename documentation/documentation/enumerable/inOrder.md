@@ -52,22 +52,30 @@ simpsonsKidsAges
 
 Items are compared with `Comparer<T>.Default`. Pass an `IComparer<T>` after the direction to compare them differently:
 
+<!-- snippet: ShouldBeInOrderWithAComparer -->
+<a id='snippet-ShouldBeInOrderWithAComparer'></a>
 ```cs
-names.ShouldBeInOrder(SortDirection.Ascending, StringComparer.OrdinalIgnoreCase);
+var barflies = new List<string> { "Carl", "Lenny", "barney" };
+barflies.ShouldBeInOrder(SortDirection.Ascending, StringComparer.Ordinal); // capitals come first
 ```
+<sup><a href='/src/DocumentationExamples/EnumerableShouldBeInOrderExamples.cs#L35-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeInOrderWithAComparer' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
-To check the order of one member, select it: `people.Select(p => p.Age).ShouldBeInOrder()`.
+To check the order of one member, select it: `people.Select(_ => _.Age).ShouldBeInOrder()`.
 
 
 ## Not in order
 
 There is no `ShouldNotBeInOrder`. Compare the sequence with a sorted copy of itself:
 
+<!-- snippet: ShouldNotBeInOrder -->
+<a id='snippet-ShouldNotBeInOrder'></a>
 ```cs
 int[] numbers = [1, 3, 2];
-
-numbers.ShouldNotBe([.. numbers.Order()]);           // passes: not in ascending order
-numbers.ShouldNotBe([.. numbers.OrderDescending()]); // passes: not in descending order
+numbers.ShouldNotBe([.. numbers.Order()]);           // not in ascending order
+numbers.ShouldNotBe([.. numbers.OrderDescending()]); // not in descending order
 ```
+<sup><a href='/src/DocumentationExamples/EnumerableShouldBeInOrderExamples.cs#L46-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldNotBeInOrder' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
-`Order` and `OrderDescending` need .NET 7 or later. On earlier versions, use `OrderBy(n => n)` and `OrderByDescending(n => n)`.
+`Order` and `OrderDescending` need .NET 7 or later. On earlier versions, use `OrderBy(_ => _)` and `OrderByDescending(_ => _)`.
