@@ -132,3 +132,59 @@ nullableValue.ShouldNotBeNull().IntProperty
 41
 ```
 <!-- endInclude -->
+
+## An assertion after `?.` can be skipped
+
+An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes:
+
+<!-- snippet: NullConditionalSkipsTheAssertion -->
+<a id='snippet-NullConditionalSkipsTheAssertion'></a>
+```cs
+Person? person = null;
+person?.Name.ShouldBe("Homer"); // passes: ShouldBe is never called
+```
+<sup><a href='/src/DocumentationExamples/ShouldBeNullNotNullExamples.cs#L83-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-NullConditionalSkipsTheAssertion' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Use `ShouldNotBeNull` instead, whose message says which value was null:
+
+<!-- snippet: ShouldBeNullNotNullExamples.ShouldNotBeNullInsteadOfNullConditional.codeSample.approved.cs -->
+<a id='snippet-ShouldBeNullNotNullExamples.ShouldNotBeNullInsteadOfNullConditional.codeSample.approved.cs'></a>
+```cs
+Person? person = null;
+person.ShouldNotBeNull().Name.ShouldBe("Homer");
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeNullNotNullExamples.ShouldNotBeNullInsteadOfNullConditional.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeNullNotNullExamples.ShouldNotBeNullInsteadOfNullConditional.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBeNullNotNullExamples.ShouldNotBeNullInsteadOfNullConditional.exceptionText.approved.txt -->
+```
+person
+    should not be null but was
+```
+<!-- endInclude -->
+
+When a null `person` is a valid case, put the chain in parentheses so that the assertion always runs. `(person?.Name).ShouldBeNull()` then passes for a null `person`, and this fails:
+
+<!-- snippet: ShouldBeNullNotNullExamples.NullConditionalInParentheses.codeSample.approved.cs -->
+<a id='snippet-ShouldBeNullNotNullExamples.NullConditionalInParentheses.codeSample.approved.cs'></a>
+```cs
+Person? person = null;
+(person?.Name).ShouldBe("Homer");
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeNullNotNullExamples.NullConditionalInParentheses.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeNullNotNullExamples.NullConditionalInParentheses.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBeNullNotNullExamples.NullConditionalInParentheses.exceptionText.approved.txt -->
+```
+person?.Name
+    should be
+"Homer"
+    but was
+null
+```
+<!-- endInclude -->

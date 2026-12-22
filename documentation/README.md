@@ -56,14 +56,16 @@ map.IndexOfValue("boo").ShouldBe(2);
 Shouldly can be [found here on NuGet](https://www.nuget.org/packages/Shouldly/) and can be installed by copying and pasting the following command into your [Package Manager Console within Visual Studio](https://docs.microsoft.com/en-us/nuget/consume-packages/install-use-packages-powershell).
 
 ```bash
-Install-Package Shouldly
+Install-Package Shouldly -IncludePrerelease
 ```
 
 Alternatively if you're using .NET Core then you can install Shouldly via the command line interface with the following command:
 
 ```bash
-dotnet add package Shouldly
+dotnet add package Shouldly --prerelease
 ```
+
+Shouldly 5 is only published as a preview so far, so without the prerelease option both commands install 4.3.0.
 
 
 ## Contributing
@@ -71,11 +73,13 @@ dotnet add package Shouldly
 Contributions to Shouldly are very welcome. For guidance, please see [CONTRIBUTING.md](https://github.com/shouldly/shouldly/blob/master/CONTRIBUTING.md)
 
 
-## Prerequisites for running on build server
+## Running on a build server
 
-Shouldly uses the source code to make its error messages better. Hence, on the build server you will need to have the "full" pdb files available where the tests are being run.
+Failure messages need nothing set up. Since Shouldly 5 the C# compiler supplies the source text that failure messages show, through `CallerArgumentExpression`, so the messages don't depend on PDBs or on the source code being where the tests run. Shouldly 4 read the text from the source code, and needed "full" PDBs to find it.
 
-What is meant by "full" is that when you set up your "release" configuration in Visual Studio and you go to Project Properties &gt; Build &gt; Advanced &gt; Debug, you should set it to "full" rather than "pdb-only".
+A compiler that doesn't supply the text, such as F#'s, leaves the message to start with the value instead.
+
+[`ShouldMatchApproved`](documentation/equality/matchApproved.md) does need the source folders. It reads the `.approved` file from the folder of the test's source file and writes a `.received` file there, even when the test passes. Where those tests run, that folder has to exist and be writable.
 
 
 ## Currently maintained by

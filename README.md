@@ -51,10 +51,12 @@ Alternatively if you're using .NET Core then you can install Shouldly via the co
 dotnet add package Shouldly
 ```
 
-To have `ShouldMatchApproved` display a diff of the expected and actual files, you will need to install the `Shouldly.DiffEngine` package and configure it.
+These install the latest stable release. Shouldly 5 is in preview: to try it, add `-IncludePrerelease` to the first command or `--prerelease` to the second.
+
+In Shouldly 5, to have `ShouldMatchApproved` display a diff of the expected and actual files, you will need to install the `Shouldly.DiffEngine` package and configure it.
 
 ```bash
-Install-Package Shouldly.DiffEngine
+Install-Package Shouldly.DiffEngine -IncludePrerelease
 ```
 
 ```csharp

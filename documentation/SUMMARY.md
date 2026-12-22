@@ -1,7 +1,7 @@
 # Table of contents
 
 * [Overview](README.md)
-* [Contributing](overview.md)
+* [Contributing](https://github.com/shouldly/shouldly/blob/master/CONTRIBUTING.md)
 
 
 ## Documentation
@@ -40,6 +40,7 @@
   * [Unique](documentation/enumerable/unique.md)
   * [SubsetOf](documentation/enumerable/subsetOf.md)
   * [Have](documentation/enumerable/have.md)
+  * [InOrder](documentation/enumerable/inOrder.md)
 * [Dictionary](documentation/dictionary/README.md)
   * [ContainKey](documentation/dictionary/containKey.md)
   * [ContainKeyAndValue](documentation/dictionary/containKeyAndValue.md)

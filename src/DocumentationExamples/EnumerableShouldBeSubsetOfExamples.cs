@@ -24,4 +24,17 @@ public class EnumerableShouldBeSubsetOfExamples
             },
             _testOutputHelper);
     }
+
+    [Fact]
+    public void ShouldBeSupersetOf()
+    {
+        #region ShouldBeSupersetOf
+
+        int[] numbers = [1, 2, 3];
+        int[] required = [2, 3];
+
+        required.ShouldBeSubsetOf(numbers); // numbers contains 2 and 3
+
+        #endregion
+    }
 }
