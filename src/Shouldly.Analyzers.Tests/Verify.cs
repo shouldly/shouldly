@@ -34,8 +34,9 @@ internal static class Verify<TAnalyzer>
     {
         var test = new CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
         {
-            TestCode = code,
-            FixedCode = fixedCode,
+            // This file has CRLF line endings when it is checked out on Windows, and so do the strings in it.
+            TestCode = code.ReplaceLineEndings("\n"),
+            FixedCode = fixedCode.ReplaceLineEndings("\n"),
             CodeActionIndex = codeActionIndex,
             // The references this test project runs with, rather than a set to download.
             ReferenceAssemblies = new("net11.0"),
@@ -102,5 +103,5 @@ internal static class Snippet
         {
             public static Person Person;
         }
-        """;
+        """.ReplaceLineEndings("\n");
 }
