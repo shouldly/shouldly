@@ -32,12 +32,15 @@ public sealed class UnawaitedAssertionCodeFix : CodeFixProvider
 
         // The whole of the discarded expression, which goes on after the assertion if there is a ConfigureAwait.
         ExpressionSyntax discarded = assertion;
-        while (discarded.Parent is MemberAccessExpressionSyntax or InvocationExpressionSyntax or ConditionalAccessExpressionSyntax)
+        while (discarded.Parent is MemberAccessExpressionSyntax or InvocationExpressionSyntax or ConditionalAccessExpressionSyntax
+               or ParenthesizedExpressionSyntax or PostfixUnaryExpressionSyntax)
+        {
             discarded = (ExpressionSyntax)discarded.Parent;
 
-        // Awaiting one of these throws when the value is null, or doesn't compile. SHLDLY0002's fix comes first.
-        if (discarded is ConditionalAccessExpressionSyntax)
-            return;
+            // Awaiting one of these throws when the value is null, or doesn't compile. SHLDLY0002's fix comes first.
+            if (discarded is ConditionalAccessExpressionSyntax)
+                return;
+        }
 
         var function = discarded.Ancestors().FirstOrDefault(node =>
             node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax or AccessorDeclarationSyntax);

@@ -54,6 +54,11 @@ public class UnawaitedAssertionTests
         Verify.FixCode<UnawaitedAssertionCodeFix>(Method(returns, statement), Method(returns, statement));
 
     [Fact]
+    public Task AwaitsWhatConfigureAwaitReturns() => Verify.FixCode<UnawaitedAssertionCodeFix>(
+        Method("async Task", "({|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask)).ConfigureAwait(false);"),
+        Method("async Task", "await (Should.NotThrowAsync(() => Task.CompletedTask)).ConfigureAwait(false);"));
+
+    [Fact]
     public Task FixesOneAfterASpanHasGoneOutOfScope() => Verify.FixCode<UnawaitedAssertionCodeFix>(
         Method("async Task", "{ Span<int> values = stackalloc int[1]; values[0]++; }\n        {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);"),
         Method("async Task", "{ Span<int> values = stackalloc int[1]; values[0]++; }\n        await Should.NotThrowAsync(() => Task.CompletedTask);"));
@@ -61,6 +66,7 @@ public class UnawaitedAssertionTests
     [Theory]
     [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}();")]
     [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}().ConfigureAwait(false);")]
+    [InlineData("({|SHLDLY0003:work?.ShouldNotThrowAsync|}())!.ConfigureAwait(false);")]
     public Task OffersNoFixForANullConditionalChain(string statement)
     {
         var code = Method("async Task", "await Task.Yield(); Func<Task>? work = null;\n        " + statement);
