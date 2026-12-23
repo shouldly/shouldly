@@ -1,0 +1,24 @@
+using Microsoft.CodeAnalysis;
+
+namespace Shouldly.Analyzers;
+
+/// <summary>
+/// The rules, numbered on from SHLDLY0001, the LangVersion warning in Shouldly.targets.
+/// </summary>
+/// <remarks>
+/// A rule belongs here only if the assertion it reports can't do its job, never because there is another way to write
+/// it. A rule added after 5.0 starts as <see cref="DiagnosticSeverity.Info"/> and becomes a warning only in a major
+/// version. See docs/adr/0002-analyzers-in-the-main-package.md.
+/// </remarks>
+internal static class Rules
+{
+    public static readonly DiagnosticDescriptor SkippedByNullConditional = Create(
+        "SHLDLY0002",
+        "An assertion after a null-conditional operator can be skipped",
+        "'{0}' is skipped when '{1}' is null, and the test passes. Check it with 'ShouldNotBeNull' first, or put everything before '.{0}' in parentheses.",
+        DiagnosticSeverity.Error);
+
+    private static DiagnosticDescriptor Create(string id, string title, string message, DiagnosticSeverity severity) =>
+        new(id, title, message, "Usage", severity, isEnabledByDefault: true,
+            helpLinkUri: $"https://docs.shouldly.org/documentation/analyzers/{id.ToLowerInvariant()}");
+}

@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <ProjectReference Include="..\Shouldly.Analyzers\Shouldly.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="DotNet.ReproducibleBuilds">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>

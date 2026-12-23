@@ -15,6 +15,19 @@
     </Target>
 
     <!--
+        DisableShouldlyAnalyzers turns every Shouldly analyzer off, for a project or, from a Directory.Build.props, for
+        a whole solution. ExcludeAssets="analyzers" on the PackageReference has no effect: the SDK passes a package's
+        analyzers to the compiler regardless.
+    -->
+    <Target Name="_ShouldlyRemoveAnalyzers"
+            BeforeTargets="CoreCompile"
+            Condition=" '$(DisableShouldlyAnalyzers)' == 'true' ">
+        <ItemGroup>
+            <Analyzer Remove="@(Analyzer)" Condition=" '%(Filename)' == 'Shouldly.Analyzers' OR '%(Filename)' == 'Shouldly.Analyzers.CodeFixes' " />
+        </ItemGroup>
+    </Target>
+
+    <!--
         On net8.0+ Shouldly relies on CallerArgumentExpression (C# 10) to capture the caller's
         source expression. With an older LangVersion the compiler will not emit the expression
         text, so assertion failure messages fall back to a formatted value instead. Warn the

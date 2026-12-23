@@ -1,0 +1,150 @@
+using System.Collections.Immutable;
+using System.Composition;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Shouldly.Analyzers;
+
+/// <summary>
+/// Fixes SHLDLY0002, <c>person?.Name.ShouldBe("Homer")</c>, with either
+/// <c>person.ShouldNotBeNull().Name.ShouldBe("Homer")</c> or <c>(person?.Name).ShouldBe("Homer")</c>.
+/// </summary>
+[ExportCodeFixProvider(LanguageNames.CSharp), Shared]
+public sealed class SkippedAssertionCodeFix : CodeFixProvider
+{
+    private const string AssertNotNullTitle = "Assert that the value is not null first";
+    private const string AlwaysAssertTitle = "Run the assertion when the value is null too";
+
+    /// <inheritdoc />
+    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(Rules.SkippedByNullConditional.Id);
+
+    /// <inheritdoc />
+    public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+
+    /// <inheritdoc />
+    public override async Task RegisterCodeFixesAsync(CodeFixContext context)
+    {
+        var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+        if (root is null || model is null || AssertionCall.Find(root, context.Span) is not { } assertion)
+            return;
+
+        var accesses = NullConditionalChain.Around(assertion);
+        if (accesses.Count == 0)
+            return;
+
+        var assertNotNull = AssertNotNull(accesses, assertion, model, context.CancellationToken);
+        Register(AssertNotNullTitle, assertNotNull);
+
+        // The two are the same for person?.ShouldNotBeNull().
+        if (AlwaysAssert(accesses, assertion, model) is { } alwaysAssert && !alwaysAssert.IsEquivalentTo(assertNotNull))
+            Register(AlwaysAssertTitle, alwaysAssert);
+
+        void Register(string title, ExpressionSyntax replacement) => context.RegisterCodeFix(
+            CodeAction.Create(
+                title,
+                _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(accesses[0], replacement.WithTriviaFrom(accesses[0])))),
+                equivalenceKey: title),
+            context.Diagnostics);
+    }
+
+    /// <summary>
+    /// <c>a?.B?.C.ShouldBe(1)</c> to <c>a.ShouldNotBeNull().B.ShouldNotBeNull().C.ShouldBe(1)</c>, without the
+    /// <c>ShouldNotBeNull</c> for a value that is known not to be null, or when that is the assertion itself.
+    /// </summary>
+    private static ExpressionSyntax AssertNotNull(
+        List<ConditionalAccessExpressionSyntax> accesses,
+        InvocationExpressionSyntax assertion,
+        SemanticModel model,
+        CancellationToken cancellationToken)
+    {
+        var isShouldNotBeNull = assertion.Expression is MemberBindingExpressionSyntax { Name.Identifier.ValueText: "ShouldNotBeNull" };
+
+        // Decided up front, because the model only knows the nodes of the original tree.
+        var asserts = accesses.ConvertAll(access =>
+            !SkippedAssertionAnalyzer.IsNeverNull(access.Expression, model, cancellationToken)
+            && !(isShouldNotBeNull && access == accesses[accesses.Count - 1]));
+
+        // Each access is the whole of what follows the one before it, so rewriting one leaves the next at the top.
+        ExpressionSyntax rewritten = accesses[0];
+        foreach (var assert in asserts)
+        {
+            var access = (ConditionalAccessExpressionSyntax)rewritten;
+            var value = access.Expression;
+            if (assert)
+            {
+                value = SyntaxFactory.InvocationExpression(
+                        SyntaxFactory.MemberAccessExpression(
+                            SyntaxKind.SimpleMemberAccessExpression,
+                            value.WithoutTrailingTrivia(),
+                            SyntaxFactory.IdentifierName("ShouldNotBeNull")))
+                    .WithTrailingTrivia(value.GetTrailingTrivia());
+            }
+
+            rewritten = ApplyTo(value, access);
+        }
+
+        return rewritten;
+    }
+
+    /// <summary>
+    /// <c>a?.B?.C.ShouldBe(1)</c> to <c>(a?.B?.C).ShouldBe(1)</c>, and <c>a?.ShouldBe(1)</c> to <c>a.ShouldBe(1)</c>.
+    /// Null when that doesn't compile: there is no <c>ShouldBePositive</c> for an <c>int?</c>.
+    /// </summary>
+    private static ExpressionSyntax? AlwaysAssert(
+        List<ConditionalAccessExpressionSyntax> accesses,
+        InvocationExpressionSyntax assertion,
+        SemanticModel model)
+    {
+        var last = accesses[accesses.Count - 1];
+        ExpressionSyntax rewritten, call;
+        if (assertion.Expression is MemberAccessExpressionSyntax { Expression: var checkedPart })
+        {
+            var value = Parenthesize(accesses[0].ReplaceNode(last.WhenNotNull, checkedPart.WithoutTrailingTrivia()))
+                .WithTrailingTrivia(checkedPart.GetTrailingTrivia());
+            rewritten = last.WhenNotNull.ReplaceNode(checkedPart, value);
+            call = assertion.ReplaceNode(checkedPart, value);
+        }
+        else
+        {
+            var value = accesses.Count == 1
+                ? last.Expression
+                : Parenthesize(accesses[0].ReplaceNode(last, last.Expression.WithoutTrailingTrivia())).WithTrailingTrivia(last.Expression.GetTrailingTrivia());
+            rewritten = ApplyTo(value, last);
+            call = (ExpressionSyntax)ApplyTo(value, last.WithWhenNotNull(assertion));
+        }
+
+        return model.GetSpeculativeSymbolInfo(assertion.SpanStart, call, SpeculativeBindingOption.BindAsExpression).Symbol is null
+            ? null
+            : rewritten;
+    }
+
+    private static ParenthesizedExpressionSyntax Parenthesize(ExpressionSyntax expression) =>
+        SyntaxFactory.ParenthesizedExpression(expression.WithoutLeadingTrivia());
+
+    /// <summary>
+    /// What follows the <c>?</c> of an access, applied to a value without it: <c>value.B.C</c> for <c>a?.B.C</c>.
+    /// </summary>
+    private static ExpressionSyntax ApplyTo(ExpressionSyntax value, ConditionalAccessExpressionSyntax access)
+    {
+        var binding = access.WhenNotNull;
+        while (NullConditionalChain.Receiver(binding) is { } receiver)
+            binding = receiver;
+
+        // Keeps the line break in front of a ?. that starts a line.
+        var trivia = access.OperatorToken.LeadingTrivia;
+        ExpressionSyntax applied = binding switch
+        {
+            MemberBindingExpressionSyntax member => SyntaxFactory.MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression, value, member.OperatorToken.WithLeadingTrivia(trivia), member.Name),
+            ElementBindingExpressionSyntax element => SyntaxFactory.ElementAccessExpression(
+                value, element.ArgumentList.WithLeadingTrivia(trivia)),
+            _ => throw new InvalidOperationException($"Unexpected {binding.Kind()} after a null-conditional operator.")
+        };
+
+        return access.WhenNotNull.ReplaceNode(binding, applied.WithTrailingTrivia(binding.GetTrailingTrivia()));
+    }
+}

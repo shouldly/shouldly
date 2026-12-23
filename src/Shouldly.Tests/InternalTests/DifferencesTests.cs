@@ -158,12 +158,12 @@ public class DifferencesTests
     [Fact]
     public void NamesTheStepOfShouldlysRulesThatComparedThem()
     {
-        Default(new[] { 1 }, new[] { 2 }).Step?.Kind.ShouldBe(EqualityStepKind.Sequence);
-        Default(new HashSet<int> { 1 }, new HashSet<int> { 2 }).Step?.Kind.ShouldBe(EqualityStepKind.UnorderedCollection);
-        Default((1, 2), (1, 3)).Step?.Kind.ShouldBe(EqualityStepKind.Tuple);
-        Default("a", "b").Step?.Kind.ShouldBe(EqualityStepKind.String);
-        Default(1, 2L).Step?.Kind.ShouldBe(EqualityStepKind.Number);
-        Default(new Uri("http://a"), new Uri("http://b")).Step?.Kind.ShouldBe(EqualityStepKind.OwnEquality);
+        Default(new[] { 1 }, new[] { 2 }).Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.Sequence);
+        Default(new HashSet<int> { 1 }, new HashSet<int> { 2 }).Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.UnorderedCollection);
+        Default((1, 2), (1, 3)).Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.Tuple);
+        Default("a", "b").Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.String);
+        Default(1, 2L).Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.Number);
+        Default(new Uri("http://a"), new Uri("http://b")).Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.OwnEquality);
 
         var rule = Default(new IdBag(1, 1), new IdBag(2, 1)).Step.ShouldNotBeNull();
         rule.Kind.ShouldBe(EqualityStepKind.Rule);
@@ -181,7 +181,7 @@ public class DifferencesTests
     public void LeavesRulesOutWhenACallersComparerComparedTheElements()
     {
         Equality.OfSequences(Equality.Using<int>(new NeverEqual<int>())).DifferencesBetween(new IdBag(1, 1), new IdBag(1, 1))
-            .Step?.Kind.ShouldBe(EqualityStepKind.Sequence);
+            .Step.ShouldNotBeNull().Kind.ShouldBe(EqualityStepKind.Sequence);
     }
 
     private static Differences Between(IEnumerable<int> actual, IEnumerable<int> expected) =>

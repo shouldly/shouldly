@@ -51,6 +51,8 @@
 * [CompleteIn](documentation/completeIn.md)
 * [CompletedSuccessfully](documentation/completedSuccessfully.md)
 * [DynamicShould](documentation/dynamicShould.md)
+* [Analyzers](documentation/analyzers/README.md)
+  * [SHLDLY0002](documentation/analyzers/shldly0002.md)
 * [Writing Custom Assertions](documentation/extending.md)
 * [Upgrade 3 to 4](documentation/upgrade/3to4.md)
 * [Upgrade 4 to 5](documentation/upgrade/4to5.md)
