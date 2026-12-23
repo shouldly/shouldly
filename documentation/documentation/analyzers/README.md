@@ -11,6 +11,7 @@ They don't report code that works but could be written another way. How you writ
 | [SHLDLY0004](shldly0004.md) | Warning | An assertion on a task rather than its result |
 | [SHLDLY0005](shldly0005.md) | Warning | A `ValueTask` or other work that is returned to `NotThrow` or `CompleteIn`, but never awaited or run |
 | [SHLDLY0006](shldly0006.md) | Warning | An argument that isn't part of the check |
+| [SHLDLY0007](shldly0007.md) | Warning | A condition that can't fail `ShouldSatisfy` |
 
 `SHLDLY0001` isn't an analyzer. It is a build warning that your `LangVersion` is too old for Shouldly to show the asserted expression in its messages.
 

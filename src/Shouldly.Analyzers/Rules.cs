@@ -42,6 +42,12 @@ internal static class Rules
         "'{0}' doesn't check {1}. It is used as the name of the value under test in the failure message.",
         DiagnosticSeverity.Warning);
 
+    public static readonly DiagnosticDescriptor ConditionCannotFail = Create(
+        "SHLDLY0007",
+        "The condition can't fail the assertion",
+        "{0}",
+        DiagnosticSeverity.Warning);
+
     private static DiagnosticDescriptor Create(string id, string title, string message, DiagnosticSeverity severity) =>
         new(id, title, message, "Usage", severity, isEnabledByDefault: true,
             helpLinkUri: $"https://docs.shouldly.org/documentation/analyzers/{id.ToLowerInvariant()}");
