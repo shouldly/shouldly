@@ -75,7 +75,7 @@ Contributions to Shouldly are very welcome. For guidance, please see [CONTRIBUTI
 
 ## Running on a build server
 
-Failure messages need nothing set up. Since Shouldly 5 the C# compiler supplies the source text that failure messages show, through `CallerArgumentExpression`, so the messages don't depend on PDBs or on the source code being where the tests run. Shouldly 4 read the text from the source code, and needed "full" PDBs to find it.
+Failure messages need nothing set up. Since Shouldly 5 the C# compiler supplies the source text that failure messages show, through `CallerArgumentExpression`, so the messages don't depend on PDBs or on the source code being where the tests run. Shouldly 4 read the text from the source file at run time. It needed the test assembly's debug symbols (a PDB, in any format the runtime can read) to map the calling stack frame to a file and line, and the source file had to exist at that path.
 
 A compiler that doesn't supply the text, such as F#'s, leaves the message to start with the value instead.
 
