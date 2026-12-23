@@ -10,6 +10,7 @@ They don't report code that works but could be written another way. How you writ
 | [SHLDLY0003](shldly0003.md) | Error | An async assertion that is not awaited |
 | [SHLDLY0004](shldly0004.md) | Warning | An assertion on a task rather than its result |
 | [SHLDLY0005](shldly0005.md) | Warning | A `ValueTask` or other work that is returned to `NotThrow` or `CompleteIn`, but never awaited or run |
+| [SHLDLY0006](shldly0006.md) | Warning | An argument that isn't part of the check |
 
 `SHLDLY0001` isn't an analyzer. It is a build warning that your `LangVersion` is too old for Shouldly to show the asserted expression in its messages.
 

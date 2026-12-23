@@ -36,6 +36,12 @@ internal static class Rules
         "'{0}' doesn't {1} the {2} this returns, so it misses anything that goes wrong there. {3}.",
         DiagnosticSeverity.Warning);
 
+    public static readonly DiagnosticDescriptor StrayArgument = Create(
+        "SHLDLY0006",
+        "The argument is not part of the check",
+        "'{0}' doesn't check {1}. It is used as the name of the value under test in the failure message.",
+        DiagnosticSeverity.Warning);
+
     private static DiagnosticDescriptor Create(string id, string title, string message, DiagnosticSeverity severity) =>
         new(id, title, message, "Usage", severity, isEnabledByDefault: true,
             helpLinkUri: $"https://docs.shouldly.org/documentation/analyzers/{id.ToLowerInvariant()}");

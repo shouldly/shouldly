@@ -23,6 +23,8 @@ public class SpanMessageParity
     static readonly float[] Floats = [1f, 2f];
     static readonly string[] MixedCase = ["a", "A"];
 
+    // "target" stands in for the expression that is captured, so that the three messages name the same one.
+#pragma warning disable SHLDLY0006
     static readonly ParityCase[] Cases =
     [
         For("ShouldContain(value)", Numbers,
@@ -118,6 +120,7 @@ public class SpanMessageParity
             _ => _.ShouldBeOfTypes([typeof(int), typeof(int)], "context", "target"),
             _ => _.ShouldBeOfTypes([typeof(int), typeof(int)], "context", "target")),
     ];
+#pragma warning restore SHLDLY0006
 
     public static TheoryData<string> Assertions => [.. Cases.Select(_ => _.Assertion)];
 
