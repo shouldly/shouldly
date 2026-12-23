@@ -58,7 +58,7 @@ internal static class Verify<TAnalyzer>
         test.SolutionTransforms.Add((solution, project) => solution
             .WithProjectParseOptions(project, new CSharpParseOptions(LanguageVersion.CSharp13))
             .WithProjectCompilationOptions(project, new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)));
+                OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable)));
 
         await test.RunAsync(TestContext.Current.CancellationToken);
         return test.FixesOffered;

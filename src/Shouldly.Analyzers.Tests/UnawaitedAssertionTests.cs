@@ -45,8 +45,18 @@ public class UnawaitedAssertionTests
     [Theory]
     [InlineData("void", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
     [InlineData("async Task", "await Task.Yield(); Action check = () => {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
+    [InlineData("async Task", "lock (this) { {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask); }")]
+    [InlineData("async Task", "unsafe { {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask); }")]
+    [InlineData("unsafe async Task", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
+    [InlineData("async Task", "Span<int> values = stackalloc int[1]; {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask); values[0]++;")]
+    [InlineData("async Task", "var values = new int[1]; ref var first = ref values[0]; {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask); first++;")]
     public Task OffersNoFixWhereAwaitIsNotAllowed(string returns, string statement) =>
         Verify.FixCode<UnawaitedAssertionCodeFix>(Method(returns, statement), Method(returns, statement));
+
+    [Fact]
+    public Task FixesOneAfterASpanHasGoneOutOfScope() => Verify.FixCode<UnawaitedAssertionCodeFix>(
+        Method("async Task", "{ Span<int> values = stackalloc int[1]; values[0]++; }\n        {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);"),
+        Method("async Task", "{ Span<int> values = stackalloc int[1]; values[0]++; }\n        await Should.NotThrowAsync(() => Task.CompletedTask);"));
 
     [Theory]
     [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}();")]

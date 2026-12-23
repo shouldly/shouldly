@@ -41,7 +41,12 @@ public sealed class UnawaitedAssertionCodeFix : CodeFixProvider
 
         var function = discarded.Ancestors().FirstOrDefault(node =>
             node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax or AccessorDeclarationSyntax);
-        if (function is null || !CanAwait(function) || discarded.Ancestors().TakeWhile(node => node != function).Any(node => node is LockStatementSyntax))
+        if (function is null || !CanAwait(function) || IsUnsafe(discarded) || discarded.Ancestors().TakeWhile(node => node != function).Any(node => node is LockStatementSyntax))
+            return;
+
+        // A span or a ref can't be used on both sides of an await. This doesn't look at whether it is used again.
+        var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+        if (model is null || model.LookupSymbols(discarded.SpanStart).OfType<ILocalSymbol>().Any(local => local.IsRef || local.Type.IsRefLikeType))
             return;
 
         context.RegisterCodeFix(
@@ -53,6 +58,14 @@ public sealed class UnawaitedAssertionCodeFix : CodeFixProvider
                 equivalenceKey: Title),
             context.Diagnostics);
     }
+
+    private static bool IsUnsafe(SyntaxNode node) => node.Ancestors().Any(ancestor => ancestor switch
+    {
+        UnsafeStatementSyntax => true,
+        LocalFunctionStatementSyntax local => local.Modifiers.Any(SyntaxKind.UnsafeKeyword),
+        MemberDeclarationSyntax member => member.Modifiers.Any(SyntaxKind.UnsafeKeyword),
+        _ => false
+    });
 
     private static bool CanAwait(SyntaxNode function) => function switch
     {
