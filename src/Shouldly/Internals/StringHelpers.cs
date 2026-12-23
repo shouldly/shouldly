@@ -84,9 +84,23 @@ static class StringHelpers
 
         var toString = value.ToString();
         if (toString == objectType.FullName)
-            return $"{value} ({value.GetHashCode():D6})";
+            return WithHashCode(toString, value);
 
         return toString; // ToString() may return null.
+    }
+
+    // The hash code tells apart objects that don't override ToString. When GetHashCode throws, the type name has to
+    // do: the exception would otherwise replace the assertion's own failure.
+    private static string? WithHashCode(string? typeName, object value)
+    {
+        try
+        {
+            return $"{typeName} ({value.GetHashCode():D6})";
+        }
+        catch (Exception)
+        {
+            return typeName;
+        }
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2070",
