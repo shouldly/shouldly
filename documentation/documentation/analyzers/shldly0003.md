@@ -1,6 +1,6 @@
 # SHLDLY0003: An async assertion is not awaited
 
-**Severity:** error. **Code fix:** yes, in a test or an async method.
+**Severity:** error. **Code fix:** yes, in a method that is already async.
 
 ```csharp
 [Fact]
@@ -14,7 +14,7 @@ public void RejectsAnUnknownUser()
 
 ## How to fix it
 
-Await the assertion, in a test that returns a `Task`:
+Await the assertion, and make the test return a `Task`:
 
 ```csharp
 [Fact]

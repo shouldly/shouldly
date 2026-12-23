@@ -33,58 +33,43 @@ public class UnawaitedAssertionTests
     public Task IgnoresOneThatIsReadOrNotAsync(string statement) => Verify.Statements(statement);
 
     [Fact]
-    public Task FixesATestThatReturnsVoid() => Verify.FixCode<UnawaitedAssertionCodeFix>(
-        Test("[Fact]\n    public void Test()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);"),
-        Test("[Fact]\n    public async Task Test()", "await Should.NotThrowAsync(() => Task.CompletedTask);"));
+    public Task FixesEveryAssertionInAnAsyncMethod() => Verify.FixCode<UnawaitedAssertionCodeFix>(
+        Method("async Task", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);\n        {|SHLDLY0003:Should.ThrowAsync<Exception>|}(() => Task.CompletedTask);"),
+        Method("async Task", "await Should.NotThrowAsync(() => Task.CompletedTask);\n        await Should.ThrowAsync<Exception>(() => Task.CompletedTask);"));
 
     [Fact]
-    public Task FixesATestWithAnAttributeDerivedFromAKnownOne() => Verify.FixCode<UnawaitedAssertionCodeFix>(
-        Test("[WindowsOnly]\n    public void Test()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);"),
-        Test("[WindowsOnly]\n    public async Task Test()", "await Should.NotThrowAsync(() => Task.CompletedTask);"));
-
-    [Fact]
-    public Task FixesEveryAssertionInATest() => Verify.FixCode<UnawaitedAssertionCodeFix>(
-        Test("[Fact]\n    public void Test()",
-            "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);\n        {|SHLDLY0003:Should.ThrowAsync<Exception>|}(() => Task.CompletedTask);"),
-        Test("[Fact]\n    public async Task Test()",
-            "await Should.NotThrowAsync(() => Task.CompletedTask);\n        await Should.ThrowAsync<Exception>(() => Task.CompletedTask);"));
-
-    [Fact]
-    public Task FixesAnAsyncTest() => Verify.FixCode<UnawaitedAssertionCodeFix>(
-        Test("public async Task Test()", "await Task.Yield();\n#pragma warning disable CS4014\n        {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);"),
-        Test("public async Task Test()", "await Task.Yield();\n#pragma warning disable CS4014\n        await Should.NotThrowAsync(() => Task.CompletedTask);"));
+    public Task FixesAnAsyncLambda() => Verify.FixCode<UnawaitedAssertionCodeFix>(
+        Method("void", "Func<Task> check = async () => { {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask); };"),
+        Method("void", "Func<Task> check = async () => { await Should.NotThrowAsync(() => Task.CompletedTask); };"));
 
     [Theory]
-    [InlineData("private void Helper()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
-    [InlineData("[System.Diagnostics.Conditional(\"DEBUG\")]\n    private void Helper()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
-    [InlineData("[Fact]\n    public void Test()", "Action check = () => {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
-    public Task OffersNoFixWhereCallersWouldNotAwait(string signature, string statement) =>
-        Verify.FixCode<UnawaitedAssertionCodeFix>(Test(signature, statement), Test(signature, statement));
+    [InlineData("void", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
+    [InlineData("async Task", "await Task.Yield(); Action check = () => {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
+    public Task OffersNoFixWhereAwaitIsNotAllowed(string returns, string statement) =>
+        Verify.FixCode<UnawaitedAssertionCodeFix>(Method(returns, statement), Method(returns, statement));
 
     [Theory]
     [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}();")]
     [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}().ConfigureAwait(false);")]
     public Task OffersNoFixForANullConditionalChain(string statement)
     {
-        var code = Test("[Fact]\n    public void Test()", "Func<Task>? work = null;\n        " + statement);
+        var code = Method("async Task", "await Task.Yield(); Func<Task>? work = null;\n        " + statement);
         return Verify.FixCode<UnawaitedAssertionCodeFix>(code, code);
     }
 
     private static string InVoidMethod(string statement) =>
         Snippet.Around(statement).Replace("public async Task Test(", "public void Test(").Replace("        await Task.Yield();\n", "");
 
-    private static string Test(string signature, string statements) =>
+    private static string Method(string returns, string statements) =>
         $$"""
+        #pragma warning disable CS1998, CS4014
         using System;
         using System.Threading.Tasks;
         using Shouldly;
 
-        public class FactAttribute : Attribute { }
-        public class WindowsOnlyAttribute : FactAttribute { }
-
         public class Tests
         {
-            {{signature}}
+            public {{returns}} Test()
             {
                 {{statements}}
             }
