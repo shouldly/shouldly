@@ -8,3 +8,4 @@ Rule ID | Category | Severity | Notes
 SHLDLY0002 | Usage | Error | An assertion after a null-conditional operator can be skipped
 SHLDLY0003 | Usage | Error | An async assertion is not awaited
 SHLDLY0004 | Usage | Warning | The assertion checks the task, not its result
+SHLDLY0005 | Usage | Warning | The returned work is never awaited or run

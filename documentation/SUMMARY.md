@@ -55,6 +55,7 @@
   * [SHLDLY0002](documentation/analyzers/shldly0002.md)
   * [SHLDLY0003](documentation/analyzers/shldly0003.md)
   * [SHLDLY0004](documentation/analyzers/shldly0004.md)
+  * [SHLDLY0005](documentation/analyzers/shldly0005.md)
 * [Writing Custom Assertions](documentation/extending.md)
 * [Upgrade 3 to 4](documentation/upgrade/3to4.md)
 * [Upgrade 4 to 5](documentation/upgrade/4to5.md)

@@ -30,6 +30,12 @@ internal static class Rules
         "'{0}' checks the {1}, not its result. Await it first.",
         DiagnosticSeverity.Warning);
 
+    public static readonly DiagnosticDescriptor NeverRuns = Create(
+        "SHLDLY0005",
+        "The returned work is never awaited or run",
+        "'{0}' doesn't {1} the {2} this returns, so it misses anything that goes wrong there. {3}.",
+        DiagnosticSeverity.Warning);
+
     private static DiagnosticDescriptor Create(string id, string title, string message, DiagnosticSeverity severity) =>
         new(id, title, message, "Usage", severity, isEnabledByDefault: true,
             helpLinkUri: $"https://docs.shouldly.org/documentation/analyzers/{id.ToLowerInvariant()}");
