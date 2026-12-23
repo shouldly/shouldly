@@ -1,0 +1,28 @@
+namespace Shouldly.Analyzers.Tests;
+
+using Verify = Verify<AssertionOnTaskAnalyzer>;
+
+public class AssertionOnTaskTests
+{
+    [Theory]
+    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeNull|}();")]
+    [InlineData("var found = await {|SHLDLY0004:service.FindAsync().ShouldNotBeNull|}();")]
+    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBe|}(null);")]
+    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeOfType<Person>|}();")]
+    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeAssignableTo<Person>|}();")]
+    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeSameAs|}(known);")]
+    [InlineData("{|SHLDLY0004:service.CountAsync().ShouldNotBeOfType<int>|}();")]
+    [InlineData("var found = service.FindAsync(); {|SHLDLY0004:found.ShouldNotBeNull|}();")]
+    public Task ReportsAnAssertionATaskAlwaysPasses(string statement) => Verify.Statements(WithoutCS4014(statement));
+
+    [Theory]
+    [InlineData("(await service.FindAsync()).ShouldNotBeNull();")]
+    [InlineData("service.Running.ShouldNotBeNull();")]
+    [InlineData("var saving = service.SaveAsync(); saving.ShouldNotBeNull(); await saving;")]
+    [InlineData("service.FindAsync().ShouldNotBeSameAs(service.FindAsync());")]
+    [InlineData("service.SaveAsync().ShouldBeOfType<Task>();")]
+    [InlineData("known.ShouldNotBeNull();")]
+    public Task IgnoresAnAssertionThatIsAboutTheTask(string statement) => Verify.Statements(WithoutCS4014(statement));
+
+    private static string WithoutCS4014(string statement) => "#pragma warning disable CS4014\n" + statement;
+}

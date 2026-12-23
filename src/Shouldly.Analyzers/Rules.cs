@@ -24,6 +24,12 @@ internal static class Rules
         "'{0}' is not awaited, so the test doesn't see it fail. Await the task it returns.",
         DiagnosticSeverity.Error);
 
+    public static readonly DiagnosticDescriptor AssertsOnTask = Create(
+        "SHLDLY0004",
+        "The assertion checks the task, not its result",
+        "'{0}' checks the {1}, not its result. Await it first.",
+        DiagnosticSeverity.Warning);
+
     private static DiagnosticDescriptor Create(string id, string title, string message, DiagnosticSeverity severity) =>
         new(id, title, message, "Usage", severity, isEnabledByDefault: true,
             helpLinkUri: $"https://docs.shouldly.org/documentation/analyzers/{id.ToLowerInvariant()}");
