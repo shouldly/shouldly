@@ -13,7 +13,8 @@ public sealed class ConditionCannotFailAnalyzer() : AssertionAnalyzer(Rules.Cond
 {
     private protected override void Analyze(AssertionCall call)
     {
-        if (!call.Method.Parameters.Any(parameter => TakesVoidDelegate(parameter.Type)))
+        // The definition's parameters: ShouldNotBeNull takes an Action when it is given one, but doesn't call it.
+        if (!call.Method.OriginalDefinition.Parameters.Any(parameter => TakesVoidDelegate(parameter.Type)))
             return;
 
         // Read from the syntax, because Roslyn 4.8 has no operation for a collection expression.

@@ -20,6 +20,7 @@ public class ConditionCannotFailTests
     [InlineData("""known.ShouldSatisfy([p => { names.Remove("a"); names.ShouldBeEmpty(); }]);""")]
     [InlineData("""known.ShouldSatisfy([p => names.ForEach(name => name.Equals("a"))]);""")]
     [InlineData("""Should.NotThrow(() => names.Contains("a"));""")]
+    [InlineData("""ShouldBeNullExtensions.ShouldNotBeNull(new Action[] { async () => await service.SaveAsync() });""")]
     [InlineData("""Should.NotThrow(async () => await service.SaveAsync());""")]
     public Task IgnoresOneThatCan(string statement) => Verify.Statements(statement);
 }

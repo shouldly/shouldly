@@ -19,6 +19,6 @@ Await the task first. The parentheses matter: `await repository.FindAsync(1).Sho
 ## What it doesn't report
 
 - A task in a property or field, such as `BackgroundService.ExecuteTask`, which can be null.
-- A task that the test also awaits or uses in some other way.
+- A task in a local variable that the test also awaits, or uses in some other way.
 - A comparison of two tasks.
 - Assertions that fail when they are given a task, such as `ShouldBeNull`.

@@ -80,6 +80,28 @@ public class SkippedAssertionTests
     [Theory]
     [InlineData("""{|SHLDLY0002:number?.ShouldBePositive|}();""", """number.ShouldNotBeNull().ShouldBePositive();""")]
     [InlineData("""{|SHLDLY0002:person?.ShouldNotBeNull|}();""", """person.ShouldNotBeNull();""")]
-    public async Task OffersOneFixWhenTheOtherIsTheSameOrDoesNotCompile(string statement, string expected) =>
-        await Should.ThrowAsync<Exception>(() => Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1));
+    public Task OffersOneFixWhenTheOtherIsTheSameOrDoesNotCompile(string statement, string expected) =>
+        Verify.OnlyFix<SkippedAssertionCodeFix>(Snippet.Around(statement), Snippet.Around(expected));
+
+    [Fact]
+    public Task FixKeepsUnwrappingANullableStructThatIsKnownToHaveAValue() => Verify.Fix<SkippedAssertionCodeFix>(
+        """Box? box = new Box(); box.ShouldNotBeNull(); {|SHLDLY0002:box?.Content?.Name.ShouldBe|}("x");""",
+        """Box? box = new Box(); box.ShouldNotBeNull(); box.ShouldNotBeNull().Content.ShouldNotBeNull().Name.ShouldBe("x");""");
+
+    [Fact]
+    public Task OffersNoFixThatBindsToAnotherLibrarysAssertion()
+    {
+        return Verify.OnlyFix<SkippedAssertionCodeFix>(
+            WithOtherAssertion("""{|SHLDLY0002:number?.ShouldBePositive|}();"""),
+            WithOtherAssertion("""number.ShouldNotBeNull().ShouldBePositive();"""));
+
+        static string WithOtherAssertion(string statement) => Snippet.Around(statement) +
+            """
+
+            public static class OtherAssertions
+            {
+                public static void ShouldBePositive(this int? actual) { }
+            }
+            """;
+    }
 }

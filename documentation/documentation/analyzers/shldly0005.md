@@ -30,4 +30,6 @@ Should.NotThrow(handler);
 ## What it doesn't report
 
 - `Should.Throw`, which fails if the exception isn't thrown straight away.
+- Work that a lambda starts in a block and doesn't return, as in `() => { cache.SaveAsync(item); }`. It is still never awaited, so return it from an async lambda in the same way.
+- An object that can be enumerated asynchronously but is more than that, such as an Entity Framework `DbSet<T>`. Only a delegate whose return type is `IAsyncEnumerable<T>` itself is reported.
 - `NotThrow` when you use what it returns, as in `await Should.NotThrow(() => cache.SaveAsync(item))`.

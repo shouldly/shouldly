@@ -11,6 +11,7 @@ public class UnawaitedAssertionTests
     [InlineData("{|SHLDLY0003:known.Work.ShouldNotThrowAsync|}();")]
     [InlineData("{|SHLDLY0003:person?.Work.ShouldNotThrowAsync|}();")]
     [InlineData("{|SHLDLY0003:Should.NotThrowAsync|}(() => service.SaveAsync()).ConfigureAwait(false);")]
+    [InlineData("{|SHLDLY0003:known?.Work.ShouldNotThrowAsync|}().ConfigureAwait(false);")]
     [InlineData("Should.Satisfy([() => {|SHLDLY0003:Should.NotThrowAsync|}(() => service.SaveAsync())]);")]
     public Task ReportsATaskNothingReads(string statement) => Verify.Code(InVoidMethod(statement));
 
@@ -37,6 +38,11 @@ public class UnawaitedAssertionTests
         Test("[Fact]\n    public async Task Test()", "await Should.NotThrowAsync(() => Task.CompletedTask);"));
 
     [Fact]
+    public Task FixesATestWithAnAttributeDerivedFromAKnownOne() => Verify.FixCode<UnawaitedAssertionCodeFix>(
+        Test("[WindowsOnly]\n    public void Test()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);"),
+        Test("[WindowsOnly]\n    public async Task Test()", "await Should.NotThrowAsync(() => Task.CompletedTask);"));
+
+    [Fact]
     public Task FixesEveryAssertionInATest() => Verify.FixCode<UnawaitedAssertionCodeFix>(
         Test("[Fact]\n    public void Test()",
             "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);\n        {|SHLDLY0003:Should.ThrowAsync<Exception>|}(() => Task.CompletedTask);"),
@@ -50,6 +56,7 @@ public class UnawaitedAssertionTests
 
     [Theory]
     [InlineData("private void Helper()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
+    [InlineData("[System.Diagnostics.Conditional(\"DEBUG\")]\n    private void Helper()", "{|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
     [InlineData("[Fact]\n    public void Test()", "Action check = () => {|SHLDLY0003:Should.NotThrowAsync|}(() => Task.CompletedTask);")]
     public Task OffersNoFixWhereCallersWouldNotAwait(string signature, string statement) =>
         Verify.FixCode<UnawaitedAssertionCodeFix>(Test(signature, statement), Test(signature, statement));
@@ -64,6 +71,7 @@ public class UnawaitedAssertionTests
         using Shouldly;
 
         public class FactAttribute : Attribute { }
+        public class WindowsOnlyAttribute : FactAttribute { }
 
         public class Tests
         {

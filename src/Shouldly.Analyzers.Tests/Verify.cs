@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
@@ -29,10 +31,20 @@ internal static class Verify<TAnalyzer>
         where TCodeFix : CodeFixProvider, new() =>
         Run<TCodeFix>(code, fixedCode, codeActionIndex);
 
-    private static Task Run<TCodeFix>(string code, string fixedCode, int codeActionIndex)
+    /// <summary>
+    /// Applies the only fix there is. Fails if more than one is offered.
+    /// </summary>
+    public static async Task OnlyFix<TCodeFix>(string code, string fixedCode)
+        where TCodeFix : CodeFixProvider, new() =>
+        (await Run<TCodeFix>(code, fixedCode, codeActionIndex: 0)).ShouldBe(1);
+
+    /// <summary>
+    /// Returns the most fixes that were offered at once.
+    /// </summary>
+    private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex)
         where TCodeFix : CodeFixProvider, new()
     {
-        var test = new CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
+        var test = new Test<TCodeFix>
         {
             // This file has CRLF line endings when it is checked out on Windows, and so do the strings in it.
             TestCode = code.ReplaceLineEndings("\n"),
@@ -48,7 +60,20 @@ internal static class Verify<TAnalyzer>
             .WithProjectCompilationOptions(project, new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)));
 
-        return test.RunAsync(TestContext.Current.CancellationToken);
+        await test.RunAsync(TestContext.Current.CancellationToken);
+        return test.FixesOffered;
+    }
+
+    private sealed class Test<TCodeFix> : CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
+        where TCodeFix : CodeFixProvider, new()
+    {
+        public int FixesOffered { get; private set; }
+
+        protected override ImmutableArray<CodeAction> FilterCodeActions(ImmutableArray<CodeAction> codeActions)
+        {
+            FixesOffered = Math.Max(FixesOffered, codeActions.Length);
+            return base.FilterCodeActions(codeActions);
+        }
     }
 
     private static readonly MetadataReference[] References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -84,6 +109,11 @@ internal static class Snippet
             public Person? Partner { get; set; }
             public Person?[] Children { get; set; } = [];
             public Func<Task> Work { get; set; } = () => Task.CompletedTask;
+        }
+
+        public struct Box
+        {
+            public Person? Content { get; set; }
         }
 
         public class Service

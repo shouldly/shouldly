@@ -81,18 +81,32 @@ public sealed class UnawaitedAssertionCodeFix : CodeFixProvider
 
     /// <summary>
     /// Whether a function is a test that can return a Task instead of void. Only the test runner calls one, and it
-    /// awaits it; a helper's callers would each need an await too. Every test framework marks its tests with an
-    /// attribute.
+    /// awaits it; a helper's callers would each need an await too.
     /// </summary>
     private static bool CanBecomeAsync(SyntaxNode function, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (function is not MethodDeclarationSyntax { AttributeLists.Count: > 0 }
-            || model.GetDeclaredSymbol(function, cancellationToken) is not IMethodSymbol { ReturnsVoid: true } symbol)
+        if (function is not MethodDeclarationSyntax
+            || model.GetDeclaredSymbol(function, cancellationToken) is not IMethodSymbol { ReturnsVoid: true } symbol
+            || !symbol.GetAttributes().Any(attribute => MarksTest(attribute.AttributeClass)))
             return false;
 
         return symbol is { IsOverride: false, IsVirtual: false, IsPartialDefinition: false, PartialDefinitionPart: null }
                && symbol.Parameters.All(parameter => parameter.RefKind == RefKind.None && !parameter.Type.IsRefLikeType)
                && !ImplementsInterface(symbol);
+    }
+
+    /// <summary>
+    /// Whether an attribute is, or derives from, one that xUnit, NUnit, MSTest or TUnit marks a test with.
+    /// </summary>
+    private static bool MarksTest(INamedTypeSymbol? attribute)
+    {
+        for (; attribute != null; attribute = attribute.BaseType)
+        {
+            if (attribute.Name is "FactAttribute" or "TheoryAttribute" or "TestAttribute" or "TestCaseAttribute" or "TestCaseSourceAttribute" or "TestMethodAttribute")
+                return true;
+        }
+
+        return false;
     }
 
     private static bool ImplementsInterface(IMethodSymbol method) =>

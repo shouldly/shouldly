@@ -53,7 +53,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
     /// <summary>
     /// <c>a?.B?.C.ShouldBe(1)</c> to <c>a.ShouldNotBeNull().B.ShouldNotBeNull().C.ShouldBe(1)</c>, without the
-    /// <c>ShouldNotBeNull</c> for a value that is known not to be null, or when that is the assertion itself.
+    /// <c>ShouldNotBeNull</c> for a value that is known not to be null, or when that is the assertion itself. A
+    /// <see cref="Nullable{T}"/> always gets one, because that is what unwraps it.
     /// </summary>
     private static ExpressionSyntax AssertNotNull(
         List<ConditionalAccessExpressionSyntax> accesses,
@@ -65,7 +66,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
         // Decided up front, because the model only knows the nodes of the original tree.
         var asserts = accesses.ConvertAll(access =>
-            !SkippedAssertionAnalyzer.IsNeverNull(access.Expression, model, cancellationToken)
+            (!SkippedAssertionAnalyzer.IsNeverNull(access.Expression, model, cancellationToken)
+             || model.GetTypeInfo(access.Expression, cancellationToken).Type is { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T })
             && !(isShouldNotBeNull && access == accesses[accesses.Count - 1]));
 
         // Each access is the whole of what follows the one before it, so rewriting one leaves the next at the top.
@@ -92,7 +94,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
     /// <summary>
     /// <c>a?.B?.C.ShouldBe(1)</c> to <c>(a?.B?.C).ShouldBe(1)</c>, and <c>a?.ShouldBe(1)</c> to <c>a.ShouldBe(1)</c>.
-    /// Null when that doesn't compile: there is no <c>ShouldBePositive</c> for an <c>int?</c>.
+    /// Null when Shouldly doesn't have the assertion for a value that can be null, such as <c>ShouldBePositive</c> for
+    /// an <c>int?</c>. The call either doesn't compile then, or finds an extension method of someone else's.
     /// </summary>
     private static ExpressionSyntax? AlwaysAssert(
         List<ConditionalAccessExpressionSyntax> accesses,
@@ -117,9 +120,10 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             call = (ExpressionSyntax)ApplyTo(value, last.WithWhenNotNull(assertion));
         }
 
-        return model.GetSpeculativeSymbolInfo(assertion.SpanStart, call, SpeculativeBindingOption.BindAsExpression).Symbol is null
-            ? null
-            : rewritten;
+        var bound = model.GetSpeculativeSymbolInfo(assertion.SpanStart, call, SpeculativeBindingOption.BindAsExpression).Symbol;
+        return bound != null && SymbolEqualityComparer.Default.Equals(bound.ContainingAssembly, model.GetSymbolInfo(assertion).Symbol?.ContainingAssembly)
+            ? rewritten
+            : null;
     }
 
     private static ParenthesizedExpressionSyntax Parenthesize(ExpressionSyntax expression) =>

@@ -48,14 +48,20 @@ internal sealed class AssertionCall(
         get
         {
             IOperation result = Operation;
-            while (result.Parent is IConditionalAccessOperation access && access.WhenNotNull == result)
-                result = access;
+            while (true)
+            {
+                switch (result.Parent)
+                {
+                    case IConditionalAccessOperation access when access.WhenNotNull == result:
+                    // x.ConfigureAwait(false) as a statement discards x too.
+                    case IInvocationOperation { TargetMethod.Name: "ConfigureAwait" } configured when configured.Instance == result:
+                        result = result.Parent;
+                        break;
 
-            // x.ConfigureAwait(false) as a statement discards x too.
-            if (result.Parent is IInvocationOperation { TargetMethod.Name: "ConfigureAwait" } configured && configured.Instance == result)
-                result = configured;
-
-            return result.Parent is IExpressionStatementOperation;
+                    default:
+                        return result.Parent is IExpressionStatementOperation;
+                }
+            }
         }
     }
 
