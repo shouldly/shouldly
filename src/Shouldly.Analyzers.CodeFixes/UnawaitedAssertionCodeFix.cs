@@ -37,6 +37,10 @@ public sealed class UnawaitedAssertionCodeFix : CodeFixProvider
         while (discarded.Parent is MemberAccessExpressionSyntax or InvocationExpressionSyntax or ConditionalAccessExpressionSyntax)
             discarded = (ExpressionSyntax)discarded.Parent;
 
+        // Awaiting one of these throws when the value is null, or doesn't compile. SHLDLY0002's fix comes first.
+        if (discarded is ConditionalAccessExpressionSyntax)
+            return;
+
         var function = discarded.Ancestors().FirstOrDefault(node =>
             node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax or AccessorDeclarationSyntax);
         if (function is null || discarded.Ancestors().TakeWhile(node => node != function).Any(node => node is LockStatementSyntax))

@@ -61,6 +61,15 @@ public class UnawaitedAssertionTests
     public Task OffersNoFixWhereCallersWouldNotAwait(string signature, string statement) =>
         Verify.FixCode<UnawaitedAssertionCodeFix>(Test(signature, statement), Test(signature, statement));
 
+    [Theory]
+    [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}();")]
+    [InlineData("{|SHLDLY0003:work?.ShouldNotThrowAsync|}().ConfigureAwait(false);")]
+    public Task OffersNoFixForANullConditionalChain(string statement)
+    {
+        var code = Test("[Fact]\n    public void Test()", "Func<Task>? work = null;\n        " + statement);
+        return Verify.FixCode<UnawaitedAssertionCodeFix>(code, code);
+    }
+
     private static string InVoidMethod(string statement) =>
         Snippet.Around(statement).Replace("public async Task Test(", "public void Test(").Replace("        await Task.Yield();\n", "");
 
