@@ -48,7 +48,7 @@
     <Reference Include="System.Runtime" />
     <Reference Include="System.Threading.Tasks" />
     <Reference Include="System" />
-    <PackageReference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Memory" Version="4.5.3" />
     <PackageReference Include="PolySharp" PrivateAssets="all" />
   </ItemGroup>
