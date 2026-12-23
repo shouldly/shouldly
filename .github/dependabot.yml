@@ -24,3 +24,7 @@ updates:
     versions:
     - 16.9.1
   - dependency-name: FluentAssertions
+  # Pinned at the lowest supported version, so that consumers can choose which version they use.
+  - dependency-name: System.Memory
+    versions:
+    - "> 4.5.5"
