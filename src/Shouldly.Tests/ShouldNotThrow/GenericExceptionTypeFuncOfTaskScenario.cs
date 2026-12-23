@@ -1,3 +1,5 @@
+using static Shouldly.Tests.CommonWaitDurations;
+
 namespace Shouldly.Tests.ShouldNotThrow;
 
 public class GenericExceptionTypeFuncOfTaskScenario
@@ -8,11 +10,12 @@ public class GenericExceptionTypeFuncOfTaskScenario
     public void ShouldPassWhenNoExceptionIsThrown()
     {
         Should.NotThrow<InvalidOperationException>(() => Task.CompletedTask);
-        Should.NotThrow<InvalidOperationException>(() => Task.CompletedTask, TimeSpan.FromSeconds(2));
+        Should.NotThrow<InvalidOperationException>(() => Task.CompletedTask, LongWait);
 
+        // Needs a free thread pool thread, which can take seconds to get while other tests are blocking them
         var action = async () => await Task.Yield();
         action.ShouldNotThrow<InvalidOperationException>();
-        action.ShouldNotThrow<InvalidOperationException>(TimeSpan.FromSeconds(2));
+        action.ShouldNotThrow<InvalidOperationException>(LongWait);
     }
 
     [Fact]

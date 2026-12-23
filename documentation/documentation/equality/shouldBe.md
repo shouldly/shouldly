@@ -65,7 +65,23 @@ A tuple (`ValueTuple` or `Tuple`, of any arity) and a `KeyValuePair` are compare
 ((object)(1, 2)).ShouldBe((object)(1L, 2L));   // passes
 ```
 
+A `Tuple` never equals a `ValueTuple`. To write the expected value as a tuple literal, convert the actual one: `tuple.ToValueTuple().ShouldBe(("x", "y"))`.
+
 Records, anonymous types and structs are compared with their own `Equals`, so a record's collection member is compared by reference. Use `ShouldBeEquivalentTo` to compare them member by member.
+
+### Options and other wrappers
+
+A type that wraps another value, such as F#'s `option` or a `Result<T>` of your own, is compared with its own `Equals`, and that usually asks the wrapped value's `Equals`. `HashSet<T>`, `List<T>` and the other .NET collections compare by reference there, so two options holding equal collections aren't equal. `ShouldBeEquivalentTo` compares what they hold:
+
+```fs
+let actual = Some(HashSet<string>([ "Duff" ]))
+let expected = Some(HashSet<string>([ "Duff" ]))
+
+actual.ShouldBe(expected)             // fails: the option's Equals returned false
+actual.ShouldBeEquivalentTo(expected) // passes
+```
+
+Unwrapping both sides works too: `actual.Value.ShouldBe(expected.Value)`.
 
 ### Which value's `Equals` is called
 
@@ -183,6 +199,31 @@ count.ShouldBe(3);
 ```
 
 The expected value has to be a constant that fits the type, or a value of that type. `red.ShouldBe(300)` and `red.ShouldBe(someInt)` don't compile.
+
+### Enums held as integers
+
+An `int` and an enum are different types, so `ShouldBe` doesn't compile between them. When a value from a database or an API holds an enum as a number, cast the actual value rather than the expected one, and the message shows names in place of numbers:
+
+<!-- snippet: ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs -->
+<a id='snippet-ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs'></a>
+```cs
+var moesIsClosedOn = 1;
+((DayOfWeek)moesIsClosedOn).ShouldBe(DayOfWeek.Sunday);
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBeExamples.EnumHeldAsAnInteger.exceptionText.approved.txt -->
+```
+(DayOfWeek)moesIsClosedOn
+    should be
+DayOfWeek.Sunday
+    but was
+DayOfWeek.Monday
+```
+<!-- endInclude -->
 
 
 ## DateTime(Offset)

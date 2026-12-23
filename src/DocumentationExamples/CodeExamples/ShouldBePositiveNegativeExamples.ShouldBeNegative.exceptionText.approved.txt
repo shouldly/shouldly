@@ -1,0 +1,6 @@
+```
+mrBurns.Salary
+    should be negative but
+30000
+    is positive
+```
