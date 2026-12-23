@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 SHLDLY0002 | Usage | Error | An assertion after a null-conditional operator can be skipped
+SHLDLY0003 | Usage | Error | An async assertion is not awaited

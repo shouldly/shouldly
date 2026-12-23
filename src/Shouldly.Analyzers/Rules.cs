@@ -18,6 +18,12 @@ internal static class Rules
         "'{0}' is skipped when '{1}' is null, and the test passes. Check it with 'ShouldNotBeNull' first, or put everything before '.{0}' in parentheses.",
         DiagnosticSeverity.Error);
 
+    public static readonly DiagnosticDescriptor NotAwaited = Create(
+        "SHLDLY0003",
+        "An async assertion is not awaited",
+        "'{0}' is not awaited, so the test doesn't see it fail. Await the task it returns.",
+        DiagnosticSeverity.Error);
+
     private static DiagnosticDescriptor Create(string id, string title, string message, DiagnosticSeverity severity) =>
         new(id, title, message, "Usage", severity, isEnabledByDefault: true,
             helpLinkUri: $"https://docs.shouldly.org/documentation/analyzers/{id.ToLowerInvariant()}");
