@@ -51,7 +51,7 @@ public class ShouldCompleteInTests
         var exception = new ShouldCompleteInException("completion failed", inner);
 
         exception.ShouldBeAssignableTo<ShouldAssertException>();
-        exception.GetType().GetInterfaces().ShouldNotContain(type => type.FullName == "Xunit.Sdk.ITestTimeoutException");
+        exception.GetType().GetInterfaces().ShouldNotContain(type => type.Name == "ITestTimeoutException");
         exception.Message.ShouldBe("completion failed");
         exception.InnerException.ShouldBeSameAs(inner);
     }
