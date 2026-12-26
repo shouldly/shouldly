@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// SHLDLY0008: <c>5.ShouldNotBeSameAs(5)</c> and <c>value.ShouldNotBeOfType&lt;IDisposable&gt;()</c>. The assertions
+/// SHLDLY1007: <c>5.ShouldNotBeSameAs(5)</c> and <c>value.ShouldNotBeOfType&lt;IDisposable&gt;()</c>. The assertions
 /// they are the opposite of always fail, which needs no rule.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

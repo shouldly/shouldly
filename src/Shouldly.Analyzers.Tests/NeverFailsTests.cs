@@ -5,12 +5,12 @@ using Verify = Verify<NeverFailsAnalyzer>;
 public class NeverFailsTests
 {
     [Theory]
-    [InlineData("{|SHLDLY0008:5.ShouldNotBeSameAs|}(5);")]
-    [InlineData("{|SHLDLY0008:((object)names).ShouldNotBeSameAs|}(5);")]
-    [InlineData("{|SHLDLY0008:DateTime.Now.ShouldNotBeSameAs|}(DateTime.Now);")]
-    [InlineData("{|SHLDLY0008:known.ShouldNotBeOfType<IDisposable>|}();")]
-    [InlineData("{|SHLDLY0008:known.ShouldNotBeOfType<System.IO.Stream>|}();")]
-    [InlineData("{|SHLDLY0008:known.ShouldNotBeOfType|}(typeof(IDisposable));")]
+    [InlineData("{|SHLDLY1007:5.ShouldNotBeSameAs|}(5);")]
+    [InlineData("{|SHLDLY1007:((object)names).ShouldNotBeSameAs|}(5);")]
+    [InlineData("{|SHLDLY1007:DateTime.Now.ShouldNotBeSameAs|}(DateTime.Now);")]
+    [InlineData("{|SHLDLY1007:known.ShouldNotBeOfType<IDisposable>|}();")]
+    [InlineData("{|SHLDLY1007:known.ShouldNotBeOfType<System.IO.Stream>|}();")]
+    [InlineData("{|SHLDLY1007:known.ShouldNotBeOfType|}(typeof(IDisposable));")]
     public Task ReportsAnAssertionThatAlwaysPasses(string statement) => Verify.Statements(statement);
 
     [Theory]

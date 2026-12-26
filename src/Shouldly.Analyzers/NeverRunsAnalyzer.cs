@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// SHLDLY0005: <c>Should.NotThrow(() => service.SaveAsync())</c> where <c>SaveAsync</c> returns a ValueTask. Shouldly
+/// SHLDLY1004: <c>Should.NotThrow(() => service.SaveAsync())</c> where <c>SaveAsync</c> returns a ValueTask. Shouldly
 /// has no overloads for one, because an async lambda would be ambiguous between them and those for a Task (#753), so
 /// the call binds to an overload that takes any value, and passes once it has the ValueTask.
 /// </summary>

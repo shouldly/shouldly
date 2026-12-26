@@ -1,4 +1,4 @@
-# SHLDLY0002: An assertion after a null-conditional operator can be skipped
+# SHLDLY1001: An assertion after a null-conditional operator can be skipped
 
 **Severity:** error. **Code fix:** yes.
 

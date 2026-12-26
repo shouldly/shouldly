@@ -1,4 +1,4 @@
-# SHLDLY0006: The argument is not part of the check
+# SHLDLY1005: The argument is not part of the check
 
 **Severity:** warning.
 

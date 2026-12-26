@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.Testing;
 namespace Shouldly.Analyzers.Tests;
 
 /// <summary>
-/// Compiles code against Shouldly and runs a rule over it. <c>{|SHLDLY0002:code|}</c> marks what it should report;
+/// Compiles code against Shouldly and runs a rule over it. <c>{|SHLDLY1001:code|}</c> marks what it should report;
 /// anything it reports elsewhere fails the test, as does code that doesn't compile.
 /// </summary>
 internal static class Verify<TAnalyzer>

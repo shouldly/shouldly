@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// Fixes SHLDLY0003 by awaiting the assertion, where the function around it is already async. Making one async changes
+/// Fixes SHLDLY1002 by awaiting the assertion, where the function around it is already async. Making one async changes
 /// what it returns, and its callers would have to await it too.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp), Shared]
@@ -37,7 +37,7 @@ public sealed class UnawaitedAssertionCodeFix : CodeFixProvider
         {
             discarded = (ExpressionSyntax)discarded.Parent;
 
-            // Awaiting one of these throws when the value is null, or doesn't compile. SHLDLY0002's fix comes first.
+            // Awaiting one of these throws when the value is null, or doesn't compile. SHLDLY1001's fix comes first.
             if (discarded is ConditionalAccessExpressionSyntax)
                 return;
         }

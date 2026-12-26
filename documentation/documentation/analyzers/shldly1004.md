@@ -1,4 +1,4 @@
-# SHLDLY0005: The returned work is never awaited or run
+# SHLDLY1004: The returned work is never awaited or run
 
 **Severity:** warning.
 

@@ -1,4 +1,4 @@
-# SHLDLY0008: The assertion can never fail
+# SHLDLY1007: The assertion can never fail
 
 **Severity:** warning.
 

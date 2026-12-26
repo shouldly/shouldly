@@ -5,10 +5,10 @@ using Verify = Verify<StrayArgumentAnalyzer>;
 public class StrayArgumentTests
 {
     [Theory]
-    [InlineData("""names.ShouldContain("a", "b", {|SHLDLY0006:"c"|});""")]
-    [InlineData("""names.ShouldNotContain("a", known.Name, {|SHLDLY0006:known.Name|});""")]
-    [InlineData("""known.Name.ShouldBe("Homer", "expected {0}", {|SHLDLY0006:"Homer"|});""")]
-    [InlineData("""Should.NotThrow(() => { }, "message", {|SHLDLY0006:"other"|});""")]
+    [InlineData("""names.ShouldContain("a", "b", {|SHLDLY1005:"c"|});""")]
+    [InlineData("""names.ShouldNotContain("a", known.Name, {|SHLDLY1005:known.Name|});""")]
+    [InlineData("""known.Name.ShouldBe("Homer", "expected {0}", {|SHLDLY1005:"Homer"|});""")]
+    [InlineData("""Should.NotThrow(() => { }, "message", {|SHLDLY1005:"other"|});""")]
     public Task ReportsAnArgumentTheCheckIgnores(string statement) => Verify.Statements(statement);
 
     [Theory]

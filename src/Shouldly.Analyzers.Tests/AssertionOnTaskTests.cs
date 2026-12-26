@@ -5,14 +5,14 @@ using Verify = Verify<AssertionOnTaskAnalyzer>;
 public class AssertionOnTaskTests
 {
     [Theory]
-    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeNull|}();")]
-    [InlineData("var found = await {|SHLDLY0004:service.FindAsync().ShouldNotBeNull|}();")]
-    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBe|}(null);")]
-    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeOfType<Person>|}();")]
-    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeAssignableTo<Person>|}();")]
-    [InlineData("{|SHLDLY0004:service.FindAsync().ShouldNotBeSameAs|}(known);")]
-    [InlineData("{|SHLDLY0004:service.CountAsync().ShouldNotBeOfType<int>|}();")]
-    [InlineData("var found = service.FindAsync(); {|SHLDLY0004:found.ShouldNotBeNull|}();")]
+    [InlineData("{|SHLDLY1003:service.FindAsync().ShouldNotBeNull|}();")]
+    [InlineData("var found = await {|SHLDLY1003:service.FindAsync().ShouldNotBeNull|}();")]
+    [InlineData("{|SHLDLY1003:service.FindAsync().ShouldNotBe|}(null);")]
+    [InlineData("{|SHLDLY1003:service.FindAsync().ShouldNotBeOfType<Person>|}();")]
+    [InlineData("{|SHLDLY1003:service.FindAsync().ShouldNotBeAssignableTo<Person>|}();")]
+    [InlineData("{|SHLDLY1003:service.FindAsync().ShouldNotBeSameAs|}(known);")]
+    [InlineData("{|SHLDLY1003:service.CountAsync().ShouldNotBeOfType<int>|}();")]
+    [InlineData("var found = service.FindAsync(); {|SHLDLY1003:found.ShouldNotBeNull|}();")]
     public Task ReportsAnAssertionATaskAlwaysPasses(string statement) => Verify.Statements(WithoutCS4014(statement));
 
     [Theory]

@@ -5,15 +5,15 @@ using Verify = Verify<NeverRunsAnalyzer>;
 public class NeverRunsTests
 {
     [Theory]
-    [InlineData("{|SHLDLY0005:Should.NotThrow|}(() => service.SaveFastAsync());")]
-    [InlineData("{|SHLDLY0005:Should.NotThrow|}(() => service.CountAsync());")]
-    [InlineData("{|SHLDLY0005:Should.NotThrow|}(() => { return service.SaveFastAsync(); });")]
-    [InlineData("{|SHLDLY0005:Should.NotThrow<ArgumentException>|}(() => service.SaveFastAsync());")]
-    [InlineData("Func<ValueTask> save = () => service.SaveFastAsync(); {|SHLDLY0005:save.ShouldNotThrow|}();")]
-    [InlineData("{|SHLDLY0005:Should.NotThrow|}(() => service.StreamAsync());")]
-    [InlineData("{|SHLDLY0005:Should.NotThrow|}(() => service.Handler);")]
-    [InlineData("{|SHLDLY0005:Should.CompleteIn|}(() => service.SaveFastAsync(), TimeSpan.FromSeconds(1));")]
-    [InlineData("await {|SHLDLY0005:Should.CompleteIn|}(() => service.SaveFastAsync(), TimeSpan.FromSeconds(1));")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => service.SaveFastAsync());")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => service.CountAsync());")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => { return service.SaveFastAsync(); });")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow<ArgumentException>|}(() => service.SaveFastAsync());")]
+    [InlineData("Func<ValueTask> save = () => service.SaveFastAsync(); {|SHLDLY1004:save.ShouldNotThrow|}();")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => service.StreamAsync());")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => service.Handler);")]
+    [InlineData("{|SHLDLY1004:Should.CompleteIn|}(() => service.SaveFastAsync(), TimeSpan.FromSeconds(1));")]
+    [InlineData("await {|SHLDLY1004:Should.CompleteIn|}(() => service.SaveFastAsync(), TimeSpan.FromSeconds(1));")]
     public Task ReportsWorkThatIsReturnedButNotRun(string statement) => Verify.Statements(statement);
 
     [Theory]

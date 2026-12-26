@@ -1,4 +1,4 @@
-# SHLDLY0007: The condition can't fail the assertion
+# SHLDLY1006: The condition can't fail the assertion
 
 **Severity:** warning.
 

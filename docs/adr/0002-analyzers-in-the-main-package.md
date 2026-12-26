@@ -16,15 +16,16 @@ An assertion that always fails needs no rule either. The test says so.
 
 - **In the Shouldly package.** The people who need the rules are those who don't know about the trap, and so won't look for a second package. Total downloads of opt-in analyzers, as a share of their library's, in December 2026: FluentAssertions 2%, NSubstitute 12%, NUnit 26%.
 - **One switch turns them off.** `DisableShouldlyAnalyzers`, an MSBuild property. `ExcludeAssets="analyzers"` on the `PackageReference` would be the usual way, but has no effect in current SDKs.
-- **Severity.** SHLDLY0002 (`?.`) and SHLDLY0003 (not awaited) are errors. The rest are warnings.
+- **Severity.** SHLDLY1001 (`?.`) and SHLDLY1002 (not awaited) are errors. The rest are warnings.
 - **New rules after 5.0 start as suggestions.** They become warnings or errors only in a major version, because a new warning breaks a build that treats warnings as errors.
+- **Numbered from SHLDLY1001.** Numbers below 1000 are for the build warnings in `Shouldly.targets`, so that adding one of either never takes a number meant for the other.
 - **Compiled against Roslyn 4.8**, the first .NET 8 SDK's. An older compiler skips the analyzers with a CS9057 warning.
 
 ## The trap overloads stay
 
 The overloads marked `[Obsolete(error: true)]`, such as `Should.Throw(Task)`, are not replaced by a rule. They also work in F# and VB, and with the analyzers turned off.
 
-They can't cover `ValueTask`. An overload for `Func<ValueTask>` beside the one for `Func<Task>` makes every async lambda ambiguous (#753), so that is a rule, SHLDLY0005.
+They can't cover `ValueTask`. An overload for `Func<ValueTask>` beside the one for `Func<Task>` makes every async lambda ambiguous (#753), so that is a rule, SHLDLY1004.
 
 ## Considered options
 

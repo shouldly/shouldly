@@ -24,6 +24,14 @@ public class DocumentationTests
         File.ReadAllText(Path.Combine(Documentation(), "documentation/analyzers/README.md")).ShouldContain($"[{id}]({id.ToLowerInvariant()}.md)");
     }
 
+    [Theory]
+    [MemberData(nameof(Rules))]
+    public void NumbersBelow1000AreLeftForBuildWarnings(string id, string helpLink)
+    {
+        helpLink.ShouldEndWith(id.ToLowerInvariant());
+        int.Parse(id.Replace("SHLDLY", "")).ShouldBeGreaterThan(1000);
+    }
+
     private static string Documentation([CallerFilePath] string thisFile = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "../../documentation"));
 }

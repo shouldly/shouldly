@@ -1,4 +1,4 @@
-# SHLDLY0003: An async assertion is not awaited
+# SHLDLY1002: An async assertion is not awaited
 
 **Severity:** error. **Code fix:** yes, in a method that is already async.
 

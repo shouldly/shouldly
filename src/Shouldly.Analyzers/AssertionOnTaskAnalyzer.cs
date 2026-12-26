@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// SHLDLY0004: <c>repository.FindAsync(1).ShouldNotBeNull()</c>, which passes whatever the task's result is.
+/// SHLDLY1003: <c>repository.FindAsync(1).ShouldNotBeNull()</c>, which passes whatever the task's result is.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class AssertionOnTaskAnalyzer() : AssertionAnalyzer(Rules.AssertsOnTask)

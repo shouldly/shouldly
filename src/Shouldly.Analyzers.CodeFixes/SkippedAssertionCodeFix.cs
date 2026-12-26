@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// Fixes SHLDLY0002, <c>person?.Name.ShouldBe("Homer")</c>, with either
+/// Fixes SHLDLY1001, <c>person?.Name.ShouldBe("Homer")</c>, with either
 /// <c>person.ShouldNotBeNull().Name.ShouldBe("Homer")</c> or <c>(person?.Name).ShouldBe("Homer")</c>.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp), Shared]

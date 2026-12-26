@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// SHLDLY0007: <c>person.ShouldSatisfy([p => p.Name.Equals("Homer")])</c>, whose condition ignores what
+/// SHLDLY1006: <c>person.ShouldSatisfy([p => p.Name.Equals("Homer")])</c>, whose condition ignores what
 /// <c>Equals</c> returns, and an async lambda passed as an <see cref="Action"/>, which returns before it is done.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

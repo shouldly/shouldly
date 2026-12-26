@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// SHLDLY0006: <c>names.ShouldContain("a", "b", "c")</c>, which only looks for <c>"a"</c>. The others are the custom
+/// SHLDLY1005: <c>names.ShouldContain("a", "b", "c")</c>, which only looks for <c>"a"</c>. The others are the custom
 /// message, and the parameter that captures the text of the value under test.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

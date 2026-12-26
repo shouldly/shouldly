@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Shouldly.Analyzers;
 
 /// <summary>
-/// SHLDLY0002: <c>person?.Name.ShouldBe("Homer")</c>, which passes when <c>person</c> is null.
+/// SHLDLY1001: <c>person?.Name.ShouldBe("Homer")</c>, which passes when <c>person</c> is null.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class SkippedAssertionAnalyzer() : AssertionAnalyzer(Rules.SkippedByNullConditional)

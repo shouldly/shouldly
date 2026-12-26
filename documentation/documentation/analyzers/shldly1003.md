@@ -1,4 +1,4 @@
-# SHLDLY0004: The assertion checks the task, not its result
+# SHLDLY1003: The assertion checks the task, not its result
 
 **Severity:** warning.
 
