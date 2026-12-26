@@ -19,6 +19,11 @@ public sealed class AssertionOnTaskAnalyzer() : AssertionAnalyzer(Rules.AssertsO
         if (call.Actual is not { } actual || !IsAwaitable(actual.Type) || !IsResultOfCall(actual, call))
             return;
 
+        // A method that returns a Task? says that there may not be one.
+        if ((call.Name == "ShouldNotBeNull" || call["expected"] is { ConstantValue: { HasValue: true, Value: null } })
+            && call.Model.GetTypeInfo(actual.Syntax, call.CancellationToken).Nullability.FlowState == NullableFlowState.MaybeNull)
+            return;
+
         // Comparing two tasks, to check that a method doesn't cache one, is about the tasks.
         if (IsAwaitable(call["expected"]?.Type))
             return;

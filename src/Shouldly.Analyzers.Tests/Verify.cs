@@ -122,6 +122,7 @@ internal static class Snippet
             public Action Handler { get; set; } = () => { };
             public Task<Person?> FindAsync() => Task.FromResult<Person?>(null);
             public Task SaveAsync() => Task.CompletedTask;
+            public Task? TryStart() => null;
             public ValueTask SaveFastAsync() => default;
             public ValueTask<int> CountAsync() => default;
             public IAsyncEnumerable<int> StreamAsync() => throw new NotImplementedException();
