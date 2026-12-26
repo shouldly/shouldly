@@ -14,6 +14,8 @@ public class AssertionOnTaskTests
     [InlineData("{|SHLDLY1003:service.CountAsync().ShouldNotBeOfType<int>|}();")]
     [InlineData("{|SHLDLY1003:service.SaveAsync().ShouldNotBeOfType<ValueTask>|}();")]
     [InlineData("{|SHLDLY1003:service.SaveFastAsync().ShouldNotBeOfType<Task>|}();")]
+    [InlineData("{|SHLDLY1003:service.SaveFastAsync().ShouldNotBeOfType<ValueTask<int>>|}();")]
+    [InlineData("{|SHLDLY1003:service.FindAsync().ShouldNotBeOfType<Task>|}();")]
     [InlineData("var found = service.FindAsync(); {|SHLDLY1003:found.ShouldNotBeNull|}();")]
     public Task ReportsAnAssertionATaskAlwaysPasses(string statement) => Verify.Statements(WithoutCS4014(statement));
 
@@ -26,6 +28,7 @@ public class AssertionOnTaskTests
     [InlineData("service.SaveAsync().ShouldNotBeOfType<Task>();")]
     [InlineData("service.SaveAsync().ShouldNotBeOfType(typeof(Task));")]
     [InlineData("service.SaveFastAsync().ShouldNotBeOfType<ValueTask>();")]
+    [InlineData("service.SaveAsync().ShouldNotBeOfType<Task<int>>();")]
     [InlineData("known.ShouldNotBeNull();")]
     public Task IgnoresAnAssertionThatIsAboutTheTask(string statement) => Verify.Statements(WithoutCS4014(statement));
 

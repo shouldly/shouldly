@@ -23,13 +23,26 @@ public sealed class AssertionOnTaskAnalyzer() : AssertionAnalyzer(Rules.AssertsO
         if (IsAwaitable(call["expected"]?.Type))
             return;
 
-        // A task can be exactly a Task, or something derived from it, but not a ValueTask.
-        if (call.Name == "ShouldNotBeOfType" && IsAwaitable(call.ExpectedType) && call.Symbols.IsTask(call.ExpectedType) == call.Symbols.IsTask(actual.Type))
+        if (call.Name == "ShouldNotBeOfType" && CanBeExactly(call.ExpectedType, actual.Type))
             return;
 
         call.Report(call.Name, call.Symbols.IsTask(actual.Type) ? "Task" : "ValueTask");
 
         bool IsAwaitable(ITypeSymbol? type) => call.Symbols.IsTask(type) || call.Symbols.IsValueTask(type);
+    }
+
+    /// <summary>
+    /// Whether a value can turn out to be exactly a type, which is then its own type or one derived from it.
+    /// </summary>
+    private static bool CanBeExactly(ITypeSymbol? type, ITypeSymbol? valueType)
+    {
+        for (; type != null; type = type.BaseType)
+        {
+            if (SymbolEqualityComparer.Default.Equals(type, valueType))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
