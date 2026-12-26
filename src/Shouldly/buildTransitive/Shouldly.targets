@@ -24,7 +24,7 @@
             Condition=" '$(SuppressTfmSupportBuildWarnings)' != 'true'
                         AND '$(TargetFrameworkIdentifier)' == '.NETCoreApp'
                         AND $([MSBuild]::VersionLessThan('$(TargetFrameworkVersion)', '10.0')) ">
-        <Warning Code="SHLDLY0002"
+        <Warning Code="SHLDLY0001"
                  Text="Shouldly 5 doesn't support $(TargetFramework) and has not been tested with it. It falls back to its netstandard2.0 build, where some assertions and failure messages are less accurate: see https://docs.shouldly.org/documentation/upgrade/4to5. Consider upgrading your TargetFramework to net10.0 or later. You may also set &lt;SuppressTfmSupportBuildWarnings&gt;true&lt;/SuppressTfmSupportBuildWarnings&gt; in the project file to ignore this warning and attempt to run in this unsupported configuration at your own risk." />
     </Target>
 </Project>
