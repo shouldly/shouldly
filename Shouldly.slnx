@@ -15,6 +15,9 @@
   <Project Path="src/DocumentationExamples/DocumentationExamples.csproj" />
   <Project Path="src/EquivalencyComparisonTests/EquivalencyComparisonTests.csproj" />
   <Project Path="src/LangVersionCompatTests/LangVersionCompatTests.csproj" />
+  <Project Path="src/Shouldly.Analyzers.CodeFixes/Shouldly.Analyzers.CodeFixes.csproj" />
+  <Project Path="src/Shouldly.Analyzers.Tests/Shouldly.Analyzers.Tests.csproj" />
+  <Project Path="src/Shouldly.Analyzers/Shouldly.Analyzers.csproj" />
   <Project Path="src/Shouldly.DiffEngine/Shouldly.DiffEngine.csproj" />
   <Project Path="src/Shouldly.Tests/Shouldly.Tests.csproj" />
   <Project Path="src/Shouldly/Shouldly.csproj" />

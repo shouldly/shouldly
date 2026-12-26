@@ -48,6 +48,7 @@ if (Test-Path $testResultsDir) {
 # Define test projects
 $testProjects = @(
     "src/Shouldly.Tests/Shouldly.Tests.csproj"
+    "src/Shouldly.Analyzers.Tests/Shouldly.Analyzers.Tests.csproj"
     "src/EquivalencyComparisonTests/EquivalencyComparisonTests.csproj"
     "src/DocumentationExamples/DocumentationExamples.csproj"
     "src/LangVersionCompatTests/LangVersionCompatTests.csproj"

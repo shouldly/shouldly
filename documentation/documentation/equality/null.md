@@ -135,7 +135,7 @@ nullableValue.ShouldNotBeNull().IntProperty
 
 ## An assertion after `?.` can be skipped
 
-An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes:
+An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes. Shouldly's analyzer reports this as an error, [SHLDLY1001](../analyzers/shldly1001.md):
 
 <!-- snippet: NullConditionalSkipsTheAssertion -->
 <a id='snippet-NullConditionalSkipsTheAssertion'></a>
@@ -143,7 +143,7 @@ An assertion that follows `?.` is part of the null-conditional chain. When the v
 Person? person = null;
 person?.Name.ShouldBe("Homer"); // passes: ShouldBe is never called
 ```
-<sup><a href='/src/DocumentationExamples/ShouldBeNullNotNullExamples.cs#L83-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-NullConditionalSkipsTheAssertion' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/src/DocumentationExamples/ShouldBeNullNotNullExamples.cs#L84-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-NullConditionalSkipsTheAssertion' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Use `ShouldNotBeNull` instead, whose message says which value was null:
