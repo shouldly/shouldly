@@ -1,0 +1,8 @@
+new List<EquatableOnly> { new(1), new(2), new(1), new(3), new(2), new(1) }
+    should all be equal but had
+EquatableOnly(1) (3 occurrences)
+EquatableOnly(2) (2 occurrences)
+EquatableOnly(3) (1 occurrence)
+
+Additional Info:
+    Some additional context

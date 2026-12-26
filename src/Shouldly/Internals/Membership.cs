@@ -198,6 +198,74 @@ static class Membership
         return duplicates;
     }
 
+    /// <summary>
+    /// The distinct values of <paramref name="items"/>, in the order first found, each with how many elements equal
+    /// it.
+    /// </summary>
+    public static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items) =>
+        Occurrences(items, Equality<T>.Default);
+
+    /// <summary>
+    /// The distinct values of <paramref name="items"/> as <paramref name="comparer"/>, a comparer of the caller's,
+    /// finds them, in the order first found, each with how many elements equal it.
+    /// </summary>
+    public static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items, IEqualityComparer<T> comparer) =>
+        Occurrences(items, Equality.Using(comparer));
+
+    private static List<(T Value, int Count)> Occurrences<T>(IEnumerable<T> items, Equality<T> equality)
+    {
+        var occurrences = new List<(T Value, int Count)>();
+        if (equality.HashingComparer is { } hashing)
+        {
+            // Each value is kept once, with where it is counted, rather than every element equal to it. A dictionary
+            // calls Equals on the key it already holds, the earlier element.
+            var indexes = new Dictionary<ElementKey<T>, int>(new ElementKeyComparer<T>(hashing));
+            foreach (var item in items)
+            {
+                var key = new ElementKey<T>(item);
+                if (indexes.TryGetValue(key, out var index))
+                {
+                    occurrences[index] = (occurrences[index].Value, occurrences[index].Count + 1);
+                }
+                else
+                {
+                    indexes.Add(key, occurrences.Count);
+                    occurrences.Add((item, 1));
+                }
+            }
+
+            return occurrences;
+        }
+
+        // Each element is counted under the first value it equals, compared with that value rather than with the
+        // other elements counted under it: tolerance-based equality isn't transitive.
+        foreach (var item in items)
+        {
+            // The earlier value is the one Equals is called on.
+            var index = occurrences.FindIndex(occurrence => equality.Equal(item, occurrence.Value));
+            if (index < 0)
+                occurrences.Add((item, 1));
+            else
+                occurrences[index] = (occurrences[index].Value, occurrences[index].Count + 1);
+        }
+
+        return occurrences;
+    }
+
+    // A dictionary key can't be null, but an element can, so elements are keyed through this.
+    private readonly struct ElementKey<T>(T value)
+    {
+        public T Value { get; } = value;
+    }
+
+    private sealed class ElementKeyComparer<T>(IEqualityComparer<T> comparer) : IEqualityComparer<ElementKey<T>>
+    {
+        public bool Equals(ElementKey<T> x, ElementKey<T> y) => comparer.Equals(x.Value, y.Value);
+
+        // A null element hashes without reaching the comparer, which may not accept null, as LINQ's lookups do.
+        public int GetHashCode(ElementKey<T> key) => key.Value is { } value ? comparer.GetHashCode(value) : 0;
+    }
+
     private static bool OwnLookupContains<T>(IEnumerable<T> actual, T expected) =>
         actual switch
         {

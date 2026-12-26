@@ -1,0 +1,6 @@
+actual
+    should all be equal but had
+1 (1 occurrence)
+2 (2 occurrences)
+3 (1 occurrence)
+...

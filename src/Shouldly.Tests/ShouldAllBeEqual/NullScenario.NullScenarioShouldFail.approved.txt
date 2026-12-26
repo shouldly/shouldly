@@ -1,0 +1,6 @@
+nullableCollection
+    should all be equal but was
+null
+
+Additional Info:
+    Some additional context
