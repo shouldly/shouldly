@@ -16,12 +16,12 @@ A comparison strategy is selected per node in the object graph:
 
 | Node type | Strategy |
 | --- | --- |
-| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode` and `JsonElement` ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
+| Leaf values: primitives, enums, `string` (ordinal), delegates, non-record `struct`s that define their own equality via `Equals` or `IEquatable<T>`, and `record struct`s that write their own `Equals(T)` instead of the compiler's (`Guid`, `DateTime`, `DateTimeOffset`, `TimeSpan`, `decimal`, `PathString`, `UnitsNet` quantities, `NodaTime` structs, `Ulid`; tuples, `KeyValuePair`, memories, and collection structs excepted), framework reference types that define their own equality (`Uri`, `Version`, `Type`/`MemberInfo`, `CultureInfo`, `IPAddress`, `Encoding`), `System.Text.Json`'s `JsonNode` and `JsonElement` ([compared as JSON](shouldBe.md#systemtextjson)), and any type with no public members that defines its own equality | Compared with `IEquatable<T>` / `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
 | Two values of a type with an equality rule, [given in the options](#deciding-equality-for-one-comparison) or [registered](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
 | Dictionaries (`IDictionary`, `IDictionary<,>`, `IReadOnlyDictionary<,>`, immutable variants) | Matched **by key**, recursing into values |
 | Sets (`ISet<>`, `IReadOnlySet<>`, immutable variants) | Order-insensitive |
 | Other collections | Order-sensitive, element-by-element, recursing; container type ignored (array ≡ `List<T>`); multidimensional arrays compared by rank and dimensions. Order-insensitive against a dictionary or set, [as in `ShouldBe`](../enumerable/shouldBe.md#dictionaries-and-sets): a `HashSet<T>` has no order to compare with a list's, while a sorted or ordered collection is compared in order |
-| Everything else — classes *and* structs | Member-wise and recursive over public properties and fields; indexers skipped |
+| Everything else — user classes (including entities and `IEquatable<T>` DTOs), `record class`es, `record struct`s with the compiler's `Equals`, plain `struct`s without custom `Equals`, tuples, and anonymous types | Member-wise and recursive over public properties and fields; indexers skipped |
 
 A type that derives from one of .NET's collection classes and adds members of its own, such as a `List<T>` subclass with a `TotalCount`, has those members compared as well as its items. So does a grouping's `Key`. Members that .NET's own collection types and interfaces declare (`Count`, `Capacity`, `Comparer`, `Keys`, an array's `Length`) are not compared. Neither are the members of a collection type that implements the collection interfaces itself, which is compared by its items alone: nothing tells its state apart from how it holds its items or from views of them, such as a buffer's `Capacity` or a linked list's `Head` and `Tail`.
 
@@ -76,7 +76,7 @@ customer [<anonymous type>]
 38
 ```
 
-Several differences in the members of one value whose type defines its own equality, and agrees that the values differ, are reported as one difference that shows the two values as the type writes them and names the members that differ: a NodaTime `LocalDate` differs once, not at `Day`, `DayOfWeek` and `DayOfYear`. A record, a type without a `ToString` of its own, and values of two different types are reported member by member.
+Several differences in the members of one class whose type defines its own equality, and agrees that the values differ, are reported as one difference that shows the two values as the type writes them and names the members that differ. A record, a type without a `ToString` of its own, and values of two different types are reported member by member.
 
 When values differ member by member but their type's own equality calls them equal, the failure ends by saying so, and names the [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) that would compare the type by its own equality.
 
@@ -106,6 +106,8 @@ actual.ShouldBeEquivalentTo(expected, new EquivalencyOptions
 ```
 
 Lists and arrays are compared in order unless `IgnoreOrder` is set. Dictionaries and sets are matched by key and in any order either way.
+
+When `MembersToIgnore` names a public member of a non-framework value-struct leaf (such as a custom `struct` implementing `IEquatable<T>`), `ShouldBeEquivalentTo` falls back to member-wise comparison for that node rather than silently ignoring the exclusion — and trips the vacuous-comparison guard if every member is ignored.
 
 ### Deciding equality for one comparison
 
@@ -137,7 +139,7 @@ The options' rules are asked before any [registered with `ShouldlyConfiguration.
 
 ## Equality rules
 
-A type's own `Equals` is ignored, unless the type has no public members to walk or ships with .NET, but an equality rule never is: one [given in the options](#deciding-equality-for-one-comparison) with `UseEquality`, or one registered for every assertion with `ShouldlyConfiguration.UseEquality`. Two values a rule covers are compared by the rule, as one value, wherever they sit in the graph. See [Equality rules in `ShouldBeEquivalentTo`](shouldBe.md#equality-rules-in-shouldbeequivalentto).
+A class's own `Equals` is ignored, unless the type has no public members to walk or ships with .NET (while non-record value `struct`s defining `Equals`/`IEquatable<T>` are compared by value), but an equality rule never is: one [given in the options](#deciding-equality-for-one-comparison) with `UseEquality`, or one registered for every assertion with `ShouldlyConfiguration.UseEquality`. Two values a rule covers are compared by the rule, as one value, wherever they sit in the graph. See [Equality rules in `ShouldBeEquivalentTo`](shouldBe.md#equality-rules-in-shouldbeequivalentto).
 
 ## Coming from FluentAssertions
 

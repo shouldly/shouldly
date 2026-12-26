@@ -7,6 +7,34 @@ static class IgnoringOrderWording
 {
     internal static string Word(Sentence sentence, object? expectedValue, Equality equality)
     {
+        // A custom comparer decides case sensitivity itself, so only report a Case the caller passed.
+        var caseSensitivity = equality.UsesCustomComparer
+            ? string.Empty
+            : equality.Case switch
+            {
+                Case.Insensitive => ", case insensitive comparison",
+                Case.Sensitive => ", case sensitive comparison",
+                _ => string.Empty
+            };
+
+        // The two matched, so there is nothing unpaired to find, and the caller's comparer isn't called again.
+        if (sentence.Negated)
+        {
+            var expectedFormatted = expectedValue.ToStringAwesomely();
+            var actualFormatted = sentence.Actual.ToStringAwesomely();
+            var actual = equality.UsesCustomComparer
+                ? " (using a custom comparer)"
+                : actualFormatted == expectedFormatted
+                    ? string.Empty
+                    : $"\r\n{actualFormatted}";
+            return $"""
+                    {sentence.Subject}
+                        {sentence.Phrase} (ignoring order{caseSensitivity})
+                    {expectedFormatted}
+                        but was{actual}
+                    """;
+        }
+
         var unpaired = equality.DifferencesBetween(sentence.Actual, expectedValue).Unpaired
                        ?? throw new("`sentence.Actual` and `expectedValue` should be IEnumerable");
         var subject = sentence.Subject;
@@ -28,16 +56,6 @@ static class IgnoringOrderWording
                {unpaired.OnlyInActual.ToStringAwesomely(moreMayFollow: unpaired.ActualCutShort)}
                """
             : string.Empty;
-
-        // A custom comparer decides case sensitivity itself, so only report a Case the caller passed.
-        var caseSensitivity = equality.UsesCustomComparer
-            ? string.Empty
-            : equality.Case switch
-            {
-                Case.Insensitive => ", case insensitive comparison",
-                Case.Sensitive => ", case sensitive comparison",
-                _ => string.Empty
-            };
 
         if (actualMissingMessage.Length == 0 && expectedMissingMessage.Length == 0)
         {

@@ -17,16 +17,30 @@ static class StringWording
         var subject = sentence.SubjectFromSource ? sentence.Subject : actualValue;
         var withOption = string.IsNullOrEmpty(strings.Options) ? null : $" with options: {strings.Options}";
 
-        // Differences come from the full values. Truncating first would let a difference that
-        // sits past the echo budget disappear from the message entirely.
-        var differences = new StringDifferenceHighlighter(strings.Sensitivity).HighlightDifferences(strings.Expected, strings.Actual);
+        string actual;
+        if (sentence.Negated)
+        {
+            // The values were equal under the options, so repeating actual adds nothing when it reads the same (#304),
+            // while differing text (e.g. under IgnoreCase) is shown so the reader sees what matched.
+            actual = actualValue == expectedValue
+                ? string.Empty
+                : $"""
 
-        var actual = subject == actualValue ?
-            " not" :
-            $"""
+                   {actualValue}
+                   """;
+        }
+        else if (subject == actualValue)
+        {
+            actual = " not";
+        }
+        else
+        {
+            actual = $"""
 
-             {actualValue}
-             """;
+                      {actualValue}
+                      """;
+        }
+
         var message =
             $"""
              {subject}
@@ -34,6 +48,14 @@ static class StringWording
              {expectedValue}
                  but was{actual}
              """;
+
+        // A negated assertion fails only when the values matched, so there's no difference to highlight.
+        if (sentence.Negated)
+            return message;
+
+        // Differences come from the full values. Truncating first would let a difference that
+        // sits past the echo budget disappear from the message entirely.
+        var differences = new StringDifferenceHighlighter(strings.Sensitivity).HighlightDifferences(strings.Expected, strings.Actual);
 
         if (strings.DifferOnlyInCase)
         {

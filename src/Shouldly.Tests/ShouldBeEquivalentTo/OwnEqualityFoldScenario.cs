@@ -110,8 +110,8 @@ public class OwnEqualityFoldScenario
         public override string ToString() => $"{Weight} kg";
     }
 
-    /// <summary>A value whose public members are views of one number.</summary>
-    public readonly struct Distance(double metres) : IEquatable<Distance>
+    /// <summary>A reference type whose public members are views of one number.</summary>
+    public sealed class Distance(double metres) : IEquatable<Distance>
     {
         private readonly double _metres = metres;
 
@@ -123,7 +123,7 @@ public class OwnEqualityFoldScenario
         public double Inches => _metres / 0.0254;
         public double Miles => _metres / 1609.344;
 
-        public bool Equals(Distance other) => _metres.Equals(other._metres);
+        public bool Equals(Distance? other) => other is not null && _metres.Equals(other._metres);
 
         public override bool Equals(object? obj) => obj is Distance other && Equals(other);
 
@@ -138,12 +138,12 @@ public class OwnEqualityFoldScenario
         public double Kilometres { get; set; }
     }
 
-    public readonly struct GridCell(int row, int column) : IEquatable<GridCell>
+    public sealed class GridCell(int row, int column) : IEquatable<GridCell>
     {
         public int Row { get; } = row;
         public int Column { get; } = column;
 
-        public bool Equals(GridCell other) => Row == other.Row && Column == other.Column;
+        public bool Equals(GridCell? other) => other is not null && Row == other.Row && Column == other.Column;
 
         public override bool Equals(object? obj) => obj is GridCell other && Equals(other);
 
@@ -152,12 +152,12 @@ public class OwnEqualityFoldScenario
         public override string ToString() => $"R{Row}C{Column}";
     }
 
-    public readonly struct Amount(decimal value, string currency) : IEquatable<Amount>
+    public sealed class Amount(decimal value, string currency) : IEquatable<Amount>
     {
         public decimal Value { get; } = value;
         public string Currency { get; } = currency;
 
-        public bool Equals(Amount other) => Value == other.Value && Currency == other.Currency;
+        public bool Equals(Amount? other) => other is not null && Value == other.Value && Currency == other.Currency;
 
         public override bool Equals(object? obj) => obj is Amount other && Equals(other);
 

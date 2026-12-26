@@ -1,0 +1,8 @@
+Comparing object equivalence, at path:
+actual
+
+    Expected value to be
+null
+    but was
+null
+    and expected is System.Text.Json.JsonElement, not null

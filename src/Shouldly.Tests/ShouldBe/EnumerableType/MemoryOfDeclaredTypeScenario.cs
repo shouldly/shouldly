@@ -1,7 +1,7 @@
 namespace Shouldly.Tests.ShouldBe.EnumerableType;
 
 /// <summary>
-/// A memory's elements are compared as their declared type, here equal only through <see cref="IComparable{T}"/> of
+/// A memory's elements are compared as their declared type, here equal only through <see cref="IEquatable{T}"/> of
 /// an interface, and its failure message judges them as the check did.
 /// </summary>
 public class MemoryOfDeclaredTypeScenario
@@ -20,17 +20,19 @@ public class MemoryOfDeclaredTypeScenario
     public void ShouldPass() =>
         new ReadOnlyMemory<IShape>([new Circle(1)]).ShouldBe(new ReadOnlyMemory<IShape>([new Circle(1)]));
 
-    public interface IShape : IComparable<IShape>
+    public interface IShape : IEquatable<IShape>
     {
         int Radius { get; }
     }
 
+#pragma warning disable CA1067 // Deliberately implements IEquatable<IShape> without overriding object.Equals.
     private sealed class Circle(int radius) : IShape
     {
         public int Radius => radius;
 
-        public int CompareTo(IShape? other) => Radius.CompareTo(other?.Radius);
+        public bool Equals(IShape? other) => other is not null && Radius == other.Radius;
 
         public override string ToString() => $"Circle {Radius}";
     }
+#pragma warning restore CA1067
 }

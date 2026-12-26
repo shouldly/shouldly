@@ -1,0 +1,8 @@
+date
+    should be
+2024-06-16
+    but was
+2024-06-15
+
+Additional Info:
+    Some additional context

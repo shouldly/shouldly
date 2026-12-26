@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Shouldly.Equivalency;
 
 namespace Shouldly.Tests.InternalTests;
@@ -13,6 +15,21 @@ public class ClosedShapeProviderTests
     private static readonly IEquivalencyShapeProvider Closed = new ClosedShapeProvider(
         new LeafShape<string>(),
         new LeafShape<double>(),
+        new LeafShape<int>(),
+        new LeafShape<decimal>(),
+        new LeafShape<DateTime>(),
+        new LeafShape<MeasuredLength>(
+            definesEquality: true,
+            new Member<MeasuredLength, double>("Value", length => length.Value),
+            new Member<MeasuredLength, string>("Unit", length => length.Unit)),
+        new LeafShape<StampedPrice>(
+            definesEquality: true,
+            new Member<StampedPrice, decimal>("Amount", price => price.Amount),
+            new Member<StampedPrice, string>("Currency", price => price.Currency),
+            new Member<StampedPrice, DateTime>("QuotedAt", price => price.QuotedAt)),
+        new LeafShape<SingleKeyStruct>(
+            definesEquality: true,
+            new Member<SingleKeyStruct, int>("Value", key => key.Value)),
         new ComplexShape<Shape>(new Member<Shape, string?>("Label", shape => shape.Label)),
         new ComplexShape<Circle>(
             new Member<Circle, string?>("Label", circle => circle.Label),
@@ -25,8 +42,11 @@ public class ClosedShapeProviderTests
         new SequenceShape<List<Shape>, Shape>(),
         new SequenceShape<IEnumerable<string>, string>(),
         new SequenceShape<Node[], Node>(),
+        new SequenceShape<int[], int>(),
+        new ReadOnlyMemorySequenceShape<int>(),
         new SetShape<HashSet<string>, string>(keepsAnOrder: false),
-        new SetShape<SortedSet<string>, string>(keepsAnOrder: true));
+        new SetShape<SortedSet<string>, string>(keepsAnOrder: true),
+        new OpaqueShape<StringBuilder>());
 
     public static TheoryData<string> Providers => ["closed", "reflection"];
 
@@ -110,11 +130,69 @@ public class ClosedShapeProviderTests
             .Message.ShouldContain("the equality rule for Node says they are not equal");
     }
 
-    private static void Compare(string provider, object actual, object expected) =>
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void ComparesNonEnumerableSequencesThroughGetElements(string provider)
+    {
+        Compare(provider, new ReadOnlyMemory<int>([1, 2]), new ReadOnlyMemory<int>([1, 2]));
+        Compare(provider, new ReadOnlyMemory<int>([1, 2]), new[] { 1, 2 });
+        Compare(provider, new[] { 1, 2 }, new ReadOnlyMemory<int>([1, 2]));
+        // Memory<int> has no shape in the closed provider, exercising the TryGetEnumerable fallback for actual.
+        Compare(provider, new Memory<int>([1, 2]), new[] { 1, 2 });
+
+        Should.Throw<ShouldAssertException>(() =>
+                Compare(provider, new ReadOnlyMemory<int>([1, 2]), new ReadOnlyMemory<int>([1, 3])))
+            .Message.ShouldContain("Element [1]");
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void RefusesOpaqueTypesWithGuidance(string provider)
+    {
+        var sb = new StringBuilder("abc");
+        Compare(provider, sb, sb);
+
+        Should.Throw<ShouldAssertException>(() =>
+                Compare(provider, new StringBuilder("abc"), new StringBuilder("xyz")))
+            .Message.ShouldContain("Cannot compare members of");
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void ComparesValueStructLeafByItsOwnEqualityAndFallsBackWhenMembersAreIgnored(string provider)
+    {
+        // By default, a value-struct leaf compares via Equals even when public view members differ.
+        Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Centimeters(100));
+        Should.Throw<ShouldAssertException>(() =>
+            Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Meters(2)));
+
+        // When MembersToIgnore names a member exposed on the leaf shape, the engine falls back to member-wise
+        // comparison rather than silently ignoring the exclusion — without any reflection.
+        var t1 = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+        var t2 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var ignoreQuotedAt = new EquivalencyOptions { MembersToIgnore = { nameof(StampedPrice.QuotedAt) } };
+
+        Should.Throw<ShouldAssertException>(() =>
+            Compare(provider, new StampedPrice(10m, "USD", t1), new StampedPrice(10m, "USD", t2)));
+
+        Compare(provider, new StampedPrice(10m, "USD", t1), new StampedPrice(10m, "USD", t2), ignoreQuotedAt);
+
+        Should.Throw<ShouldAssertException>(() =>
+                Compare(provider, new StampedPrice(10m, "USD", t1), new StampedPrice(20m, "USD", t2), ignoreQuotedAt))
+            .Message.ShouldContain("Amount");
+
+        // Ignoring every member on a value-struct leaf trips the vacuous-comparison guard.
+        var ignoreValue = new EquivalencyOptions { MembersToIgnore = { nameof(SingleKeyStruct.Value) } };
+        Should.Throw<ShouldAssertException>(() =>
+                Compare(provider, new SingleKeyStruct(1), new SingleKeyStruct(2), ignoreValue))
+            .Message.ShouldContain("Found no public members to compare on");
+    }
+
+    private static void Compare(string provider, object actual, object expected, EquivalencyOptions? options = null) =>
         EquivalencyComparison.Assert(
             actual,
             expected,
-            new(),
+            options ?? new(),
             customMessage: null,
             actualExpression: "actual",
             provider == "closed" ? Closed : ReflectionShapeProvider.Instance);
@@ -179,12 +257,68 @@ public class ClosedShapeProviderTests
         public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance) => throw new NotSupportedException();
     }
 
-    private sealed class LeafShape<T>() : ShapeOf<T>(EquivalencyNodeKind.Leaf);
+    private readonly struct MeasuredLength : IEquatable<MeasuredLength>
+    {
+        private readonly double _meters;
+
+        private MeasuredLength(double value, string unit, double meters)
+        {
+            Value = value;
+            Unit = unit;
+            _meters = meters;
+        }
+
+        public static MeasuredLength Meters(double value) => new(value, "m", value);
+        public static MeasuredLength Centimeters(double value) => new(value, "cm", value / 100.0);
+
+        public double Value { get; }
+        public string Unit { get; }
+
+        public bool Equals(MeasuredLength other) => _meters.Equals(other._meters);
+        public override bool Equals(object? obj) => obj is MeasuredLength other && Equals(other);
+        public override int GetHashCode() => _meters.GetHashCode();
+        public override string ToString() => $"{Value} {Unit}";
+    }
+
+    private readonly struct StampedPrice(decimal amount, string currency, DateTime quotedAt) : IEquatable<StampedPrice>
+    {
+        public decimal Amount { get; } = amount;
+        public string Currency { get; } = currency;
+        public DateTime QuotedAt { get; } = quotedAt;
+
+        public bool Equals(StampedPrice other) => Amount == other.Amount && Currency == other.Currency && QuotedAt == other.QuotedAt;
+        public override bool Equals(object? obj) => obj is StampedPrice other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine(Amount, Currency, QuotedAt);
+    }
+
+    private readonly struct SingleKeyStruct(int value) : IEquatable<SingleKeyStruct>
+    {
+        public int Value { get; } = value;
+
+        public bool Equals(SingleKeyStruct other) => Value == other.Value;
+        public override bool Equals(object? obj) => obj is SingleKeyStruct other && Equals(other);
+        public override int GetHashCode() => Value.GetHashCode();
+    }
+
+    private sealed class LeafShape<T>(bool definesEquality = false, params EquivalencyMemberShape[] members) : ShapeOf<T>(EquivalencyNodeKind.Leaf)
+    {
+        public override bool DefinesEquality => definesEquality;
+        public override IReadOnlyList<EquivalencyMemberShape> Members => members;
+        public override EquivalencyMemberShape? FindMember(string name) => members.FirstOrDefault(member => member.Name == name);
+    }
 
     private sealed class SequenceShape<T, TElement>() : ShapeOf<T>(EquivalencyNodeKind.Sequence)
     {
         public override Type? ElementType => typeof(TElement);
     }
+
+    private sealed class ReadOnlyMemorySequenceShape<TElement>() : ShapeOf<ReadOnlyMemory<TElement>>(EquivalencyNodeKind.Sequence)
+    {
+        public override Type? ElementType => typeof(TElement);
+        public override IEnumerable GetElements(object instance) => ((ReadOnlyMemory<TElement>)instance).ToArray();
+    }
+
+    private sealed class OpaqueShape<T>() : ShapeOf<T>(EquivalencyNodeKind.Opaque);
 
     private sealed class SetShape<T, TElement>(bool keepsAnOrder) : ShapeOf<T>(EquivalencyNodeKind.Set)
     {

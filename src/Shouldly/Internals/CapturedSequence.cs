@@ -33,6 +33,16 @@ static class CapturedSequence
             : new(null, new LazyCapture<T>(sequence, sequence));
 
     /// <summary>
+    /// Captures a second sequence for an assertion that has already captured one as <paramref name="first"/>. When
+    /// the two are the same sequence, it is read once, through the first capture, so passing a sequence that can
+    /// only be read once as both actual and expected doesn't read it twice.
+    /// </summary>
+    public static CapturedSequence<T> Of<T>(IEnumerable<T>? sequence, CapturedSequence<T> first) =>
+        sequence is not null && first.Items is ICapturedSequence captured && ReferenceEquals(captured.Original, sequence)
+            ? new(first.Items, null)
+            : Of(sequence);
+
+    /// <summary>
     /// <paramref name="value"/> read as far as a failure message shows, when it is a sequence, so that the message
     /// can format it, fall back to it as the subject and highlight its differences without reading it again, and
     /// is unaffected if the sequence changes later. Any other value, and a collection, is returned as it is.
@@ -144,7 +154,7 @@ static class CapturedSequence
 }
 
 /// <summary>
-/// A sequence captured by <see cref="CapturedSequence.Of{T}"/>, for the length of one assertion.
+/// A sequence captured by <see cref="CapturedSequence.Of{T}(IEnumerable{T})"/>, for the length of one assertion.
 /// </summary>
 readonly struct CapturedSequence<T> : IDisposable
 {

@@ -5,7 +5,7 @@ Shouldly has a few configuration options:
 
 ## DefaultFloatingPointTolerance
 
-A linear tolerance used when an assertion compares two `float` or `double` values and wasn't given
+A linear tolerance used when an assertion compares two `float`, `double`, or `Half` values and wasn't given
 a tolerance of its own. `decimal` and integer values are always compared exactly.
 
 ```csharp
@@ -19,11 +19,13 @@ It applies to:
 
 - `ShouldBe` and `ShouldNotBe`, including collections (with or without `ignoreOrder`), spans and
   memory, and the items of a tuple or `KeyValuePair`
+- membership and set assertions: `ShouldContain`, `ShouldNotContain`, `ShouldBeOneOf`,
+  `ShouldNotBeOneOf`, `ShouldBeSubsetOf`, and `ShouldBeUnique`
 - `ShouldContainKeyAndValue` and `ShouldNotContainValueForKey`
 - the leaf values that `ShouldBeEquivalentTo` compares, wherever they sit in the graph: members,
   collection elements, dictionary keys and values, and the members of records and tuples
 
-A `float` or `double` inside a value compared with its own `Equals` isn't reached by the tolerance.
+A `float`, `double`, or `Half` inside a value compared with its own `Equals` isn't reached by the tolerance.
 For example, `ShouldBe` on two records uses the record's `Equals`, which compares its `double`
 members exactly. Use `ShouldBeEquivalentTo` to compare them member by member.
 

@@ -56,17 +56,32 @@ readonly struct EqualityStep
     /// </summary>
     public static EqualityStep Structural(object expected, object actual)
     {
-        // Strings are compared with their own Equals rather than walked as sequences of characters.
-        if (expected is string && actual is string)
-            return new(EqualityStepKind.String);
+        // Strings are atomic values, not sequences of characters: comparing a string with a non-string (such as
+        // char[] or an empty dictionary) never walks the string as an IEnumerable<char>, matching ShouldBeEquivalentTo.
+        if (expected is string || actual is string)
+            return expected is string && actual is string
+                ? new(EqualityStepKind.String)
+                : new(EqualityStepKind.OwnEquality);
+
+#if NET8_0_OR_GREATER
+        // System.Text.Json values are atomic JSON values, not general collections: comparing a JsonArray or
+        // JsonObject with a non-JSON collection never falls through to TryGetEnumerable, preserving transitivity
+        // (empty JsonArray != empty JsonObject) and matching ShouldBeEquivalentTo.
+        if (JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual)))
+            return new(EqualityStepKind.OwnEquality);
+#endif
 
         if (Numbers.IsNumber(expected) && Numbers.IsNumber(actual))
             return new(EqualityStepKind.Number);
 
-        // Anything it can enumerate, a Memory<T> included. The order a dictionary or a set enumerates in isn't part
-        // of its value (#1430).
+        // Anything it can enumerate, a Memory<T> included. Multidimensional arrays must match in rank and
+        // dimension lengths instead of flattening, and the order an inherently unordered dictionary or set
+        // enumerates in isn't part of its value (#1430).
         if (expected.TryGetEnumerable(out var expectedItems) && actual.TryGetEnumerable(out var actualItems))
         {
+            if (!HaveSameArrayShape(expected, actual))
+                return new(EqualityStepKind.ArrayShapeMismatch);
+
             return new(
                 UnorderedCollection.IgnoresOrder(actual, expected) ? EqualityStepKind.UnorderedCollection : EqualityStepKind.Sequence,
                 expectedItems: expectedItems,
@@ -80,6 +95,30 @@ readonly struct EqualityStep
             return new(EqualityStepKind.Tuple);
 
         return new(EqualityStepKind.OwnEquality);
+    }
+
+    /// <summary>
+    /// Whether two collections agree on multidimensional array shape. When neither is a multidimensional array
+    /// (<see cref="Array.Rank"/> &gt; 1), any two sequences can be compared element by element; when either is,
+    /// both must be arrays of the same rank and dimension lengths, matching <c>ShouldBeEquivalentTo</c>.
+    /// </summary>
+    public static bool HaveSameArrayShape(object expected, object actual)
+    {
+        var expectedArray = CapturedSequence.Original(expected) as Array;
+        var actualArray = CapturedSequence.Original(actual) as Array;
+        if (expectedArray is not { Rank: > 1 } && actualArray is not { Rank: > 1 })
+            return true;
+
+        if (expectedArray is null || actualArray is null || expectedArray.Rank != actualArray.Rank)
+            return false;
+
+        for (var dimension = 0; dimension < expectedArray.Rank; dimension++)
+        {
+            if (expectedArray.GetLength(dimension) != actualArray.GetLength(dimension))
+                return false;
+        }
+
+        return true;
     }
 }
 
@@ -106,12 +145,15 @@ enum EqualityStepKind
     /// <summary>Two sequences: items compared in order.</summary>
     Sequence,
 
+    /// <summary>A multidimensional array paired with an array of different rank/dimensions or a non-array.</summary>
+    ArrayShapeMismatch,
+
     /// <summary>Two key/value pairs or tuples: items compared one by one.</summary>
     Tuple,
 
     /// <summary>
-    /// The type's own equality: <c>IEquatable&lt;T&gt;</c>, an <c>Equals</c> override, <c>CompareTo</c>, or reference
-    /// equality.
+    /// The type's own equality: <c>IEquatable&lt;T&gt;</c>, an <c>Equals</c> override, <c>ValueType.Equals</c>, or
+    /// reference equality.
     /// </summary>
     OwnEquality
 }

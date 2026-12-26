@@ -1,0 +1,8 @@
+time
+    should be
+14:30:45.4560000
+    but was
+14:30:45.1230000
+
+Additional Info:
+    Some additional context

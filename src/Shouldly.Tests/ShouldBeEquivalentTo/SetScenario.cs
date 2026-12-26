@@ -70,19 +70,25 @@ public class SetScenario
             new HashSet<int> { 2, 1 }.ShouldBeEquivalentTo(new[] { 1, 1, 2 }));
     }
 
-    // A SortedSet does have one, which a test may be about. Against another set, it isn't compared.
+    // A SortedSet keeps an order of its own, so against a list or another SortedSet it is compared in order.
+    // Against an inherently unordered HashSet, order is ignored.
     [Fact]
-    public void ShouldCompareASortedSetWithAListInOrder()
+    public void ShouldCompareASortedSetWithAListAndAnotherSortedSetInOrder()
     {
         var descending = new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 };
+        var ascending = new SortedSet<int> { 1, 2, 3 };
 
         descending.ShouldBeEquivalentTo(new[] { 3, 2, 1 });
         new[] { 3, 2, 1 }.ShouldBeEquivalentTo(descending);
         descending.ShouldBeEquivalentTo(new HashSet<int> { 1, 2, 3 });
         new HashSet<int> { 1, 2, 3 }.ShouldBeEquivalentTo(descending);
+        descending.ShouldBeEquivalentTo(new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 });
 
         Should.Throw<ShouldAssertException>(() => descending.ShouldBeEquivalentTo(new[] { 1, 2, 3 }));
         Should.Throw<ShouldAssertException>(() => new[] { 1, 2, 3 }.ShouldBeEquivalentTo(descending));
+        Should.Throw<ShouldAssertException>(() => descending.ShouldBeEquivalentTo(ascending));
+        Should.Throw<ShouldAssertException>(() => ascending.ShouldBeEquivalentTo(descending));
+        descending.ShouldBeEquivalentTo(ascending, new EquivalencyOptions { IgnoreOrder = true });
     }
 
     [Fact]
