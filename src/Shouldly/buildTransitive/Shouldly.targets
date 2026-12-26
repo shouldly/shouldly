@@ -17,11 +17,13 @@
     <!--
         NuGet gives a .NET project older than Shouldly's oldest .NET build the netstandard2.0 build, which
         is meant for .NET Framework, without saying so. SuppressTfmSupportBuildWarnings is the property
-        Microsoft's own packages use for the same warning.
+        Microsoft's own packages use for the same warning. MSBuild before 16.9 doesn't apply NoWarn to a
+        Warning task, so the condition does.
     -->
     <Target Name="_ShouldlyWarnUnsupportedTargetFramework"
             BeforeTargets="CoreCompile"
             Condition=" '$(SuppressTfmSupportBuildWarnings)' != 'true'
+                        AND !$(NoWarn.Contains('SHLDLY0001'))
                         AND '$(TargetFrameworkIdentifier)' == '.NETCoreApp'
                         AND $([MSBuild]::VersionLessThan('$(TargetFrameworkVersion)', '10.0')) ">
         <Warning Code="SHLDLY0001"
