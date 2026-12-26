@@ -8,7 +8,8 @@ namespace Shouldly.Analyzers;
 /// <summary>
 /// SHLDLY1004: <c>Should.NotThrow(() => service.SaveAsync())</c> where <c>SaveAsync</c> returns a ValueTask. Shouldly
 /// has no overloads for one, because an async lambda would be ambiguous between them and those for a Task (#753), so
-/// the call binds to an overload that takes any value, and passes once it has the ValueTask.
+/// the call binds to an overload that takes any value, and passes once it has the ValueTask. The same goes for
+/// anything else that can be awaited, such as what <c>ConfigureAwait</c> returns.
 /// </summary>
 /// <remarks>
 /// <c>Throw</c> isn't included: it fails unless the delegate itself throws.
@@ -28,14 +29,25 @@ public sealed class NeverRunsAnalyzer() : AssertionAnalyzer(Rules.NeverRuns)
             if (argument.Parameter?.Type.TypeKind != TypeKind.Delegate || Returned(AssertionCall.Unconverted(argument.Value)) is not var (type, isCall))
                 continue;
 
-            if (call.Symbols.IsValueTask(type))
-                call.Report(call.Name, "await", "ValueTask", "Pass an async lambda that awaits it");
+            if (IsAwaitedByCaller(type, call))
+                call.Report(call.Name, "await", type!.Name, "Pass an async lambda that awaits it");
             else if (call.Symbols.IsAsyncEnumerable(type))
                 call.Report(call.Name, "enumerate", "IAsyncEnumerable", "Pass an async lambda that enumerates it");
             else if (type?.TypeKind == TypeKind.Delegate && !isCall)
                 call.Report(call.Name, "call", "delegate", "Pass the delegate itself, or call it in the lambda");
         }
     }
+
+    /// <summary>
+    /// Whether a type can be awaited, but isn't a Task, which Shouldly awaits itself: a ValueTask, what ConfigureAwait
+    /// returns, or a library's own. One that is only awaitable through an extension method may not be work at all.
+    /// </summary>
+    private static bool IsAwaitedByCaller(ITypeSymbol? type, AssertionCall call) =>
+        type is not null
+        && !call.Symbols.IsTask(type)
+        && call.Model.LookupSymbols(call.Syntax.SpanStart, type, "GetAwaiter").Any(member =>
+            member is IMethodSymbol { IsStatic: false, Parameters.IsEmpty: true, IsGenericMethod: false } method
+            && method.ReturnType.GetMembers("IsCompleted").Any());
 
     /// <summary>
     /// What a delegate returns, and whether that is the result of a call. A delegate that a call returns has at least
