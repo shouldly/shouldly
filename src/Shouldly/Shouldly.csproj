@@ -13,6 +13,12 @@
       <LogicalName>ILLink.Substitutions.xml</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <!-- The analyzers ship inside this package. The code fixes' output has both assemblies in it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Shouldly.Analyzers.CodeFixes\Shouldly.Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+    <None Include="..\Shouldly.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\Shouldly.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="..\Shouldly.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\Shouldly.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
   <ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0' ">
     <PackageReference Include="System.Memory" />
     <PackageReference Include="PolySharp" PrivateAssets="all" />

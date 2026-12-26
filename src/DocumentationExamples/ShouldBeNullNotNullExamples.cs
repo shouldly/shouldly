@@ -80,12 +80,14 @@ public class ShouldBeNullNotNullExamples
     [Fact]
     public void NullConditionalSkipsTheAssertion()
     {
+#pragma warning disable SHLDLY1001 // It is what the example is about
         #region NullConditionalSkipsTheAssertion
 
         Person? person = null;
         person?.Name.ShouldBe("Homer"); // passes: ShouldBe is never called
 
         #endregion
+#pragma warning restore SHLDLY1001
     }
 
     [Fact]

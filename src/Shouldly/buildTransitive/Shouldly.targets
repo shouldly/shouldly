@@ -15,6 +15,19 @@
     </Target>
 
     <!--
+        DisableShouldlyAnalyzers turns every Shouldly analyzer off, for a project or, from a Directory.Build.props, for
+        a whole solution. ExcludeAssets="analyzers" on the PackageReference has no effect: the SDK passes a package's
+        analyzers to the compiler regardless.
+    -->
+    <Target Name="_ShouldlyRemoveAnalyzers"
+            BeforeTargets="CoreCompile"
+            Condition=" '$(DisableShouldlyAnalyzers)' == 'true' ">
+        <ItemGroup>
+            <Analyzer Remove="@(Analyzer)" Condition=" '%(Filename)' == 'Shouldly.Analyzers' OR '%(Filename)' == 'Shouldly.Analyzers.CodeFixes' " />
+        </ItemGroup>
+    </Target>
+
+    <!--
         NuGet gives a .NET project older than Shouldly's oldest .NET build the netstandard2.0 build, which
         is meant for .NET Framework, without saying so. SuppressTfmSupportBuildWarnings is the property
         Microsoft's own packages use for the same warning. MSBuild before 16.9 doesn't apply NoWarn to a
