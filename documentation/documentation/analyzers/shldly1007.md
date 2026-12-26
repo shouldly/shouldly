@@ -7,7 +7,7 @@ order.Total.ShouldNotBeSameAs(0m);
 result.ShouldNotBeOfType<IDisposable>();
 ```
 
-- **`ShouldNotBeSameAs` with a value type** compares references. A value type is boxed as a new object each time, so the two are never the same object, even for equal values.
+- **`ShouldNotBeSameAs` with a value type** compares references. A value type is boxed as a new object each time, so the two are never the same object, even for equal values. A nullable value type isn't reported, because it is boxed as `null` when it has no value.
 - **`ShouldNotBeOfType` with an interface or an abstract class** checks for that exact type, and no object's exact type is an interface or an abstract class.
 
 ## How to fix it

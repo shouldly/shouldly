@@ -18,7 +18,7 @@ public sealed class ConditionCannotFailAnalyzer() : AssertionAnalyzer(Rules.Cond
             return;
 
         // Read from the syntax, because Roslyn 4.8 has no operation for a collection expression.
-        foreach (var lambda in call.Syntax.ArgumentList.Arguments.SelectMany(LambdasOf))
+        foreach (var lambda in call.Syntax.ArgumentList.Arguments.SelectMany(argument => LambdasOf(argument, call)))
         {
             if (call.Model.GetSymbolInfo(lambda, call.CancellationToken).Symbol is not IMethodSymbol { ReturnsVoid: true } symbol)
                 continue;
@@ -44,8 +44,14 @@ public sealed class ConditionCannotFailAnalyzer() : AssertionAnalyzer(Rules.Cond
     /// <summary>
     /// The lambdas the argument is or lists, but not those that are given to something else inside it.
     /// </summary>
-    private static IEnumerable<AnonymousFunctionExpressionSyntax> LambdasOf(ArgumentSyntax argument) =>
-        argument.DescendantNodes(node => node is not (AnonymousFunctionExpressionSyntax or InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax))
+    private static IEnumerable<AnonymousFunctionExpressionSyntax> LambdasOf(ArgumentSyntax argument, AssertionCall call) =>
+        argument.DescendantNodes(node => node switch
+            {
+                AnonymousFunctionExpressionSyntax or InvocationExpressionSyntax => false,
+                // new Action(() => ...) is the lambda.
+                BaseObjectCreationExpressionSyntax => call.Model.GetTypeInfo(node, call.CancellationToken).Type?.TypeKind == TypeKind.Delegate,
+                _ => true
+            })
             .OfType<AnonymousFunctionExpressionSyntax>();
 
     private static ExpressionSyntax? OnlyStatement(AnonymousFunctionExpressionSyntax lambda) =>

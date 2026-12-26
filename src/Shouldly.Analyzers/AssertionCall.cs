@@ -41,6 +41,12 @@ internal sealed class AssertionCall(
     public IOperation? this[string parameter] => Unconverted(Argument(parameter));
 
     /// <summary>
+    /// The type an assertion such as <c>ShouldNotBeOfType</c> is given, as a type argument or a <c>typeof</c>.
+    /// </summary>
+    public ITypeSymbol? ExpectedType =>
+        Method.TypeArguments is [var argument] ? argument : (this["expected"] as ITypeOfOperation)?.TypeOperand;
+
+    /// <summary>
     /// Whether nothing reads what the assertion returns.
     /// </summary>
     public bool ResultIsDiscarded

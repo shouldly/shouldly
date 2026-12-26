@@ -31,7 +31,7 @@ public sealed class NeverFailsAnalyzer() : AssertionAnalyzer(Rules.NeverFails)
 
     private static ITypeSymbol? NeverExactType(AssertionCall call)
     {
-        var type = call.Method.TypeArguments is [var argument] ? argument : (call["expected"] as ITypeOfOperation)?.TypeOperand;
+        var type = call.ExpectedType;
         return type is { TypeKind: TypeKind.Interface } or { TypeKind: TypeKind.Class, IsAbstract: true } ? type : null;
     }
 

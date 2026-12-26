@@ -20,16 +20,25 @@ public sealed class StrayArgumentAnalyzer() : AssertionAnalyzer(Rules.StrayArgum
             if (argument is { ArgumentKind: ArgumentKind.Explicit, Syntax: ArgumentSyntax { NameColon: null } syntax, Parameter: { } parameter }
                 && CapturesExpression(parameter)
                 && argument.Value.ConstantValue is not { HasValue: true, Value: null }
-                && !ForwardsExpression(argument.Value))
+                && (argument.Value.ConstantValue.HasValue || !IsInCustomAssertion(call)))
                 call.ReportAt(syntax.GetLocation(), call.Name, syntax.ToString());
         }
     }
 
     /// <summary>
-    /// Whether a custom assertion is passing on the expression it captured itself.
+    /// Whether the call is in a method that captures an expression itself, and so has one to pass on.
     /// </summary>
-    private static bool ForwardsExpression(IOperation value) =>
-        value.DescendantsAndSelf().Any(operation => operation is IParameterReferenceOperation reference && CapturesExpression(reference.Parameter));
+    private static bool IsInCustomAssertion(AssertionCall call)
+    {
+        var symbol = call.Model.GetEnclosingSymbol(call.Syntax.SpanStart, call.CancellationToken);
+        for (; symbol is IMethodSymbol method; symbol = symbol.ContainingSymbol)
+        {
+            if (method.Parameters.Any(CapturesExpression))
+                return true;
+        }
+
+        return false;
+    }
 
     // By name, because the attribute is a polyfill of its own in each assembly built for netstandard2.0.
     private static bool CapturesExpression(IParameterSymbol parameter) =>

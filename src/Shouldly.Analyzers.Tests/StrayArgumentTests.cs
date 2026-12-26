@@ -17,17 +17,23 @@ public class StrayArgumentTests
     [InlineData("""names.ShouldContain("a", "message", null);""")]
     public Task IgnoresOneThatIsMeant(string statement) => Verify.Statements(statement);
 
-    [Fact]
-    public Task IgnoresACustomAssertionPassingItsExpressionOn() => Verify.Code(
-        """
+    [Theory]
+    [InlineData("""actual.ShouldBe("Homer", customMessage, actualExpression);""")]
+    [InlineData("""var expression = actualExpression ?? "name"; actual.ShouldBe("Homer", customMessage, expression);""")]
+    [InlineData("""Should.NotThrow(() => actual.ShouldBe("Homer", customMessage, actualExpression));""")]
+    [InlineData("""actual.ShouldBe("Homer", customMessage, {|SHLDLY1005:"Marge"|});""")]
+    public Task IgnoresACustomAssertionPassingItsExpressionOn(string statements) => Verify.Code(
+        $$"""
         using System.Runtime.CompilerServices;
         using Shouldly;
 
         public static class CustomAssertions
         {
             public static void ShouldBeHomer(this string actual, string? customMessage = null,
-                [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-                actual.ShouldBe("Homer", customMessage, actualExpression);
+                [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+            {
+                {{statements}}
+            }
         }
         """);
 }

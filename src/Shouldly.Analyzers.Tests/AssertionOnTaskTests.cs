@@ -21,6 +21,8 @@ public class AssertionOnTaskTests
     [InlineData("var saving = service.SaveAsync(); saving.ShouldNotBeNull(); await saving;")]
     [InlineData("service.FindAsync().ShouldNotBeSameAs(service.FindAsync());")]
     [InlineData("service.SaveAsync().ShouldBeOfType<Task>();")]
+    [InlineData("service.SaveAsync().ShouldNotBeOfType<Task>();")]
+    [InlineData("service.SaveAsync().ShouldNotBeOfType(typeof(Task));")]
     [InlineData("known.ShouldNotBeNull();")]
     public Task IgnoresAnAssertionThatIsAboutTheTask(string statement) => Verify.Statements(WithoutCS4014(statement));
 
