@@ -14,9 +14,9 @@ namespace Shouldly.Internals;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Unlike an equality rule, this isn't registered: <c>System.Text.Json</c> is part of .NET from .NET 8, where
-/// Shouldly can refer to it without reflection. An equality rule registered for one of these types still decides
-/// first. On older frameworks Shouldly doesn't know the types, and their users register the rule.
+/// Unlike an equality rule, this isn't registered: <c>System.Text.Json</c> is part of .NET, so Shouldly's
+/// .NET build can refer to it without reflection. An equality rule registered for one of these types still decides
+/// first. The netstandard2.0 build doesn't know the types, and its users register the rule.
 /// </para>
 /// <para>
 /// Only a pair of JSON values is compared this way. Against a collection that isn't JSON (a
@@ -65,8 +65,7 @@ static class JsonValues
             ? SameElement(expectedElement, actualElement)
             : JsonNode.DeepEquals(ToNode(expected), ToNode(actual));
 
-    // JsonElement.DeepEquals does this from .NET 9. Shouldly also runs on .NET 8, so it walks objects and arrays
-    // itself wherever it runs, and what it does is then the same, and tested, on each. A string or a number is still
+    // Walks objects and arrays as JsonElement.DeepEquals does, which the tests hold it to. A string or a number is
     // compared by the runtime.
     private static bool SameElement(JsonElement expected, JsonElement actual)
     {
