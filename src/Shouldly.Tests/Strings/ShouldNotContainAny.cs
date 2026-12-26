@@ -37,4 +37,11 @@ public class ShouldNotContainAny
         Verify.ShouldFail(() =>
             target.ShouldNotContainAny(["name", "slim"], Case.Insensitive, "Custom error message"));
     }
+
+    [Fact]
+    public void NullActualShouldPass()
+    {
+        string? target = null;
+        target.ShouldNotContainAny(["a"]);
+    }
 }
