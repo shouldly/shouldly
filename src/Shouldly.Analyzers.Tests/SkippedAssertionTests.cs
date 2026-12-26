@@ -16,6 +16,7 @@ public class SkippedAssertionTests
     [InlineData("""{|SHLDLY1001:person?.Name.ToUpper().ShouldBe|}("HOMER");""")]
     [InlineData("""{|SHLDLY1001:number?.ShouldBe|}(3);""")]
     [InlineData("""var name = {|SHLDLY1001:person?.Name.ShouldNotBeNull|}();""")]
+    [InlineData("""var name = {|SHLDLY1001:person?.Name.ShouldNotBeNull|}() ?? "";""")]
     [InlineData("""Should.NotThrow(() => {|SHLDLY1001:person?.Name.ShouldBe|}("Homer"));""")]
     [InlineData("""known.ShouldSatisfy([p => {|SHLDLY1001:p.Partner?.Name.ShouldBe|}("Marge")]);""")]
     public Task ReportsAnAssertionThatNullSkips(string statement) => Verify.Statements(statement);
@@ -26,6 +27,8 @@ public class SkippedAssertionTests
     [InlineData("""known.Name.ShouldBe(person?.Name);""")]
     [InlineData("""person.ShouldNotBeNull()?.Name.ToString();""")]
     [InlineData("""person?.Children.ToList().ForEach(child => child.ShouldNotBeNull());""")]
+    [InlineData("""var age = person?.Age.ShouldBeOfType<int>() ?? throw new Exception();""")]
+    [InlineData("""var name = (person?.Partner.ShouldNotBeNull().Name) ?? throw new Exception();""")]
     public Task IgnoresAnAssertionThatAlwaysRuns(string statement) => Verify.Statements(statement);
 
     [Theory]

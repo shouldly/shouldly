@@ -17,8 +17,14 @@ public sealed class ConditionCannotFailAnalyzer() : AssertionAnalyzer(Rules.Cond
         if (!call.Method.OriginalDefinition.Parameters.Any(parameter => TakesVoidDelegate(parameter.Type)))
             return;
 
+        // The conditions are what is left without these. A params argument has no syntax of its own to find them by.
+        var others = call.Operation.Arguments
+            .Where(argument => argument.Parameter is { } parameter && !TakesVoidDelegate(parameter.OriginalDefinition.Type))
+            .Select(argument => argument.Syntax)
+            .ToList();
+
         // Read from the syntax, because Roslyn 4.8 has no operation for a collection expression.
-        foreach (var lambda in call.Syntax.ArgumentList.Arguments.SelectMany(argument => LambdasOf(argument, call)))
+        foreach (var lambda in call.Syntax.ArgumentList.Arguments.Where(argument => !others.Contains(argument)).SelectMany(argument => LambdasOf(argument, call)))
         {
             if (call.Model.GetSymbolInfo(lambda, call.CancellationToken).Symbol is not IMethodSymbol { ReturnsVoid: true } symbol)
                 continue;

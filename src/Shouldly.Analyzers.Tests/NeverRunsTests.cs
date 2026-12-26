@@ -35,6 +35,7 @@ public class NeverRunsTests
     [Theory]
     [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => new Library().SaveAsync());")]
     [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => new Library().SaveDerivedAsync());")]
+    [InlineData("{|SHLDLY1004:Should.NotThrow|}(() => new Library().SaveWithDerivedAwaiterAsync());")]
     [InlineData("{|SHLDLY1004:Should.CompleteIn|}(() => new Library().SaveAsync(), TimeSpan.FromSeconds(1));")]
     [InlineData("Should.NotThrow(async () => await new Library().SaveAsync());")]
     // An extension method can make anything awaitable, and that doesn't make every TimeSpan work to wait for.
@@ -47,6 +48,7 @@ public class NeverRunsTests
         {
             public LibraryTask SaveAsync() => new();
             public DerivedTask SaveDerivedAsync() => new();
+            public TaskWithDerivedAwaiter SaveWithDerivedAwaiterAsync() => new();
             public TimeSpan Delay() => default;
             public HasOtherGetAwaiter NotAwaitable() => new();
         }
@@ -58,9 +60,28 @@ public class NeverRunsTests
 
         public class DerivedTask : LibraryTask { }
 
+        public class TaskWithDerivedAwaiter
+        {
+            public DerivedAwaiter GetAwaiter() => new();
+        }
+
+        public class DerivedAwaiter : Awaiter { }
+
+        public class Awaiter : System.Runtime.CompilerServices.INotifyCompletion
+        {
+            public bool IsCompleted => true;
+            public void GetResult() { }
+            public void OnCompleted(Action continuation) { }
+        }
+
         public class HasOtherGetAwaiter
         {
-            public string GetAwaiter() => "";
+            public Status GetAwaiter() => new();
+        }
+
+        public class Status
+        {
+            public bool IsCompleted => true;
         }
 
         public static class TimeSpanExtensions

@@ -21,7 +21,7 @@ public sealed class SkippedAssertionAnalyzer() : AssertionAnalyzer(Rules.Skipped
 
         var accesses = NullConditionalChain.Around(call.Syntax);
         var skipping = accesses.Find(access => !IsNeverNull(access.Expression, call.Model, call.CancellationToken));
-        if (skipping is null || FollowsAnotherAssertion(call))
+        if (skipping is null || ThrowsForNull(accesses[0]) || FollowsAnotherAssertion(call))
             return;
 
         var value = TextSpan.FromBounds(accesses[0].SpanStart, skipping.Expression.Span.End);
@@ -54,6 +54,16 @@ public sealed class SkippedAssertionAnalyzer() : AssertionAnalyzer(Rules.Skipped
             && AssertionCall.Unconverted(argument.Value) is { ConstantValue: { HasValue: true, Value: null } }),
         _ => false
     };
+
+    /// <summary>
+    /// Whether null fails the test anyway: <c>person?.Name.ShouldNotBeNull() ?? throw new Exception()</c>.
+    /// </summary>
+    private static bool ThrowsForNull(ExpressionSyntax chain)
+    {
+        while (chain.Parent is ParenthesizedExpressionSyntax parenthesized)
+            chain = parenthesized;
+        return chain.Parent is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.CoalesceExpression, Right: ThrowExpressionSyntax };
+    }
 
     /// <summary>
     /// Whether an assertion earlier in the chain is reported already, as in <c>a?.B.ShouldNotBeNull().C.ShouldBe(1)</c>.

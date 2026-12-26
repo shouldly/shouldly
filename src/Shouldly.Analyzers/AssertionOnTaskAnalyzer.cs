@@ -23,8 +23,8 @@ public sealed class AssertionOnTaskAnalyzer() : AssertionAnalyzer(Rules.AssertsO
         if (IsAwaitable(call["expected"]?.Type))
             return;
 
-        // A task can be exactly a Task, or something derived from it.
-        if (call.Name == "ShouldNotBeOfType" && IsAwaitable(call.ExpectedType))
+        // A task can be exactly a Task, or something derived from it, but not a ValueTask.
+        if (call.Name == "ShouldNotBeOfType" && IsAwaitable(call.ExpectedType) && call.Symbols.IsTask(call.ExpectedType) == call.Symbols.IsTask(actual.Type))
             return;
 
         call.Report(call.Name, call.Symbols.IsTask(actual.Type) ? "Task" : "ValueTask");

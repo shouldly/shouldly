@@ -47,7 +47,7 @@ public sealed class NeverRunsAnalyzer() : AssertionAnalyzer(Rules.NeverRuns)
         && !call.Symbols.IsTask(type)
         && call.Model.LookupSymbols(call.Syntax.SpanStart, type, "GetAwaiter").Any(member =>
             member is IMethodSymbol { IsStatic: false, Parameters.IsEmpty: true, IsGenericMethod: false } method
-            && method.ReturnType.GetMembers("IsCompleted").Any());
+            && call.Symbols.IsAwaiter(method.ReturnType));
 
     /// <summary>
     /// What a delegate returns, and whether that is the result of a call. A delegate that a call returns has at least

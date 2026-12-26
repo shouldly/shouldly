@@ -12,6 +12,7 @@ internal sealed class KnownSymbols
     private readonly INamedTypeSymbol? _valueTask;
     private readonly INamedTypeSymbol? _valueTaskOfT;
     private readonly INamedTypeSymbol? _asyncEnumerable;
+    private readonly INamedTypeSymbol? _notifyCompletion;
 
     private KnownSymbols(INamedTypeSymbol should, Compilation compilation)
     {
@@ -20,6 +21,7 @@ internal sealed class KnownSymbols
         _valueTask = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask");
         _valueTaskOfT = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
         _asyncEnumerable = compilation.GetTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1");
+        _notifyCompletion = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.INotifyCompletion");
     }
 
     /// <summary>
@@ -51,6 +53,12 @@ internal sealed class KnownSymbols
     public bool IsValueTask(ITypeSymbol? type) => Is(type, _valueTask) || Is(type, _valueTaskOfT);
 
     public bool IsAsyncEnumerable(ITypeSymbol? type) => Is(type, _asyncEnumerable);
+
+    /// <summary>
+    /// Whether a type is what <c>GetAwaiter</c> returns for something that can be awaited. The compiler asks for
+    /// <c>IsCompleted</c> and <c>GetResult</c> too, but nothing implements this interface without being an awaiter.
+    /// </summary>
+    public bool IsAwaiter(ITypeSymbol type) => type.AllInterfaces.Any(implemented => Is(implemented, _notifyCompletion));
 
     private static bool Is(ITypeSymbol? type, INamedTypeSymbol? known) =>
         known != null && SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, known);
