@@ -28,33 +28,18 @@
     </Target>
 
     <!--
-        On net8.0+ Shouldly relies on CallerArgumentExpression (C# 10) to capture the caller's
-        source expression. With an older LangVersion the compiler will not emit the expression
-        text, so assertion failure messages fall back to a formatted value instead. Warn the
-        consumer so they can raise LangVersion or suppress this advisory.
+        NuGet gives a .NET project older than Shouldly's oldest .NET build the netstandard2.0 build, which
+        is meant for .NET Framework, without saying so. SuppressTfmSupportBuildWarnings is the property
+        Microsoft's own packages use for the same warning. MSBuild before 16.9 doesn't apply NoWarn to a
+        Warning task, so the condition does. It avoids VersionLessThan, which MSBuild has only from 16.5.
     -->
-    <Target Name="_ShouldlyWarnUnsupportedLangVersion"
+    <Target Name="_ShouldlyWarnUnsupportedTargetFramework"
             BeforeTargets="CoreCompile"
-            Condition=" '$(ShouldlySkipLangVersionCheck)' != 'true'
-                        AND $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))
-                        AND ( '$(LangVersion)' == 'ISO-1'
-                              OR '$(LangVersion)' == 'ISO-2'
-                              OR '$(LangVersion)' == '1'
-                              OR '$(LangVersion)' == '2'
-                              OR '$(LangVersion)' == '3'
-                              OR '$(LangVersion)' == '4'
-                              OR '$(LangVersion)' == '5'
-                              OR '$(LangVersion)' == '6'
-                              OR '$(LangVersion)' == '7'
-                              OR '$(LangVersion)' == '7.0'
-                              OR '$(LangVersion)' == '7.1'
-                              OR '$(LangVersion)' == '7.2'
-                              OR '$(LangVersion)' == '7.3'
-                              OR '$(LangVersion)' == '8'
-                              OR '$(LangVersion)' == '8.0'
-                              OR '$(LangVersion)' == '9'
-                              OR '$(LangVersion)' == '9.0' ) ">
+            Condition=" '$(SuppressTfmSupportBuildWarnings)' != 'true'
+                        AND !$(NoWarn.Contains('SHLDLY0001'))
+                        AND '$(TargetFrameworkIdentifier)' == '.NETCoreApp'
+                        AND $(TargetFrameworkVersion.TrimStart('v')) &lt; '10.0' ">
         <Warning Code="SHLDLY0001"
-                 Text="Shouldly: LangVersion '$(LangVersion)' is older than C# 10. On $(TargetFramework) Shouldly captures caller expressions via CallerArgumentExpression (a C# 10 feature) — with an older LangVersion failure messages will show formatted values instead of the original expression. Set &lt;LangVersion&gt;10.0&lt;/LangVersion&gt; or higher, or set &lt;ShouldlySkipLangVersionCheck&gt;true&lt;/ShouldlySkipLangVersionCheck&gt; to suppress this warning." />
+                 Text="Shouldly 5 doesn't support $(TargetFramework) and has not been tested with it. It falls back to its netstandard2.0 build, where some assertions and failure messages are less accurate: see https://docs.shouldly.org/documentation/upgrade/4to5. Consider upgrading your TargetFramework to net10.0 or later. You may also set &lt;SuppressTfmSupportBuildWarnings&gt;true&lt;/SuppressTfmSupportBuildWarnings&gt; in the project file to ignore this warning and attempt to run in this unsupported configuration at your own risk." />
     </Target>
 </Project>

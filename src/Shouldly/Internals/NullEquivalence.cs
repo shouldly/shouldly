@@ -44,7 +44,7 @@ static class NullEquivalence
 
 #if NETSTANDARD2_0
         // System.Collections.Immutable isn't referenced on this target, so recognise the type by name and read its
-        // IsDefault property. The AOT analyzers don't run on netstandard2.0, and AOT apps use the net8.0+ assets.
+        // IsDefault property. The AOT analyzers don't run on netstandard2.0, and AOT apps use the net10.0+ assets.
         var definition = type.GetGenericTypeDefinition();
         return definition.FullName == "System.Collections.Immutable.ImmutableArray`1" &&
                definition.Assembly.GetName().Name == "System.Collections.Immutable" &&
