@@ -40,7 +40,7 @@ static class Is
         }
     }
 
-    public static bool StringMatchingRegex(string actual, [RegexPattern] string regexPattern) =>
+    public static bool StringMatchingRegex(string actual, [StringSyntax(StringSyntaxAttribute.Regex)][RegexPattern] string regexPattern) =>
         Regex.IsMatch(actual, regexPattern);
 
     public static bool StringContainingIgnoreCase(string? actual, string expected)
