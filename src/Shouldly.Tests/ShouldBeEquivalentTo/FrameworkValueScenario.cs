@@ -39,6 +39,17 @@ public class FrameworkValueScenario
     }
 
     [Fact]
+    public void ShouldCompareAUsersOwnTypeOfReflectionValueAsOneValue()
+    {
+        // Some of Type's members throw unless it is a type parameter, so a Type can't be walked, whoever wrote it.
+        new { Type = new WrappedType(typeof(int)) }.ShouldBeEquivalentTo(new { Type = new WrappedType(typeof(int)) });
+        Should.Throw<ShouldAssertException>(() =>
+            new { Type = new WrappedType(typeof(int)) }.ShouldBeEquivalentTo(new { Type = new WrappedType(typeof(string)) }));
+    }
+
+    private sealed class WrappedType(Type type) : System.Reflection.TypeDelegator(type);
+
+    [Fact]
     public void ShouldStillCompareTuplesItemByItem()
     {
         // A tuple's own Equals compares a collection-typed item by reference.

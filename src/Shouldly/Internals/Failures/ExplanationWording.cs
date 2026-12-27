@@ -38,11 +38,43 @@ static class ExplanationWording
         }
     }
 
+    /// <summary>
+    /// Why two values compared as leaves or with one null are unequal, without a leading conjunction, or null when
+    /// the two already read differently.
+    /// </summary>
+    public static string? ExplainLeafOrNull(object? actual, object? expected)
+    {
+        try
+        {
+            if (!ReadTheSame(actual, expected))
+                return null;
+
+            if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
+                return NullMismatch(actual, expected)?.Render();
+
+            if (Numbers.IsNumber(actual) && Numbers.IsNumber(expected))
+                return ByNumbers(actual, expected).Render();
+
+            return ByTheirOwnEquality(actual, expected, depth: 0).Render();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     private static string? ExplainTopLevel(Differences differences)
     {
         var (actual, expected) = (differences.Actual, differences.Expected);
         if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
-            return null;
+        {
+            if (differences.Equality.ComparesValuesItself)
+                return ReadTheSame(actual, expected) ? $"but {ByCustomComparer}" : null;
+
+            return NullMismatch(actual, expected) is { } nullFinding
+                ? $"but {nullFinding.Render()}"
+                : null;
+        }
 
         // A comparer of the caller's judged the two whole. None of Shouldly's rules had a say.
         if (differences.Equality.ComparesValuesItself)
@@ -61,6 +93,12 @@ static class ExplanationWording
 
             case EqualityStepKind.Sequence:
                 return differences.InOrder is { } inOrder ? InSequences(inOrder, differences.Equality) : null;
+
+            case EqualityStepKind.ArrayShapeMismatch:
+                return (actual is Array && expected is Array || ReadTheSame(actual, expected)) &&
+                       ByStep(differences, depth: 0) is { } shapeFinding
+                    ? $"but {shapeFinding.Render()}"
+                    : null;
 
             default:
                 return ReadTheSame(actual, expected) && ByStep(differences, depth: 0) is { } finding
@@ -95,8 +133,11 @@ static class ExplanationWording
     /// </summary>
     private static Finding? ByShouldlyEquality(object? actual, object? expected, int depth)
     {
-        if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected) || depth > MaxDepth)
+        if (depth > MaxDepth)
             return null;
+
+        if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
+            return NullMismatch(actual, expected);
 
         return ByStep(Equality<object?>.Default.DifferencesBetween(actual, expected), depth);
     }
@@ -112,6 +153,9 @@ static class ExplanationWording
             case EqualityStepKind.Rule:
                 return new(ByRule(differences.Step.Value.RuleType!));
 
+            case EqualityStepKind.Number:
+                return ByNumbers(actual, expected);
+
             case EqualityStepKind.UnorderedCollection:
                 return differences.Unordered is { } unordered ? InUnordered(unordered, depth + 1) : null;
 
@@ -125,6 +169,11 @@ static class ExplanationWording
                     : null;
                 return (finding ?? new("they differ")).Under($"[{index}]");
             }
+
+            case EqualityStepKind.ArrayShapeMismatch:
+                return actual is Array actualArray && expected is Array expectedArray
+                    ? new($"their array dimensions differ (expected {ArrayDimensions(expectedArray)}, actual {ArrayDimensions(actualArray)})")
+                    : ByTheirOwnEquality(actual, expected, depth);
 
             // A key/value pair or a tuple is compared item by item, each by Shouldly's equality.
             case EqualityStepKind.Tuple when Tuples.TryFindUnequalComponent(expected, actual, Equality<object?>.Default.Comparer, out var name, out var expectedComponent, out var actualComponent):
@@ -170,17 +219,17 @@ static class ExplanationWording
             var inMember = HaveOneGenericDefinition(actualType, expectedType) && ComparesMemberByMember(expectedType, equalsDeclaredBy)
                 ? InMembers(actual, expected, depth)
                 : null;
-            return inMember ?? new($"they are different types (expected {FullName(expectedType)}, actual {FullName(actualType)})");
+            return inMember ?? new($"they are different types (expected {TypeDisplayName.Full(expectedType)}, actual {TypeDisplayName.Full(actualType)})");
         }
 
         if (ComparesByReference(expectedType, equalsDeclaredBy))
         {
-            // ShouldBeEquivalentTo is no way out for a type it has nothing to compare by: one with no public members,
-            // which it refuses, or one it compares as a single value, with the Equals that has just said no.
-            var advice = EquivalencyShapes.TryGetShape(expectedType) is { Kind: EquivalencyNodeKind.Leaf } or { Kind: EquivalencyNodeKind.Complex, Members.Count: 0 }
+            // ShouldBeEquivalentTo is no way out for a type it has nothing to compare by: one with no public members
+            // or opaque contents, which it refuses, or one it compares as a single value, with the Equals that has just said no.
+            var advice = EquivalencyShapes.TryGetShape(expectedType) is { Kind: EquivalencyNodeKind.Leaf or EquivalencyNodeKind.Opaque } or { Kind: EquivalencyNodeKind.Complex, Members.Count: 0 }
                 ? ""
                 : "; use ShouldBeEquivalentTo to compare members";
-            return new($"they are different instances, and {ShortName(expectedType)} compares by reference{advice}");
+            return new($"they are different instances, and {TypeDisplayName.Short(expectedType)} compares by reference{advice}");
         }
 
         if (ComparesMemberByMember(expectedType, equalsDeclaredBy) && InMembers(actual, expected, depth) is { } memberFinding)
@@ -193,14 +242,11 @@ static class ExplanationWording
     // what calling them again bears out.
     private static string ByOwnVerdict(object actual, object expected, Type type, Type equalsDeclaredBy)
     {
-        var definesEquals = type.IsValueType || equalsDeclaredBy != typeof(object) || ImplementsForItself(type, typeof(IEquatable<>));
+        var definesEquals = type.IsValueType || equalsDeclaredBy != typeof(object) || TypeInspection.ImplementsForItself(type, typeof(IEquatable<>));
         if (definesEquals && Returns(() => !expected.Equals(actual)))
-            return $"{ShortName(type)}.Equals returned false";
+            return $"{TypeDisplayName.Short(type)}.Equals returned false";
 
-        if (expected is IComparable comparable && Returns(() => comparable.CompareTo(actual) != 0))
-            return $"{ShortName(type)}.CompareTo did not return 0";
-
-        return $"they are not equal as {ShortName(type)} compares them";
+        return $"they are not equal as {TypeDisplayName.Short(type)} compares them";
     }
 
     /// <summary>
@@ -226,9 +272,11 @@ static class ExplanationWording
                 if (Equals(expectedValue, actualValue))
                     continue;
 
-                var finding = actualValue is not null && expectedValue is not null && ReadTheSame(actualValue, expectedValue)
-                    ? ByTheirOwnEquality(actualValue, expectedValue, depth + 1)
-                    : new(Differ(actualValue, expectedValue));
+                Finding finding;
+                if (actualValue is not null && expectedValue is not null && ReadTheSame(actualValue, expectedValue))
+                    finding = ByTheirOwnEquality(actualValue, expectedValue, depth + 1);
+                else
+                    finding = NullMismatch(actualValue, expectedValue) ?? new(Differ(actualValue, expectedValue));
                 return finding.Under($".{expectedMember.Name}");
             }
         }
@@ -262,14 +310,37 @@ static class ExplanationWording
                expectedText.StartsWith(undecorated, StringComparison.Ordinal);
     }
 
+    private static Finding? NullMismatch(object? actual, object? expected)
+    {
+        var actualIsNull = NullEquivalence.IsNull(actual);
+        var expectedIsNull = NullEquivalence.IsNull(expected);
+        if (actualIsNull == expectedIsNull || !ReadTheSame(actual, expected))
+            return null;
+
+        return expectedIsNull
+            ? new($"actual is {TypeDisplayName.Full(TypeOf(actual!))}, not null")
+            : new($"expected is {TypeDisplayName.Full(TypeOf(expected!))}, not null");
+    }
+
+    // Numbers are compared across types by value (see Numbers), so two that read the same didn't fail because their
+    // types differ: their exact numeric values differ (e.g. a binary floating-point approximation vs a decimal).
+    private static Finding ByNumbers(object actual, object expected)
+    {
+        var actualType = TypeOf(actual);
+        var expectedType = TypeOf(expected);
+        return actualType != expectedType
+            ? new($"their exact numeric values differ (expected {TypeDisplayName.Full(expectedType)}, actual {TypeDisplayName.Full(actualType)})")
+            : new("their exact numeric values differ");
+    }
+
     /// <summary>What a failure message says of two values that an equality rule judged unequal.</summary>
     public static string ByRule(Type ruleType) =>
-        $"the equality rule for {ShortName(ruleType)} says they are not equal";
+        $"the equality rule for {TypeDisplayName.Short(ruleType)} says they are not equal";
 
     private static string Differ(object? actual, object? expected) =>
         $"they differ (expected {expected.ToStringAwesomely()}, actual {actual.ToStringAwesomely()})";
 
-    // Equals and CompareTo are called on the expected value, as Equality calls them.
+    // Equals is called on the expected value, as Equality calls it.
     private static bool Returns(Func<bool> verdict)
     {
         try
@@ -295,93 +366,21 @@ static class ExplanationWording
     private static bool ComparesByReference(Type type, Type equalsDeclaredBy) =>
         !type.IsValueType &&
         equalsDeclaredBy == typeof(object) &&
-        !typeof(IComparable).IsAssignableFrom(type) &&
-        !ImplementsForItself(type, typeof(IEquatable<>)) &&
-        !ImplementsForItself(type, typeof(IComparable<>));
+        !TypeInspection.ImplementsForItself(type, typeof(IEquatable<>));
 
     /// <summary>
     /// Whether the equality of <paramref name="type"/> is the compiler's or the runtime's, which compares each member
-    /// with that member's own <c>Equals</c>: a tuple, an anonymous type, a record, or a struct that doesn't override
-    /// <c>Equals</c>.
+    /// with that member's own <c>Equals</c>: a tuple, an anonymous type, a record, or a struct that doesn't define
+    /// equality of its own.
     /// </summary>
     private static bool ComparesMemberByMember(Type type, Type equalsDeclaredBy) =>
-        IsTuple(type) ||
-        IsAnonymous(type) ||
-        IsRecord(type) ||
-        (type.IsValueType && equalsDeclaredBy == typeof(ValueType));
+        Tuples.ComparesItemByItem(type) ||
+        TypeInspection.IsAnonymous(type) ||
+        TypeInspection.IsRecord(type) ||
+        (type.IsValueType && !TypeInspection.DefinesEquality(type, equalsDeclaredBy));
 
-    private static bool IsTuple(Type type) =>
-        type.IsGenericType &&
-        type.GetGenericTypeDefinition().FullName is { } name &&
-        (name.StartsWith("System.ValueTuple`", StringComparison.Ordinal) || name.StartsWith("System.Tuple`", StringComparison.Ordinal));
-
-    private static bool IsAnonymous(Type type) =>
-        type.Name.Contains("AnonymousType") &&
-        (type.Name.StartsWith("<>", StringComparison.Ordinal) || type.Name.StartsWith("VB$", StringComparison.Ordinal)) &&
-        type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
-
-    // A record class has a compiler-generated <Clone>$ method. A record struct doesn't, but it has the PrintMembers
-    // method its ToString calls.
-    [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Looks for a record's compiler-generated methods on a type that has a live instance. If trimming removed them, the type isn't taken for a record, and the explanation says only that its Equals returned false.")]
-    private static bool IsRecord(Type type)
-    {
-        const BindingFlags anyInstance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-        if (!type.IsValueType)
-            return type.GetMethod("<Clone>$", anyInstance) is not null;
-
-        return type.GetMethod("PrintMembers", anyInstance, binder: null, [typeof(StringBuilder)], modifiers: null) is { } printMembers &&
-               printMembers.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
-    }
-
-
-    // Whether the type implements IEquatable<T> or IComparable<T> for a T it is itself an instance of.
-    [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Reads the interfaces of a type that has a live instance. If trimming removed an implementation, the comparison didn't use it either.")]
-    private static bool ImplementsForItself(Type type, Type openInterface)
-    {
-        foreach (var @interface in type.GetInterfaces())
-        {
-            if (@interface.IsGenericType &&
-                @interface.GetGenericTypeDefinition() == openInterface &&
-                @interface.GenericTypeArguments[0].IsAssignableFrom(type))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static string FullName(Type type) => Name(type, qualified: true);
-
-    /// <summary>A type's name as source code would spell it, without its namespace.</summary>
-    internal static string ShortName(Type type) => Name(type, qualified: false);
-
-    // A type's name as source code would spell it, where FullName writes List`1[[System.String, System.Private.CoreLib, ...]].
-    private static string Name(Type type, bool qualified)
-    {
-        if (type.IsArray)
-            return $"{Name(type.GetElementType()!, qualified)}[{new string(',', type.GetArrayRank() - 1)}]";
-
-        if (type.IsGenericParameter)
-            return type.Name;
-
-        var name = WithoutArity(type.Name);
-        if (qualified)
-        {
-            for (var outer = type.DeclaringType; outer is not null; outer = outer.DeclaringType)
-                name = $"{WithoutArity(outer.Name)}+{name}";
-
-            if (!string.IsNullOrEmpty(type.Namespace))
-                name = $"{type.Namespace}.{name}";
-        }
-
-        return type.IsGenericType
-            ? $"{name}<{string.Join(", ", type.GetGenericArguments().Select(argument => Name(argument, qualified)))}>"
-            : name;
-    }
-
-    private static string WithoutArity(string name) =>
-        name.IndexOf('`') is var tick and >= 0 ? name[..tick] : name;
+    private static string ArrayDimensions(Array array) =>
+        $"[{string.Join(", ", Enumerable.Range(0, array.Rank).Select(array.GetLength))}]";
 
     /// <summary>
     /// What decided that two values are unequal, and where in them it was decided: a path of members and indexes

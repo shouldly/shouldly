@@ -1,0 +1,13 @@
+readings
+    should be within
+0.01d
+    of (ignoring order)
+[1d, 2d, 3d]
+    but was
+[2.005d, 1d, 3.5d]
+    difference
+3d is missing
+3.5d is not expected
+
+Additional Info:
+    Some additional context

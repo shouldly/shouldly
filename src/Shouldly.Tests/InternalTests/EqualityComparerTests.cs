@@ -25,12 +25,13 @@ public class EqualityComparerTests
     }
 
     [Fact]
-    public void EqualityComparer_WhenGivenComparableObject_ShouldBeTrue()
+    public void EqualityComparer_WhenGivenComparableObjectWithoutEquals_ShouldNotBeEqual()
     {
         var co1 = new SpyComparable();
         var co2 = new SpyComparable();
 
-        co1.ShouldBe(co2);
+        co1.ShouldBe(co1);
+        co1.ShouldNotBe(co2);
     }
 
     [Fact]

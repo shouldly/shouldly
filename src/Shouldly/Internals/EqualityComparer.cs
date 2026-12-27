@@ -96,6 +96,9 @@ class EqualityComparer<T> : IEqualityComparer<T>
                     step.ExpectedItems!.Cast<object?>(),
                     (actualItem, expectedItem) => ItemComparer.Equals(expectedItem, actualItem));
 
+            case EqualityStepKind.ArrayShapeMismatch:
+                return false;
+
             case EqualityStepKind.Tuple:
                 // Each item compared by Shouldly's equality, not by the tuple's own Equals, which compares a
                 // collection by reference.
@@ -110,51 +113,24 @@ class EqualityComparer<T> : IEqualityComparer<T>
     }
 
     // The last step: what the type itself defines.
-    private static bool OwnEquality([DisallowNull] T x, [DisallowNull] T y)
+    internal static bool OwnEquality([DisallowNull] T x, [DisallowNull] T y)
     {
-        // A type's own equality decides before CompareTo, which only says how to sort: a type may sort by one key and
-        // be equal by all its fields (#1428). Each step looks at what the runtime type defines, so ShouldBe<Person>
-        // and ShouldBe<object> agree.
+        // Fast path when y's runtime type IS T: T is the most derived type y is an instance of, so IEquatable<T>
+        // is guaranteed to be the most derived IEquatable<U> without reflection.
+        if (y.GetType() == typeof(T) && x is IEquatable<T> exactEquatable)
+            return exactEquatable.Equals(y);
 
-        // Implements IEquatable<T>?
-        if (x is IEquatable<T> equatable)
-            return equatable.Equals(y);
-
-        // Implements IEquatable<U> for the runtime types? Reached when T has lost the element type — the elements
-        // of a collection compared through the object comparer, or ShouldBe<object> — so a typed Equals isn't
-        // ignored in favour of reference equality (#825).
+        // Implements IEquatable<U> for the runtime types? Chosen before static IEquatable<T> so ShouldBe<Base>
+        // and ShouldBe<object> agree when Derived : Base, IEquatable<Derived> (#825).
         if (RuntimeEquality.TryEquals(x, y, out var runtimeEquatableResult))
             return runtimeEquatableResult;
 
-        // Overrides Equals(object)?
-        if (OverriddenEquals.IsDefinedBy(x))
-            return x.Equals(y);
+        // Static IEquatable<T> fallback (e.g. if trimming removed interface metadata for RuntimeEquality).
+        if (x is IEquatable<T> equatable)
+            return equatable.Equals(y);
 
-        // Only a type that doesn't define equality is compared with CompareTo.
-
-        // Implements IComparable<T>?
-        if (x is IComparable<T> comparableGeneric)
-            return comparableGeneric.CompareTo(y) == 0;
-
-        // Implements IComparable<U> for the runtime types? Reached, as for IEquatable<U>, when T has lost the type the
-        // two share, such as an interface they are compared through.
-        if (RuntimeEquality.TryCompareTo(x, y, out var runtimeComparableResult))
-            return runtimeComparableResult;
-
-        // Implements IComparable?
-        if (x is IComparable comparable)
-        {
-            try
-            {
-                return comparable.CompareTo(y) == 0;
-            }
-            catch (ArgumentException)
-            {
-                // Thrown when two comparable types are not compatible, i.e string and int
-            }
-        }
-
-        // Last case, rely on Object.Equals
+        // Last case, rely on object.Equals (overridden Equals(object), ValueType.Equals for structs, or
+        // reference equality for classes without an override). CompareTo defines ordering, not equality.
         return object.Equals(x, y);
     }
 

@@ -103,6 +103,15 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
                  which would make the assertion vacuously pass; assert on specific members instead
              """,
 
+        EquivalencyDifferenceKind.OpaqueType =>
+            $"""
+                 Cannot compare members of
+             {difference.Detail}
+                 because its contents are not exposed through public properties; compare a derived value or register an equality rule with ShouldlyConfiguration.UseEquality
+             """,
+
+        EquivalencyDifferenceKind.MemberAccessFailed => GenerateMemberAccessFailedBody(difference),
+
         // The detail of a value mismatch is what decided it, when that isn't plain from the two values.
         _ when difference.Detail is { } decidedBy =>
             $"""
@@ -112,6 +121,52 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
 
         _ => GenerateValueMismatchBody(difference.Expected, difference.Actual),
     };
+
+    private static string GenerateMemberAccessFailedBody(EquivalencyDifference difference)
+    {
+        var expectedEx = difference.ExpectedException is { } ex ? FormatException(ex) : null;
+        var actualEx = difference.ActualException is { } ax ? FormatException(ax) : null;
+
+        if (expectedEx is not null && actualEx is not null)
+        {
+            return expectedEx == actualEx
+                ? $"""
+                       Reading member threw on both actual and expected
+                   {expectedEx}
+                   """
+                : $"""
+                       Reading member threw on expected
+                   {expectedEx}
+                       and on actual
+                   {actualEx}
+                   """;
+        }
+
+        if (actualEx is not null)
+        {
+            return $"""
+                        Expected value to be
+                    {difference.Expected.ToStringAwesomely()}
+                        but reading member threw
+                    {actualEx}
+                    """;
+        }
+
+        return $"""
+                    Reading member on expected threw
+                {expectedEx}
+                    while actual was
+                {difference.Actual.ToStringAwesomely()}
+                """;
+    }
+
+    private static string FormatException(Exception exception)
+    {
+        var typeName = TypeDisplayName.Full(exception.GetType());
+        return string.IsNullOrEmpty(exception.Message)
+            ? typeName
+            : $"{typeName}: {exception.Message}";
+    }
 
     // Each note says why ShouldBe would call the values equal and how to have ShouldBeEquivalentTo agree. The rule is
     // left for the reader to register: the members may be exactly what the test means to compare.
@@ -123,12 +178,15 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
         var sb = new StringBuilder();
         foreach (var type in types)
         {
-            var name = ExplanationWording.ShortName(type);
+            var name = TypeDisplayName.Short(type);
+            var registration = type.IsGenericType
+                ? $"ShouldlyConfiguration.UseOwnEquality(typeof({TypeDisplayName.OpenGeneric(type)}))"
+                : $"ShouldlyConfiguration.UseOwnEquality<{name}>()";
             sb.AppendLine();
             sb.AppendLine();
             sb.AppendLine($"    {name}'s own equality says the {name} values above are equal, but ShouldBeEquivalentTo compares their members.");
             sb.AppendLine($"    To compare {name} by its own equality, register");
-            sb.Append($"ShouldlyConfiguration.UseEquality<{name}>((expected, actual) => expected.Equals(actual))");
+            sb.Append(registration);
         }
 
         return sb.ToString();

@@ -17,8 +17,8 @@ public sealed class EquatableOnly(int value) : IEquatable<EquatableOnly>
 }
 
 /// <summary>
-/// Implements only <see cref="IComparable{T}"/>, so <c>ShouldBe</c> treats two instances with the same value as
-/// equal while BCL default equality doesn't.
+/// Implements only <see cref="IComparable{T}"/>, which defines ordering rather than equality, so <c>ShouldBe</c>
+/// treats distinct instances as unequal (reference equality).
 /// </summary>
 public sealed class ComparableOnly(int value) : IComparable<ComparableOnly>
 {

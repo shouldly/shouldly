@@ -35,12 +35,10 @@ Actual:   "Santas little helper"
 
 A value is compared with the equality its type defines. Strings, numbers, collections and dictionaries are handled first (see below), and an [equality rule](../configuration.md#useequality) decides before anything else. Otherwise Shouldly asks the type, in this order:
 
-1. its `IEquatable<T>`
-2. its overridden `Equals(object)`
-3. its `IComparable<T>` or `IComparable`, only when the type defines neither of the above
-4. `object.Equals`, which for a class is reference equality
+1. its most-derived runtime `IEquatable<T>` (so `ShouldBe<Base>`, `ShouldBe<Derived>` and `ShouldBe<object>` always agree)
+2. `object.Equals`, which calls any overridden `Equals(object)`, `ValueType.Equals` for structs, or reference equality for classes without an override
 
-`CompareTo` says how to sort, so a type that also defines `Equals` is compared with `Equals`. A common case sorts by one key and is equal by all its fields:
+`IComparable<T>` and `IComparable` (`CompareTo`) define sort order, not equality, and are never consulted by `ShouldBe`. A common case sorts by one key and is equal by all its fields (or by reference):
 
 ```cs
 class Person(string name, int age) : IComparable<Person>
@@ -54,7 +52,7 @@ new Person("Bob", 30).ShouldBe(new Person("Bob", 40));           // fails: Equal
 ((object)new Person("Bob", 30)).ShouldBe(new Person("Bob", 40)); // fails the same way
 ```
 
-`IEquatable<T>` and `Equals` are found on the value itself, so for a type that defines its equality the answer doesn't depend on the type the assertion is made at: `ShouldBe<Person>`, `ShouldBe<object>` and a `Person[]` all agree.
+`IEquatable<T>` and `Equals` are found on the runtime value itself, so for a type that defines its equality the answer doesn't depend on the static type the assertion is made at: `ShouldBe<Base>`, `ShouldBe<Person>`, `ShouldBe<object>` and a `Person[]` all agree.
 
 ### Tuples and key/value pairs
 
@@ -288,7 +286,9 @@ timeSpan
 
 ## Enumerables
 
-Enumerable comparison is done on the elements in the enumerable, so you can compare an array to a list and have it pass. A dictionary or a set is compared without regard to the order it enumerates in, against another one or against a list: a dictionary's entries are matched by key. A sorted or ordered one is compared in order against a list. See [Dictionaries and sets](../enumerable/shouldBe.md#dictionaries-and-sets).
+Enumerable comparison is done on the elements in the enumerable, so you can compare an array to a list and have it pass. A `string` is a single value rather than a collection of characters, so it never equals a `char[]`, a `HashSet<char>`, or an empty dictionary — regardless of static type, overload, or `ignoreOrder`. Convert explicitly (`new string(chars).ShouldBe("ab")` or `chars.ShouldBe("ab".ToCharArray())`) when you want to compare characters. Multidimensional arrays must also match in rank and dimension lengths rather than flattening: a `2×3` array does not equal a `3×2` array or a 1D array with the same elements.
+
+When at least one side is an inherently unordered dictionary or set (`Dictionary`, `HashSet`, etc.), the two collections are compared without regard to order: a dictionary's entries are matched by key. When both sides keep an order — including two sorted or ordered collections (`SortedSet` vs `SortedSet`, `OrderedDictionary` vs `OrderedDictionary`) or a sorted/ordered collection against a list — they are compared in order. See [Dictionaries and sets](../enumerable/shouldBe.md#dictionaries-and-sets).
 
 <!-- snippet: ShouldBeExamples.Enumerables.codeSample.approved.cs -->
 <a id='snippet-ShouldBeExamples.Enumerables.codeSample.approved.cs'></a>
@@ -478,7 +478,7 @@ actual
 
 Strings and numbers are compared as the runtime compares them, so `1.0` and `1` are the same number.
 
-Only two JSON values are compared this way. Against a collection that isn't JSON, a `JsonArray` or a `JsonObject` is the list or dictionary of nodes it also is: `ShouldBe` compares a `JsonArray` with a `List<JsonNode>` item by item, each pair of nodes as JSON, and `ShouldBeEquivalentTo`, which takes a JSON value for a single value, says they differ.
+A JSON value is a single value everywhere, so it equals only another JSON value: a `JsonArray` never equals a `List<JsonNode?>`, and a `JsonObject` never equals a `Dictionary<string, JsonNode?>`, regardless of static type, overload, or `ignoreOrder`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. To compare a `JsonArray`'s elements with a list, convert it explicitly (`jsonArray.ToList().ShouldBe(listOfNodes)`), or compare against a `JsonArray`.
 
 A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, and on .NET 9 and earlier, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`. There, register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above for `ShouldBe`, and compare JSON values with `ShouldBe` rather than `ShouldBeEquivalentTo`. `JsonElement.DeepEquals` needs version 9 or later of the `System.Text.Json` package, which .NET 8 doesn't include. A rule needs both values to be of its type, so to compare a `JsonNode` with a `JsonElement` there, convert the element first: `JsonSerializer.SerializeToNode(element).ShouldBe(node)`.
 
