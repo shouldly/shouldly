@@ -14,7 +14,7 @@ public class ShapeWriterTests
 
     [Fact]
     public void WritesALeaf() =>
-        Write(new ShapeModel.Leaf("", "Money", new TypeReference.Named("global::Money"))).ShouldBe(
+        Write(new ShapeModel.Leaf("", "Money", new TypeReference.Named("global::Money"))).ShouldBeCode(
             """
             // Money
             Registry.AddLeaf(typeof(global::Money));
@@ -26,7 +26,7 @@ public class ShapeWriterTests
         [
             new MemberModel.Read("Id", Order, Int),
             new MemberModel.Read("Name", new TypeReference.Named("global::Base"), String)
-        ])).ShouldBe(
+        ])).ShouldBeCode(
             """
             // Order
             Registry.AddComplex(typeof(global::Order),
@@ -41,7 +41,7 @@ public class ShapeWriterTests
         [
             new MemberModel.Read("Total", new TypeReference.Named("global::Orders"), Int),
             new MemberModel.Read("Count", new TypeReference.Named("global::Orders"), Int, IsCompared: false)
-        ])).ShouldBe(
+        ])).ShouldBeCode(
             """
             // Orders
             Registry.AddSequence(typeof(global::Orders),
@@ -53,7 +53,7 @@ public class ShapeWriterTests
 
     [Fact]
     public void WritesASetThatDoesNotSayWhatItHolds() =>
-        Write(new ShapeModel.Set("", "Orders", new TypeReference.Named("global::Orders"), ShapeTraits.KeepsAnOrder, null, [])).ShouldBe(
+        Write(new ShapeModel.Set("", "Orders", new TypeReference.Named("global::Orders"), ShapeTraits.KeepsAnOrder, null, [])).ShouldBeCode(
             """
             // Orders
             Registry.AddSet(typeof(global::Orders),
@@ -63,7 +63,7 @@ public class ShapeWriterTests
 
     [Fact]
     public void WritesADictionary() =>
-        Write(new ShapeModel.Dictionary("", "ByName", new TypeReference.Named("global::ByName"), ShapeTraits.None, String, Secret, null, [])).ShouldBe(
+        Write(new ShapeModel.Dictionary("", "ByName", new TypeReference.Named("global::ByName"), ShapeTraits.None, String, Secret, null, [])).ShouldBeCode(
             """
             // ByName
             Registry.AddDictionary(typeof(global::ByName),
@@ -95,7 +95,7 @@ public class ShapeWriterTests
             new MemberModel.LookedUp("Id", Secret),
             new MemberModel.LookedUp("Name", Secret, IsField: true, IsCompared: false),
             new MemberModel.LookedUp("Hidden", Order)
-        ])).ShouldBe(
+        ])).ShouldBeCode(
             """
             // Tests.Secret
             Registry.AddComplex(global::System.Type.GetType("Tests+Secret, Tests", true),
@@ -114,7 +114,7 @@ public class ShapeWriterTests
     public void WritesAnAnonymousTypeAsAnExample()
     {
         var type = new TypeReference.ByExample(AnonymousId);
-        Write(new ShapeModel.Complex("", "<anonymous type: int Id>", type, ShapeTraits.DefinesEquality, [new MemberModel.Read("Id", type, Int)])).ShouldBe(
+        Write(new ShapeModel.Complex("", "<anonymous type: int Id>", type, ShapeTraits.DefinesEquality, [new MemberModel.Read("Id", type, Int)])).ShouldBeCode(
             """
             // <anonymous type: int Id>
             Registry.AddComplex(TypeOf(static () => new { Id = default(global::System.Int32) }),
@@ -144,7 +144,7 @@ public class ShapeWriterTests
         var code = Write(new ShapeModel.Leaf("", "holder", type));
 
         const string id = "new { Id = default(global::System.Int32) }";
-        code.ShouldBe(
+        code.ShouldBeCode(
             $$"""
               // holder
               Registry.AddLeaf(TypeOf(static () => new { List = Example0({{id}}), SameKindOfList = Example0({{id}}), Jagged = Example1(Example2({{id}})), Pair = Example3(default(global::System.Int32), {{id}}) }));

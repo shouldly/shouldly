@@ -42,4 +42,8 @@ internal static class TestCompilation
             .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
             .Select(diagnostic => diagnostic.ToString())
             .ShouldBeEmpty();
+
+    /// <summary>Compares generated code, whose lines end the same way everywhere, with a string whose lines end as this file's do.</summary>
+    public static void ShouldBeCode(this string code, string expected) =>
+        code.ShouldBe(expected.ReplaceLineEndings("\n"));
 }
