@@ -80,6 +80,21 @@ public class TypeInspectionTests
         ReflectionShapeProvider.Instance.GetShape(type).Kind.ShouldBe(EquivalencyNodeKind.Leaf);
     }
 
+    [Theory]
+    [InlineData(typeof(EquatableStruct))]
+    [InlineData(typeof(EqualsOverrideStruct))]
+    [InlineData(typeof(CustomEqualsRecordStruct))]
+    [InlineData(typeof(RecordStruct))]
+    [InlineData(typeof(PlainStruct))]
+    [InlineData(typeof(EquatableClass))]
+    [InlineData(typeof(CustomEqualsRecordClass))]
+    [InlineData(typeof(RecordClass))]
+    [InlineData(typeof(PlainClass))]
+    public void UserTypesWithPublicMembersAreComparedByThemWhateverTheirEquality(Type type)
+    {
+        ReflectionShapeProvider.Instance.GetShape(type).Kind.ShouldBe(EquivalencyNodeKind.Complex);
+    }
+
     public static TheoryData<Type> BuiltInAndFrameworkLeafTypes =>
     [
         typeof(decimal),

@@ -19,7 +19,7 @@ Every remaining divergence is deliberate; the rationale is recorded in the roadm
 | Scenario | Shouldly | FluentAssertions | Why Shouldly diverges |
 | --- | --- | --- | --- |
 | Lists/arrays with same elements, different order (incl. nested in graphs) | Fail — ordered element-by-element | Pass — order-insensitive by default (byte arrays excepted) | Consistent with `ShouldBe`; respects the collection's contract; precise "element [i]" messages; a strict default fails loudly instead of masking ordering bugs. Opt out with `IgnoreOrder` |
-| Class overriding `Equals`: equal by members, unequal by `Equals` (or vice versa) | Compares members, ignores `Equals` | Honors the `Equals` override (value semantics) | People reach for equivalency precisely to compare structure; `ShouldBe` already honors `Equals`; avoids the false pass where `Equals` hides real data differences |
+| Class or struct overriding `Equals`: equal by members, unequal by `Equals` (or vice versa) | Compares members, ignores `Equals` | Honors the `Equals` override (value semantics) | People reach for equivalency precisely to compare structure; `ShouldBe` already honors `Equals`; avoids the false pass where `Equals` hides real data differences |
 | Different enum types with the same underlying value | Fail | Pass — enums compared by value | Two distinct enum types agreeing numerically is usually an accident |
 | Cyclic object graphs, identical shape | Pass — visited pairs tracked by reference | Fail — cycles rejected by default | Strictly more useful; no configuration needed |
 | Object graphs deeper than 10 levels | Pass — unbounded recursion | Fail — 10-level depth cap by default | Safe with correct cycle tracking |
@@ -32,7 +32,7 @@ the v5 rewrite: cross-type and anonymous-type expectations (subset semantics, by
 expectation's members), dictionaries matched by key with
 recursion into values, sets compared order-insensitively, container types ignored
 (array ≡ `List<T>`), lossless cross-numeric equality (`int 1` ≡ `long 1`), multidimensional
-array shape checks, indexers skipped, `Type`/`Uri` and non-record value `struct`s defining `Equals`/`IEquatable<T>` as leaf values, a type with no public members compared by its own `Equals`, strings (ordinal,
-case-sensitive), public fields, private member exclusion, plain structs and records (including `record struct`s) member-wise,
+array shape checks, indexers skipped, `Type`/`Uri` as leaf values, a type with no public members compared by its own `Equals`, strings (ordinal,
+case-sensitive), public fields, private member exclusion, structs and records member-wise,
 `DateTime` (tick-exact, `Kind`-insensitive), `DateTimeOffset` (instant), `decimal` scale,
 `Guid`, NaN, nullable lifting, null handling, and duplicate multiplicity in collections.

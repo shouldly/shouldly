@@ -4,65 +4,79 @@ using System.Globalization;
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
 /// <summary>
-/// Strategy 2C: non-record value structs that explicitly define <see cref="object.Equals(object)"/> or
-/// <see cref="IEquatable{T}"/> are compared as leaf values (using their own equality), while plain structs,
-/// record structs, record classes, tuples, collection structs, and user classes (including DDD entities and
-/// generated <see cref="IEquatable{T}"/> DTOs) are compared member by member.
+/// A type of the user's is compared member by member whether it is a class or a struct, a record or not, and whatever
+/// its <c>Equals</c> says. Only an equality rule, a type with no public members, or a type that ships with .NET is
+/// compared by its own equality.
 /// </summary>
 public class ValueStructScenario
 {
     [Fact]
-    public void PathStringLikeValueStructComparesByItsOwnEquality()
+    public void StructEqualByPartOfItsStateFailsWhenAnotherMemberDiffers()
     {
-        new PathStringLike("/api/users").ShouldBeEquivalentTo(new PathStringLike("/API/USERS"));
-        new { Path = new PathStringLike("/api/users") }.ShouldBeEquivalentTo(new { Path = new PathStringLike("/API/USERS") });
-
         var exception = Should.Throw<ShouldAssertException>(() =>
-            new PathStringLike("/api/users").ShouldBeEquivalentTo(new PathStringLike("/api/orders")));
+            new TicketRef(1, "a").ShouldBeEquivalentTo(new TicketRef(1, "b")));
+        exception.Message.ShouldContain(nameof(TicketRef.Title));
+        exception.Message.ShouldContain("TicketRef's own equality says");
 
-        exception.Message.ShouldNotContain("found 2 differences");
-        exception.Message.ShouldContain("/api/orders");
-        exception.Message.ShouldContain("/api/users");
+        Should.Throw<ShouldAssertException>(() =>
+            new IdRecordStruct(1, "a").ShouldBeEquivalentTo(new IdRecordStruct(1, "b")));
+    }
+
+    // PathString ignores case, and a UnitsNet length its unit. The members differ, so the comparison fails, and says
+    // which rule would compare the type by its own equality.
+    [Fact]
+    public void StructWhoseEqualsIsLooserThanItsMembersIsComparedByItWithARule()
+    {
+        Should.Throw<ShouldAssertException>(() =>
+                new PathStringLike("/api/users").ShouldBeEquivalentTo(new PathStringLike("/API/USERS")))
+            .Message.ShouldContain("ShouldlyConfiguration.UseEquality<PathStringLike>((expected, actual) => expected.Equals(actual))");
+        Should.Throw<ShouldAssertException>(() =>
+            LengthLike.FromMeters(1).ShouldBeEquivalentTo(LengthLike.FromCentimeters(100)));
+
+        var byOwnEquality = new EquivalencyOptions()
+            .UseEquality<PathStringLike>((expected, actual) => expected.Equals(actual))
+            .UseEquality<LengthLike>((expected, actual) => expected.Equals(actual));
+
+        new { Path = new PathStringLike("/api/users"), Distance = LengthLike.FromMeters(1) }.ShouldBeEquivalentTo(
+            new { Path = new PathStringLike("/API/USERS"), Distance = LengthLike.FromCentimeters(100) },
+            byOwnEquality);
+        Should.Throw<ShouldAssertException>(() =>
+            LengthLike.FromMeters(1).ShouldBeEquivalentTo(LengthLike.FromMeters(2), byOwnEquality));
     }
 
     [Fact]
-    public void UnitsNetLikeMultiPropertyValueStructComparesByItsOwnEquality()
-    {
-        // 1 m == 100 cm even though Value (1 vs 100) and Unit (Meter vs Centimeter) differ.
-        LengthLike.FromMeters(1).ShouldBeEquivalentTo(LengthLike.FromCentimeters(100));
-        new { Distance = LengthLike.FromMeters(1) }.ShouldBeEquivalentTo(new { Distance = LengthLike.FromCentimeters(100) });
-
-        // Unequal quantities fail once as a leaf value, not across all computed unit-conversion properties.
-        var exception = Should.Throw<ShouldAssertException>(() =>
-            LengthLike.FromMeters(1).ShouldBeEquivalentTo(LengthLike.FromMeters(2)));
-
-        exception.Message.ShouldNotContain("differences");
-        exception.Message.ShouldContain("2 m");
-        exception.Message.ShouldContain("1 m");
-    }
-
-    [Fact]
-    public void NodaTimeLikeValueStructComparesByItsOwnEquality()
+    public void StructWithManyViewsOfOneValueFailsOnce()
     {
         var jan1 = new LocalDateLike(2026, 1, 1);
-        var jan1Copy = new LocalDateLike(2026, 1, 1);
-        var feb2 = new LocalDateLike(2026, 2, 2);
+        jan1.ShouldBeEquivalentTo(new LocalDateLike(2026, 1, 1));
 
-        jan1.ShouldBeEquivalentTo(jan1Copy);
-
-        var exception = Should.Throw<ShouldAssertException>(() => jan1.ShouldBeEquivalentTo(feb2));
+        var exception = Should.Throw<ShouldAssertException>(() => jan1.ShouldBeEquivalentTo(new LocalDateLike(2026, 2, 2)));
         exception.Message.ShouldNotContain("differences");
         exception.Message.ShouldContain("2026-02-02");
         exception.Message.ShouldContain("2026-01-01");
     }
 
+    // The struct's own Equals compares the list by reference.
     [Fact]
-    public void ValueStructImplementingOnlyIEquatableComparesByIEquatable()
+    public void CollectionInsideAStructWithItsOwnEqualsIsComparedByItsItems()
     {
-        // Implements IEquatable<T> without overriding object.Equals; ValueType.Equals would be case-sensitive.
-        new CaseInsensitiveCode("abc").ShouldBeEquivalentTo(new CaseInsensitiveCode("ABC"));
+        new TaggedStruct(1, ["a", "b"]).ShouldBeEquivalentTo(new TaggedStruct(1, ["a", "b"]));
+
         Should.Throw<ShouldAssertException>(() =>
-            new CaseInsensitiveCode("abc").ShouldBeEquivalentTo(new CaseInsensitiveCode("xyz")));
+                new TaggedStruct(1, ["a", "b"]).ShouldBeEquivalentTo(new TaggedStruct(1, ["a", "c"])))
+            .Message.ShouldContain("Element [1]");
+    }
+
+    [Fact]
+    public void OptionsReachInsideAStructWithItsOwnEquals()
+    {
+        new PriceQuote(9.999m, "USD", default).ShouldBeEquivalentTo(
+            new PriceQuote(10m, "USD", default),
+            new EquivalencyOptions().UseEquality<decimal>((expected, actual) => Math.Abs(expected - actual) < 0.01m));
+
+        new TaggedStruct(1, ["a", "b"]).ShouldBeEquivalentTo(
+            new TaggedStruct(1, ["b", "a"]),
+            new EquivalencyOptions { IgnoreOrder = true });
     }
 
     [Fact]
@@ -96,16 +110,6 @@ public class ValueStructScenario
         exception.Message.ShouldContain("Element [1]");
     }
 
-    // A record struct that writes its own Equals(T) has said what makes two of it equal, as a value struct has.
-    [Fact]
-    public void RecordStructWithHandWrittenEqualsComparesByItsOwnEquality()
-    {
-        new IdRecordStruct(1, "a").ShouldBeEquivalentTo(new IdRecordStruct(1, "b"));
-
-        Should.Throw<ShouldAssertException>(() =>
-            new IdRecordStruct(1, "a").ShouldBeEquivalentTo(new IdRecordStruct(2, "a")));
-    }
-
     [Fact]
     public void RecordClassComparesMemberByMember()
     {
@@ -121,7 +125,7 @@ public class ValueStructScenario
     [Fact]
     public void CollectionStructsAreStillComparedAsCollections()
     {
-        // A struct that implements IEnumerable AND IEquatable<T> must still be compared as a Sequence, not a Leaf.
+        // A struct that implements IEnumerable and IEquatable<T> is compared by its items, not by its own Equals.
         new EquatableEnumerableStruct([1, 2, 3]).ShouldBeEquivalentTo(new EquatableEnumerableStruct([1, 2, 3]));
         new EquatableEnumerableStruct([1, 2, 3]).ShouldBeEquivalentTo(new[] { 1, 2, 3 });
 
@@ -165,7 +169,7 @@ public class ValueStructScenario
     }
 
     [Fact]
-    public void MembersToIgnoreOnValueStructFallsBackToMemberWiseComparison()
+    public void MembersToIgnoreReachesInsideAStructWithItsOwnEquals()
     {
         var t1 = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
         var t2 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
@@ -173,11 +177,8 @@ public class ValueStructScenario
         var actual = new PriceQuote(10.50m, "USD", t1);
         var expected = new PriceQuote(10.50m, "USD", t2);
 
-        // Without MembersToIgnore, PriceQuote is compared as a Leaf via Equals -> fails because QuotedAt differs.
         Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(expected));
 
-        // With MembersToIgnore naming QuotedAt, ShouldBeEquivalentTo does NOT silently swallow the exclusion:
-        // it falls back to member-wise comparison, skipping QuotedAt and comparing Amount and Currency.
         var ignoreQuotedAt = new EquivalencyOptions { MembersToIgnore = { nameof(PriceQuote.QuotedAt) } };
         actual.ShouldBeEquivalentTo(expected, ignoreQuotedAt);
         new { Quote = actual }.ShouldBeEquivalentTo(new { Quote = expected }, ignoreQuotedAt);
@@ -190,7 +191,7 @@ public class ValueStructScenario
     }
 
     [Fact]
-    public void MembersToIgnoreIgnoringEveryMemberOfAValueStructFailsVacuousGuard()
+    public void IgnoringEveryMemberOfAStructFailsVacuousGuard()
     {
         var ignoreValue = new EquivalencyOptions { MembersToIgnore = { nameof(OrderId.Value) } };
 
@@ -201,7 +202,7 @@ public class ValueStructScenario
     }
 
     [Fact]
-    public void AnonymousSubsetExpectationCanStillCompareMembersOfAValueStruct()
+    public void AnonymousSubsetExpectationComparesMembersOfAStruct()
     {
         var actual = new PriceQuote(10.50m, "USD", new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc));
 
@@ -314,17 +315,29 @@ public class ValueStructScenario
         public override string ToString() => $"{Year:D4}-{Month:D2}-{Day:D2}";
     }
 
-#pragma warning disable CA1067 // Intentionally implements IEquatable<T> without overriding Equals(object).
-    public readonly struct CaseInsensitiveCode(string code) : IEquatable<CaseInsensitiveCode>
+    public readonly struct TicketRef(int id, string title) : IEquatable<TicketRef>
     {
-        public string Code { get; } = code;
+        public int Id { get; } = id;
+        public string Title { get; } = title;
 
-        public bool Equals(CaseInsensitiveCode other) =>
-            string.Equals(Code, other.Code, StringComparison.OrdinalIgnoreCase);
+        public bool Equals(TicketRef other) => Id == other.Id;
 
-        public override string ToString() => Code;
+        public override bool Equals(object? obj) => obj is TicketRef other && Equals(other);
+
+        public override int GetHashCode() => Id;
     }
-#pragma warning restore CA1067
+
+    public readonly struct TaggedStruct(int id, List<string> tags) : IEquatable<TaggedStruct>
+    {
+        public int Id { get; } = id;
+        public List<string> Tags { get; } = tags;
+
+        public bool Equals(TaggedStruct other) => Id == other.Id && ReferenceEquals(Tags, other.Tags);
+
+        public override bool Equals(object? obj) => obj is TaggedStruct other && Equals(other);
+
+        public override int GetHashCode() => Id;
+    }
 
     public struct PlainStructHolder
     {
@@ -351,7 +364,7 @@ public class ValueStructScenario
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        // Reference-equality on backing array (worse than element-wise), verifying Sequence beats Leaf.
+        // Reference-equality on backing array (worse than element-wise), which comparing by items never asks.
         public bool Equals(EquatableEnumerableStruct other) => ReferenceEquals(_items, other._items);
 
         public override bool Equals(object? obj) => obj is EquatableEnumerableStruct other && Equals(other);

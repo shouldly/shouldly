@@ -27,7 +27,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     {
         var definesEquality = Internals.TypeInspection.DefinesEquality(type);
         var isRecord = Internals.TypeInspection.IsRecord(type);
-        var kind = GetKind(type, definesEquality, isRecord);
+        var kind = GetKind(type, definesEquality);
 
         Type? elementType = null;
         Type? keyType = null;
@@ -42,14 +42,6 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         switch (kind)
         {
-            case EquivalencyNodeKind.Leaf:
-                // Non-framework value-struct leaves expose their public members so that MembersToIgnore
-                // can fall back to member-wise comparison rather than silently swallowing an exclusion,
-                // and anonymous/subset expectations can still read their members via FindMember.
-                if (type.IsValueType && !IsBuiltInLeaf(type) && !IsFrameworkType(type))
-                    allMembers = members = CreateMembers(type);
-                break;
-
             case EquivalencyNodeKind.Dictionary:
                 var dictionaryInterface =
                     FindGenericInterface(type, typeof(IDictionary<,>)) ??
@@ -101,7 +93,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     }
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
-    private static EquivalencyNodeKind GetKind(Type type, bool definesEquality, bool isRecord)
+    private static EquivalencyNodeKind GetKind(Type type, bool definesEquality)
     {
         if (IsBuiltInLeaf(type))
             return EquivalencyNodeKind.Leaf;
@@ -128,23 +120,16 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         if (definesEquality)
         {
-            // Non-record value types (structs) that explicitly define their own equality are value objects
-            // (Guid, DateTime, decimal, PathString, UnitsNet quantities, NodaTime structs, Ulid, etc.).
-            // Collection structs were matched above, and tuples / Memory<T> / ReadOnlyMemory<T> /
-            // ReadOnlySequence<T> are excluded by TypeInspection.DefinesEquality.
-            if (type.IsValueType && !isRecord)
-                return EquivalencyNodeKind.Leaf;
-
-            // A type that ships with .NET and defines its own equality is a value: a CultureInfo, an IPAddress, an
-            // Encoding, a Uri, a Version, a MemberInfo. Its public members are views of that value, which can differ
+            // A type that ships with .NET and defines its own equality is a value: a Guid, a DateTime, a CultureInfo, an
+            // IPAddress, an Encoding, a Uri, a Version, a MemberInfo. Its public members are views of that value, which can differ
             // between equal values (two equal CultureInfos), repeat one difference many times, or throw (IPAddress.ScopeId).
             if (IsFrameworkType(type))
                 return EquivalencyNodeKind.Leaf;
 
             // A type with no public members has nothing to walk, and would only fail the vacuous-comparison guard.
-            // Its own equality (a value object holding private state) is all there is to compare it by.
-            // Ignoring Equals on a complex type keeps members from being hidden by a lenient Equals; with no
-            // members, there is nothing for it to hide.
+            // Its own equality (NodaTime's Instant, a value object holding private state) is all there is to compare
+            // it by. Any other type, class or struct, is compared by its members: ignoring its Equals keeps members
+            // from being hidden by a lenient Equals. With no members, there is nothing for it to hide.
             if (CreateMembers(type).Count == 0)
                 return EquivalencyNodeKind.Leaf;
         }

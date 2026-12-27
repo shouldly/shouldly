@@ -119,7 +119,7 @@ public record struct PointRecordStruct(int X, int Y);
 
 public readonly record struct TaggedRecordStruct(string Name, List<string> Tags);
 
-/// <summary>Value struct defining case-insensitive equality (like ASP.NET Core's PathString).</summary>
+/// <summary>Struct defining case-insensitive equality (like ASP.NET Core's PathString).</summary>
 public readonly struct CaseInsensitivePath(string value) : IEquatable<CaseInsensitivePath>
 {
     public string Value { get; } = value;

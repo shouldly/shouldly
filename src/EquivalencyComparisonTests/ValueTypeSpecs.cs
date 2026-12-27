@@ -99,11 +99,12 @@ public class ValueTypeSpecs
     }
 
     [Fact]
-    public void Value_struct_defining_own_equality_is_compared_by_Equals()
+    public void Struct_defining_own_equality_is_compared_by_members_in_Shouldly()
     {
-        // Strategy 2C: non-record value structs with custom Equals/IEquatable<T> (like PathString, UnitsNet, NodaTime)
-        // are compared by their own equality in both Shouldly and FluentAssertions.
-        Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/API/USERS")).ShouldAgree(Outcome.Pass);
+        Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/API/USERS")).ShouldDiverge(
+            shouldly: Outcome.Fail,
+            fluentAssertions: Outcome.Pass,
+            because: "FluentAssertions compares a struct that overrides Equals by it; Shouldly compares structs, like classes, by their members, and names the equality rule that would use the struct's own Equals");
         Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/api/orders")).ShouldAgree(Outcome.Fail);
     }
 }

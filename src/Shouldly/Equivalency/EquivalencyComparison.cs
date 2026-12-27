@@ -111,8 +111,7 @@ internal sealed class EquivalencyComparison
         // form cycles; value types are copied and cannot participate in reference-identity cycles.
         // Tracking every composite kind here means a cycle that closes through a
         // collection, dictionary or set terminates instead of recursing until StackOverflow.
-        var compareLeafAsComplex = shape.Kind == EquivalencyNodeKind.Leaf && HasIgnoredMember(shape);
-        var tracked = (shape.Kind != EquivalencyNodeKind.Leaf || compareLeafAsComplex) && actual is not ValueType && expected is not ValueType;
+        var tracked = shape.Kind != EquivalencyNodeKind.Leaf && actual is not ValueType && expected is not ValueType;
         VisitedPair pair = default;
         if (tracked)
         {
@@ -135,9 +134,7 @@ internal sealed class EquivalencyComparison
             switch (shape.Kind)
             {
                 case EquivalencyNodeKind.Leaf:
-                    if (compareLeafAsComplex)
-                        CompareComplex(actual, expected, shape, declared.Actual, annotatedPath);
-                    else if (!LeafEquals(actual, expected))
+                    if (!LeafEquals(actual, expected))
                         AddDifference(EquivalencyDifferenceKind.ValueMismatch, annotatedPath, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
                     break;
 
@@ -162,20 +159,6 @@ internal sealed class EquivalencyComparison
             if (tracked)
                 _activePairs.Remove(pair);
         }
-    }
-
-    private bool HasIgnoredMember(EquivalencyTypeShape shape)
-    {
-        if (_options.MembersToIgnore.Count == 0 || shape.Members.Count == 0)
-            return false;
-
-        foreach (var member in shape.Members)
-        {
-            if (_options.MembersToIgnore.Contains(member.Name))
-                return true;
-        }
-
-        return false;
     }
 
     private void CompareComplex(object actual, object expected, EquivalencyTypeShape shape, Type? actualDeclaredType, List<string> path)

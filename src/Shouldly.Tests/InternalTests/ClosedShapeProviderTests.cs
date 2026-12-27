@@ -16,20 +16,9 @@ public class ClosedShapeProviderTests
         new LeafShape<string>(),
         new LeafShape<double>(),
         new LeafShape<int>(),
-        new LeafShape<decimal>(),
-        new LeafShape<DateTime>(),
-        new LeafShape<MeasuredLength>(
-            definesEquality: true,
+        new ComplexShape<MeasuredLength>(
             new Member<MeasuredLength, double>("Value", length => length.Value),
             new Member<MeasuredLength, string>("Unit", length => length.Unit)),
-        new LeafShape<StampedPrice>(
-            definesEquality: true,
-            new Member<StampedPrice, decimal>("Amount", price => price.Amount),
-            new Member<StampedPrice, string>("Currency", price => price.Currency),
-            new Member<StampedPrice, DateTime>("QuotedAt", price => price.QuotedAt)),
-        new LeafShape<SingleKeyStruct>(
-            definesEquality: true,
-            new Member<SingleKeyStruct, int>("Value", key => key.Value)),
         new ComplexShape<Shape>(new Member<Shape, string?>("Label", shape => shape.Label)),
         new ComplexShape<Circle>(
             new Member<Circle, string?>("Label", circle => circle.Label),
@@ -159,33 +148,17 @@ public class ClosedShapeProviderTests
 
     [Theory]
     [MemberData(nameof(Providers))]
-    public void ComparesValueStructLeafByItsOwnEqualityAndFallsBackWhenMembersAreIgnored(string provider)
+    public void ComparesAStructWithItsOwnEqualityByItsMembers(string provider)
     {
-        // By default, a value-struct leaf compares via Equals even when public view members differ.
-        Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Centimeters(100));
+        Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Meters(1));
+
+        // Equal by its own Equals, but its members differ.
         Should.Throw<ShouldAssertException>(() =>
-            Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Meters(2)));
+                Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Centimeters(100)))
+            .Message.ShouldContain("Unit");
 
-        // When MembersToIgnore names a member exposed on the leaf shape, the engine falls back to member-wise
-        // comparison rather than silently ignoring the exclusion — without any reflection.
-        var t1 = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
-        var t2 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-        var ignoreQuotedAt = new EquivalencyOptions { MembersToIgnore = { nameof(StampedPrice.QuotedAt) } };
-
-        Should.Throw<ShouldAssertException>(() =>
-            Compare(provider, new StampedPrice(10m, "USD", t1), new StampedPrice(10m, "USD", t2)));
-
-        Compare(provider, new StampedPrice(10m, "USD", t1), new StampedPrice(10m, "USD", t2), ignoreQuotedAt);
-
-        Should.Throw<ShouldAssertException>(() =>
-                Compare(provider, new StampedPrice(10m, "USD", t1), new StampedPrice(20m, "USD", t2), ignoreQuotedAt))
-            .Message.ShouldContain("Amount");
-
-        // Ignoring every member on a value-struct leaf trips the vacuous-comparison guard.
-        var ignoreValue = new EquivalencyOptions { MembersToIgnore = { nameof(SingleKeyStruct.Value) } };
-        Should.Throw<ShouldAssertException>(() =>
-                Compare(provider, new SingleKeyStruct(1), new SingleKeyStruct(2), ignoreValue))
-            .Message.ShouldContain("Found no public members to compare on");
+        Compare(provider, MeasuredLength.Meters(1), MeasuredLength.Meters(1.001),
+            new EquivalencyOptions().UseEquality<double>((expected, actual) => Math.Abs(expected - actual) < 0.01));
     }
 
     private static void Compare(string provider, object actual, object expected, EquivalencyOptions? options = null) =>
@@ -280,32 +253,7 @@ public class ClosedShapeProviderTests
         public override string ToString() => $"{Value} {Unit}";
     }
 
-    private readonly struct StampedPrice(decimal amount, string currency, DateTime quotedAt) : IEquatable<StampedPrice>
-    {
-        public decimal Amount { get; } = amount;
-        public string Currency { get; } = currency;
-        public DateTime QuotedAt { get; } = quotedAt;
-
-        public bool Equals(StampedPrice other) => Amount == other.Amount && Currency == other.Currency && QuotedAt == other.QuotedAt;
-        public override bool Equals(object? obj) => obj is StampedPrice other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Amount, Currency, QuotedAt);
-    }
-
-    private readonly struct SingleKeyStruct(int value) : IEquatable<SingleKeyStruct>
-    {
-        public int Value { get; } = value;
-
-        public bool Equals(SingleKeyStruct other) => Value == other.Value;
-        public override bool Equals(object? obj) => obj is SingleKeyStruct other && Equals(other);
-        public override int GetHashCode() => Value.GetHashCode();
-    }
-
-    private sealed class LeafShape<T>(bool definesEquality = false, params EquivalencyMemberShape[] members) : ShapeOf<T>(EquivalencyNodeKind.Leaf)
-    {
-        public override bool DefinesEquality => definesEquality;
-        public override IReadOnlyList<EquivalencyMemberShape> Members => members;
-        public override EquivalencyMemberShape? FindMember(string name) => members.FirstOrDefault(member => member.Name == name);
-    }
+    private sealed class LeafShape<T>() : ShapeOf<T>(EquivalencyNodeKind.Leaf);
 
     private sealed class SequenceShape<T, TElement>() : ShapeOf<T>(EquivalencyNodeKind.Sequence)
     {
