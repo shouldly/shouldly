@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Shouldly.Equivalency;
 
 /// <summary>
-/// Where the code that Shouldly.Equivalency.SourceGeneration generates registers its shapes. Not meant to be called
+/// Where the code that Shouldly.SourceGeneration generates registers its shapes. Not meant to be called
 /// from anywhere else. Generated code is compiled into other assemblies, so a member here can be added to but not
 /// changed or removed.
 /// </summary>

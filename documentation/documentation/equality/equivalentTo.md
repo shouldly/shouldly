@@ -148,10 +148,10 @@ A type's own `Equals` is ignored, unless the type has no public members to walk 
 
 ## Trimming and AOT
 
-`ShouldBeEquivalentTo` reads the members of a type by reflection, which finds none on a type that trimming or NativeAOT has stripped. In a project that publishes that way, reference the `Shouldly.Equivalency.SourceGeneration` package. It generates the code that reads them:
+`ShouldBeEquivalentTo` reads the members of a type by reflection, which finds none on a type that trimming or NativeAOT has stripped. In a project that publishes that way, reference the `Shouldly.SourceGeneration` package. It generates the code that reads them:
 
 ```xml
-<PackageReference Include="Shouldly.Equivalency.SourceGeneration" Version="..." />
+<PackageReference Include="Shouldly.SourceGeneration" Version="..." />
 ```
 
 There is nothing to change in the tests. The generator finds each `ShouldBeEquivalentTo` call, and generates a shape for every type it can see will be compared:

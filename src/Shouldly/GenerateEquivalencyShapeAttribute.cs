@@ -1,7 +1,7 @@
 namespace Shouldly;
 
 /// <summary>
-/// Asks the Shouldly.Equivalency.SourceGeneration package for the shape of a type, so that
+/// Asks the Shouldly.SourceGeneration package for the shape of a type, so that
 /// <c>ShouldBeEquivalentTo</c> can compare its values without reflection. Without that package it does nothing.
 /// </summary>
 /// <remarks>

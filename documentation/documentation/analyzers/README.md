@@ -14,7 +14,7 @@ They don't report code that works but could be written another way. How you writ
 | [SHLDLY1006](shldly1006.md) | Warning | A condition that can't fail `ShouldSatisfy` |
 | [SHLDLY1007](shldly1007.md) | Warning | An assertion that can never fail |
 
-The [`Shouldly.Equivalency.SourceGeneration`](../equality/equivalentTo.md#trimming-and-aot) package adds one of its own:
+The [`Shouldly.SourceGeneration`](../equality/equivalentTo.md#trimming-and-aot) package adds one of its own:
 
 | Rule | Severity | Reports |
 | --- | --- | --- |
