@@ -95,7 +95,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
     private static EquivalencyNodeKind GetKind(Type type, bool definesEquality)
     {
-        if (IsBuiltInLeaf(type))
+        if (FrameworkTypes.IsBuiltInLeaf(type))
             return EquivalencyNodeKind.Leaf;
 
         if (typeof(IDictionary).IsAssignableFrom(type)
@@ -115,7 +115,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
             return EquivalencyNodeKind.Sequence;
 
-        if (IsOpaqueFrameworkType(type))
+        if (FrameworkTypes.IsOpaque(type))
             return EquivalencyNodeKind.Opaque;
 
         if (definesEquality)
@@ -123,7 +123,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             // A type that ships with .NET and defines its own equality is a value: a Guid, a DateTime, a CultureInfo, an
             // IPAddress, an Encoding, a Uri, a Version, a MemberInfo. Its public members are views of that value, which can differ
             // between equal values (two equal CultureInfos), repeat one difference many times, or throw (IPAddress.ScopeId).
-            if (IsFrameworkType(type))
+            if (FrameworkTypes.ShipsWithDotNet(type))
                 return EquivalencyNodeKind.Leaf;
 
             // A type with no public members has nothing to walk, and would only fail the vacuous-comparison guard.
@@ -135,29 +135,6 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         }
 
         return EquivalencyNodeKind.Complex;
-    }
-
-    private static bool IsBuiltInLeaf(Type type)
-    {
-        type = Nullable.GetUnderlyingType(type) ?? type;
-
-        if (type.IsPrimitive || type.IsEnum || type == typeof(string))
-            return true;
-
-#if NET8_0_OR_GREATER
-        // JSON is compared as JSON, whole. Its members say little of it: a JsonElement's only its kind.
-        if (Internals.JsonValues.IsJsonType(type))
-            return true;
-#endif
-
-        // User-defined delegate types live in the user's assembly (not System.*), so IsFrameworkType doesn't cover them.
-        // Walking Target and Method is never what the user wants.
-        if (typeof(Delegate).IsAssignableFrom(type))
-            return true;
-
-        // Nor does it cover a user's own reflection type, such as one derived from TypeDelegator. Some of the members it
-        // inherits throw (Type.GenericParameterPosition, unless it is a type parameter), so it can't be walked.
-        return typeof(MemberInfo).IsAssignableFrom(type);
     }
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
@@ -283,7 +260,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         var interfaceMemberNames = new HashSet<string>(
             type.GetInterfaces()
-                .Where(IsFrameworkType)
+                .Where(FrameworkTypes.ShipsWithDotNet)
                 .SelectMany(i => i.GetProperties().Select(p => p.Name)),
             StringComparer.Ordinal);
 
@@ -299,31 +276,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     {
         for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
         {
-            if (IsFrameworkType(baseType) && typeof(IEnumerable).IsAssignableFrom(baseType))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Framework types whose primary state is held behind indexers or methods rather than public properties, so
-    /// member-wise comparison would compare only metadata (Capacity, Length, Options, Headers) and silently pass
-    /// on differing contents, or throw on unsupported properties (such as Stream timeouts).
-    /// </summary>
-    private static bool IsOpaqueFrameworkType(Type type)
-    {
-        if (typeof(StringBuilder).IsAssignableFrom(type)
-            || typeof(Regex).IsAssignableFrom(type)
-            || typeof(TextWriter).IsAssignableFrom(type)
-            || typeof(TextReader).IsAssignableFrom(type)
-            || typeof(Stream).IsAssignableFrom(type))
-            return true;
-
-        // Matched by base-type name so Shouldly doesn't pull in System.Net.Http when the caller doesn't use it.
-        for (var current = type; current != null; current = current.BaseType)
-        {
-            if (current.FullName == "System.Net.Http.HttpContent")
+            if (FrameworkTypes.ShipsWithDotNet(baseType) && typeof(IEnumerable).IsAssignableFrom(baseType))
                 return true;
         }
 
@@ -354,11 +307,6 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         return false;
 #endif
     }
-
-    /// <summary>A type that ships with .NET itself, as opposed to one from the user or a third-party library.</summary>
-    private static bool IsFrameworkType(Type type) =>
-        type.Assembly.GetName().Name is { } name
-        && (name is "mscorlib" or "netstandard" or "System" || name.StartsWith("System.", StringComparison.Ordinal));
 
     private sealed class ReflectionTypeShape : EquivalencyTypeShape
     {
@@ -486,7 +434,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         public override string Name => _member.Name;
 
-        public bool IsDeclaredByFrameworkType => _member.DeclaringType is { } declaringType && IsFrameworkType(declaringType);
+        public bool IsDeclaredByFrameworkType => _member.DeclaringType is { } declaringType && FrameworkTypes.ShipsWithDotNet(declaringType);
 
         public override Type DeclaredType => _member switch
         {

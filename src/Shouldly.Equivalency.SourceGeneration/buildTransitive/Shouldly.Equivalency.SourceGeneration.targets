@@ -1,0 +1,15 @@
+<Project>
+    <!--
+        A trimmed or NativeAOT project compares with the generated shapes alone: reflection finds no members on trimmed
+        types. The option goes in runtimeconfig.json too, so an ordinary run of the project's tests reports a missing
+        shape before a publish does. Set ShouldlyEquivalencyIsReflectionEnabledByDefault to decide otherwise.
+    -->
+    <PropertyGroup Condition=" '$(ShouldlyEquivalencyIsReflectionEnabledByDefault)' == '' AND ('$(PublishAot)' == 'true' OR '$(PublishTrimmed)' == 'true') ">
+        <ShouldlyEquivalencyIsReflectionEnabledByDefault>false</ShouldlyEquivalencyIsReflectionEnabledByDefault>
+    </PropertyGroup>
+    <ItemGroup Condition=" '$(ShouldlyEquivalencyIsReflectionEnabledByDefault)' != '' ">
+        <RuntimeHostConfigurationOption Include="Shouldly.Equivalency.IsReflectionEnabledByDefault"
+                                        Value="$(ShouldlyEquivalencyIsReflectionEnabledByDefault)"
+                                        Trim="true" />
+    </ItemGroup>
+</Project>

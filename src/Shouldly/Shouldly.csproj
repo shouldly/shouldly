@@ -9,6 +9,7 @@
     <None Include="buildTransitive\Shouldly.targets" Pack="true" PackagePath="buildTransitive\Shouldly.targets" />
     <InternalsVisibleTo Include="Shouldly.Approvals" Key="$(ShouldlyPublicKey)" />
     <InternalsVisibleTo Include="Shouldly.Tests" Key="$(ShouldlyPublicKey)" />
+    <InternalsVisibleTo Include="Shouldly.Equivalency.SourceGeneration.Tests" Key="$(ShouldlyPublicKey)" />
     <EmbeddedResource Include="ILLink.Substitutions.xml">
       <LogicalName>ILLink.Substitutions.xml</LogicalName>
     </EmbeddedResource>

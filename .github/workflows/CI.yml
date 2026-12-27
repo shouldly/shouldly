@@ -45,6 +45,10 @@ jobs:
     - name: Pack and test
       run: ./build.ps1
 
+    - name: Test the packages with NativeAOT
+      run: ./test-nativeaot.ps1
+      shell: pwsh
+
     - name: Upload Received
       if: failure()
       uses: actions/upload-artifact@v4

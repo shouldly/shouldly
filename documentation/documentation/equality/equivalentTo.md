@@ -148,4 +148,47 @@ A type's own `Equals` is ignored, unless the type has no public members to walk 
 
 ## Trimming and AOT
 
-`ShouldBeEquivalentTo` doesn't carry `[RequiresUnreferencedCode]`. The reflection-based comparison sits behind the `Shouldly.Equivalency.IsReflectionEnabledByDefault` feature switch (the same pattern as `System.Text.Json`); a companion source-generation package that registers AOT-safe type shapes is planned, at which point trimmed publishes can disable the switch and drop the reflection path entirely. Generated shapes cover the types known when the tests are compiled, so a derived type that only turns up at run time in a base-typed member will need registering with it, much as `[JsonDerivedType]` does for `System.Text.Json`. A value of a type with no shape will throw, naming the type, and is never compared as its base type instead.
+`ShouldBeEquivalentTo` reads the members of a type by reflection, which finds none on a type that trimming or NativeAOT has stripped. In a project that publishes that way, reference the `Shouldly.Equivalency.SourceGeneration` package. It generates the code that reads them:
+
+```xml
+<PackageReference Include="Shouldly.Equivalency.SourceGeneration" Version="..." />
+```
+
+There is nothing to change in the tests. The generator finds each `ShouldBeEquivalentTo` call, and generates a shape for every type it can see will be compared:
+
+- the types of the two arguments, and of their members and items, and of theirs in turn;
+- the types created in the arguments, or where the local variables they use are declared. `new List<Shape> { new Circle() }` gets a shape for `Circle`.
+
+Anonymous types and private nested types work too. It needs C# 9 or later, and does nothing in F# and VB projects.
+
+### Types the generator can't see
+
+A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will turn up: a `Circle` that the code under test puts in a member of type `Shape`, one assigned to a `Shape` variable after its declaration, or a value passed through a helper method as an `object` or a type parameter. Put it on the type, or name the type on the test assembly:
+
+```csharp
+[assembly: GenerateEquivalencyShape(typeof(Circle))]
+```
+
+The generator also stops at a member whose type has more than eight generic types or arrays inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
+
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less.
+
+Most of .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. Less common ones do, and these are the likeliest to turn up. Name them when the call doesn't show their type:
+
+- the groups of a `GroupBy`, for their `Key`: `typeof(IGrouping<string, Order>)`;
+- a collection that the expected object asks a member of, as `new { Count = 1 }` does: `typeof(List<Order>)`;
+- a dictionary that isn't an `IDictionary`, such as an `ExpandoObject` or a regular expression's `GroupCollection`.
+
+A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
+
+### When reflection is used
+
+With `PublishAot` or `PublishTrimmed` in the project file, the package turns reflection off, and the published app compares with generated shapes alone. This applies to an ordinary run of the project too, so that a missing shape shows up there and not only once it is published. In any other project, a type with no generated shape is compared by reflection as usual.
+
+To decide for yourself, set the property:
+
+```xml
+<ShouldlyEquivalencyIsReflectionEnabledByDefault>false</ShouldlyEquivalencyIsReflectionEnabledByDefault>
+```
+
+Both ways of reading members give the same results. The one difference is that a failure may list the members of .NET's own types, such as an `Exception`, in another order.

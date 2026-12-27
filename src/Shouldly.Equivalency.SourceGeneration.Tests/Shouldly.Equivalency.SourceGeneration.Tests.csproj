@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs Shouldly.Tests' ShouldBeEquivalentTo scenarios a second time, against the same approved messages, with
+       generated shapes and no reflection to fall back on. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NoWarn>CA1861</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\sn.snk</AssemblyOriginatorKeyFile>
+    <ShouldlyEquivalencyIsReflectionEnabledByDefault>false</ShouldlyEquivalencyIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shouldly.Tests\ShouldBeEquivalentTo\*.cs" LinkBase="Scenarios" />
+    <Compile Include="..\Shouldly.Tests\TestHelpers\*.cs" LinkBase="Scenarios\TestHelpers" />
+    <Compile Include="..\Shouldly.Tests\GlobalUsings.cs;..\Shouldly.Tests\ModuleInitializer.cs;..\Shouldly.Tests\CommonWaitDurations.cs;..\Shouldly.Tests\Strings\Verify.cs" LinkBase="Scenarios" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <ProjectReference Include="..\Shouldly.DiffEngine\Shouldly.DiffEngine.csproj" />
+    <!-- Run over this project, and called by its tests. -->
+    <ProjectReference Include="..\Shouldly.Equivalency.SourceGeneration\Shouldly.Equivalency.SourceGeneration.csproj" OutputItemType="Analyzer" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Polyfill" PrivateAssets="all" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="GitHubActionsTestLogger" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- What the package's own targets do for a project that references it. -->
+  <Import Project="..\Shouldly.Equivalency.SourceGeneration\buildTransitive\Shouldly.Equivalency.SourceGeneration.targets" />
+</Project>

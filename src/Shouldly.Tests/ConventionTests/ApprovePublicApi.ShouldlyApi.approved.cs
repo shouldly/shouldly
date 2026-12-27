@@ -62,6 +62,13 @@ namespace Shouldly
         public ExpectedShouldlyMessage(object? expected, string? customMessage, [System.Runtime.CompilerServices.CallerMemberName] string shouldlyMethod = null, string? actualExpression = null) { }
     }
     public delegate string FilenameGenerator(Shouldly.TestMethodInfo testMethodInfo, string? discriminator, string fileType, string fileExtension);
+    [System.AttributeUsage(System.AttributeTargets.Assembly | System.AttributeTargets.Class | System.AttributeTargets.Struct, AllowMultiple=true, Inherited=false)]
+    public sealed class GenerateEquivalencyShapeAttribute : System.Attribute
+    {
+        public GenerateEquivalencyShapeAttribute() { }
+        public GenerateEquivalencyShapeAttribute(System.Type type) { }
+        public System.Type? Type { get; }
+    }
     [Shouldly.ShouldlyMethods]
     public static class GuidShouldBeTestExtensions
     {
@@ -731,6 +738,32 @@ namespace Shouldly
         public string? MethodName { get; }
         public string? SourceFileDirectory { get; }
         public string? SourceFileName { get; }
+    }
+}
+namespace Shouldly.Equivalency
+{
+    public sealed class EquivalencyShapeMember
+    {
+        public EquivalencyShapeMember(System.Reflection.FieldInfo field, bool isCompared = true) { }
+        public EquivalencyShapeMember(System.Reflection.PropertyInfo property, bool isCompared = true) { }
+        public EquivalencyShapeMember(string name, System.Type declaredType, System.Func<object, object?> getValue, bool isCompared = true) { }
+    }
+    public static class EquivalencyShapeRegistry
+    {
+        public static void AddComplex(System.Type type, Shouldly.Equivalency.EquivalencyShapeTraits traits, params Shouldly.Equivalency.EquivalencyShapeMember[] members) { }
+        public static void AddDictionary(System.Type type, Shouldly.Equivalency.EquivalencyShapeTraits traits, System.Type? keyType, System.Type? valueType, System.Func<object, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object?, object?>>>? getEntries, params Shouldly.Equivalency.EquivalencyShapeMember[] members) { }
+        public static void AddLeaf(System.Type type) { }
+        public static void AddSequence(System.Type type, Shouldly.Equivalency.EquivalencyShapeTraits traits, System.Type? elementType, params Shouldly.Equivalency.EquivalencyShapeMember[] members) { }
+        public static void AddSet(System.Type type, Shouldly.Equivalency.EquivalencyShapeTraits traits, System.Type? elementType, params Shouldly.Equivalency.EquivalencyShapeMember[] members) { }
+        public static System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object?, object?>> ReadEntries<TKey, TValue>(object dictionary) { }
+    }
+    [System.Flags]
+    public enum EquivalencyShapeTraits
+    {
+        None = 0,
+        DefinesEquality = 1,
+        IsRecord = 2,
+        KeepsAnOrder = 4,
     }
 }
 namespace Shouldly.ShouldlyExtensionMethods

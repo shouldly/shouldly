@@ -255,9 +255,11 @@ internal sealed class EquivalencyComparison
     /// </summary>
     private void CompareCollections(object actual, object expected, EquivalencyTypeShape shape, Type? actualDeclaredType, List<string> path)
     {
-        // A provider with a closed set of shapes may have none for the actual collection. It is then taken for a
-        // plain sequence, which is the stricter reading: its order is compared.
-        var actualShape = actual is string ? null : _shapes.GetShape(actual.GetType(), actualDeclaredType);
+        // A provider with a closed set of shapes may have none for the actual value. When that can be enumerated, it may
+        // be a set or a dictionary, whose order isn't compared, so guessing could give the wrong answer.
+        var actualShape = actual is IEnumerable and not string
+            ? ShapeOf(actual, actualDeclaredType, path)
+            : _shapes.GetShape(actual.GetType(), actualDeclaredType);
 
         // A string can be enumerated, and so can other values that are compared whole (a JsonArray), but none of
         // them is a collection: an empty string is not an empty dictionary.
@@ -397,8 +399,7 @@ internal sealed class EquivalencyComparison
             return true;
         }
 
-        // A closed shape provider may have no shape for the actual collection (for example, a ReadOnlyMemory<T>
-        // or a LINQ iterator compared against an array); fall back to enumerating it directly.
+        // A Memory<T> that a closed shape provider has no shape for can only be a sequence.
         if (actualShape is null && actual.TryGetEnumerable(out elements))
             return true;
 
@@ -738,10 +739,9 @@ internal sealed class EquivalencyComparison
     /// </summary>
     private EquivalencyTypeShape ShapeOf(object value, Type? declaredType, List<string> path) =>
         _shapes.GetShape(value.GetType(), declaredType)
-        ?? throw new NotSupportedException(
-            $"ShouldBeEquivalentTo can't compare a value of type {TypeDisplayName.Full(value.GetType())}" +
-            (path.Count == 0 ? "" : $" (at {string.Join(" > ", path).Trim()})") +
-            ": the registered equivalency shape provider has no shape for it. Register a shape for the type.");
+        ?? throw EquivalencyShapes.NoShapeFor(
+            value.GetType(),
+            path.Count == 0 ? "" : $" (at {string.Join(" > ", path).Trim()})");
 
     private void AddDifference(EquivalencyDifferenceKind kind, List<string> path, object? expected, object? actual, string? detail = null) =>
         _differences.Add(new(kind, path, expected, actual, detail));
