@@ -1,6 +1,6 @@
 # SHLDLY2001: No equivalency shape can be generated for a type
 
-**Severity:** warning. Reported by the `Shouldly.Equivalency.SourceGeneration` package.
+**Severity:** warning. Reported by the `Shouldly.SourceGeneration` package.
 
 ```csharp
 public class OrderTests

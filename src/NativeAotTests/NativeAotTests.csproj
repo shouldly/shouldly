@@ -15,6 +15,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Shouldly" VersionOverride="$(Version)" />
-    <PackageReference Include="Shouldly.Equivalency.SourceGeneration" VersionOverride="$(Version)" />
+    <PackageReference Include="Shouldly.SourceGeneration" VersionOverride="$(Version)" />
   </ItemGroup>
 </Project>

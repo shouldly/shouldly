@@ -7,7 +7,7 @@ namespace Shouldly.Equivalency;
 /// provider, gated behind the "Shouldly.Equivalency.IsReflectionEnabledByDefault" feature switch
 /// (the same pattern as System.Text.Json's reflection default). Trimmed/AOT publishes can disable
 /// the switch so the reflection path is removed entirely, and only the shapes registered by the
-/// Shouldly.Equivalency.SourceGeneration package are left.
+/// Shouldly.SourceGeneration package are left.
 /// </summary>
 internal static class EquivalencyShapes
 {
@@ -41,7 +41,7 @@ internal static class EquivalencyShapes
     /// <param name="purpose">What the shape was needed for, and where.</param>
     internal static NotSupportedException NoShapeFor(Type type, string purpose) =>
         new($"ShouldBeEquivalentTo has no generated shape for {TypeDisplayName.Full(type)}{purpose}, and can't use reflection " +
-            $"(the \"{ReflectionSwitchName}\" feature switch is off). Reference the Shouldly.Equivalency.SourceGeneration package, and " +
+            $"(the \"{ReflectionSwitchName}\" feature switch is off). Reference the Shouldly.SourceGeneration package, and " +
             (type.Name.Contains("AnonymousType")
                 ? "create the anonymous type in the call to ShouldBeEquivalentTo, or in a local variable passed to it, with no member of a private type."
                 : "put [GenerateEquivalencyShape] on the type or [assembly: GenerateEquivalencyShape(typeof(...))] in the test project."));

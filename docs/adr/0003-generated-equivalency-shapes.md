@@ -4,7 +4,7 @@ status: accepted
 
 # Generated equivalency shapes, from the calls themselves
 
-`ShouldBeEquivalentTo` learns about types from a shape provider. The one in the box uses reflection, which finds no members on a type that trimming or NativeAOT has stripped. `Shouldly.Equivalency.SourceGeneration` generates the shapes instead. The [roadmap](https://github.com/shouldly/shouldly/issues/1265) planned such a package on top of PolyType, with an attribute for each compared type.
+`ShouldBeEquivalentTo` learns about types from a shape provider. The one in the box uses reflection, which finds no members on a type that trimming or NativeAOT has stripped. `Shouldly.SourceGeneration` generates the shapes instead. The [roadmap](https://github.com/shouldly/shouldly/issues/1265) planned such a package on top of PolyType, with an attribute for each compared type.
 
 ## Inspired by PolyType, with a generator of our own
 
@@ -32,7 +32,7 @@ What generated code can't do is left out of the model where possible. A member i
 What `ReflectionShapeProvider` says of a `Type`, the generator's `TypeTraits` says of a symbol. That is the cost of this design, and it is held in check by tests rather than by sharing code:
 
 - `ShapeParityTests` compares every generated shape with what reflection says of the same type.
-- The `ShouldBeEquivalentTo` scenarios in Shouldly.Tests run a second time in Shouldly.Equivalency.SourceGeneration.Tests, with reflection off, against the same approved messages.
+- The `ShouldBeEquivalentTo` scenarios in Shouldly.Tests run a second time in Shouldly.SourceGeneration.Tests, with reflection off, against the same approved messages.
 
 A change to `ReflectionShapeProvider` needs the same change in `TypeTraits`.
 
@@ -47,5 +47,7 @@ With reflection on, a type without a generated shape falls back to it. The packa
 ## A package of its own
 
 Unlike the [analyzers](0002-analyzers-in-the-main-package.md), which are for people who don't know they need them, this is for people who have asked for trimming, and it adds code to their assembly. The error they get without it names the package.
+
+It is named for what it does rather than for equivalency, the one feature it covers so far, so that generated code for another part of Shouldly could go in it too. What is particular to equivalency, such as the attribute and the feature switch, says so in its own name.
 
 The generated code calls `EquivalencyShapeRegistry` in Shouldly, which is public but hidden from IntelliSense. Code already compiled into other assemblies calls it, so its members can be added to but not changed.
