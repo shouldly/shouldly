@@ -3,7 +3,6 @@ namespace Shouldly.Tests.ShouldNotBe.WithTolerance;
 public class NumericToleranceScenario
 {
     [Fact]
-    [UseCulture("en-US")]
     public void DoubleShouldFail()
     {
         const double value = 3.14;
@@ -12,7 +11,6 @@ public class NumericToleranceScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void FloatShouldFail()
     {
         const float value = 3.14f;
@@ -21,7 +19,6 @@ public class NumericToleranceScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DecimalShouldFail()
     {
         const decimal value = 3.14m;
@@ -30,7 +27,6 @@ public class NumericToleranceScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DoubleWithoutSourceUsesButWas()
     {
         using (ShouldlyConfiguration.DisableSourceInErrors())

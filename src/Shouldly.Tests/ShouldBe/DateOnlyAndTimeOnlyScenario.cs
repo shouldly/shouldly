@@ -15,7 +15,6 @@ public class DateOnlyAndTimeOnlyScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void TimeOnlyPreservesSecondsAndSubseconds()
     {
         var time = new TimeOnly(14, 30, 45, 123);
@@ -25,7 +24,6 @@ public class DateOnlyAndTimeOnlyScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void TimeOnlyDifferingOnlyInSecondsFormatsDistinctly()
     {
         var actual = new TimeOnly(9, 15, 10);

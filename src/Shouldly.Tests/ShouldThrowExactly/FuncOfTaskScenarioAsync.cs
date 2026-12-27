@@ -28,7 +28,6 @@ public class FuncOfTaskScenarioAsync
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public async Task DerivedExceptionShouldFail()
     {
         var action = () => Task.FromException(new ArgumentNullException());
@@ -51,7 +50,6 @@ public class FuncOfTaskScenarioAsync
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public async Task DerivedExceptionShouldFail_Static()
     {
         Task DoSomething() => Task.FromException(new ArgumentNullException());

@@ -23,7 +23,6 @@ public class EnumerableIgnoreOrderScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DoublesWithinToleranceIgnoringOrderShouldFail()
     {
         var readings = new[] { 2.005, 1.0, 3.5 };
@@ -32,7 +31,6 @@ public class EnumerableIgnoreOrderScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void FloatsWithinToleranceIgnoringOrderShouldFail()
     {
         var readings = new[] { 2.005f, 1.0f, 3.5f };
@@ -41,7 +39,6 @@ public class EnumerableIgnoreOrderScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DecimalsWithinToleranceIgnoringOrderShouldFail()
     {
         var readings = new[] { 2.005m, 1.0m, 3.5m };
