@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using Shouldly.Internals;
 
 namespace Shouldly.Tests.ShouldBe;
@@ -110,5 +111,71 @@ public class ScopedEqualityRuleScenarios
         withDefault.ShouldBe(new Dictionary<string, ImmutableArray<int>> { ["k"] = default });
         Should.Throw<ShouldAssertException>(() =>
             withDefault.ShouldBe(new Dictionary<string, ImmutableArray<int>> { ["k"] = [1] }));
+    }
+
+    [Fact]
+    public void ShouldBeEquivalentToHonoursARuleForOpaqueTypesAndMemories()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<StringBuilder>((expected, actual) =>
+            string.Equals(expected.ToString(), actual.ToString(), StringComparison.Ordinal));
+        ShouldlyConfiguration.UseEquality<ReadOnlyMemory<int>>((expected, actual) =>
+            expected.Length == actual.Length);
+
+        new StringBuilder("abc").ShouldBeEquivalentTo(new StringBuilder("abc"));
+        Should.Throw<ShouldAssertException>(() =>
+            new StringBuilder("abc").ShouldBeEquivalentTo(new StringBuilder("xyz")));
+
+        new ReadOnlyMemory<int>([1]).ShouldBeEquivalentTo(new ReadOnlyMemory<int>([2]));
+        Should.Throw<ShouldAssertException>(() =>
+            new ReadOnlyMemory<int>([1]).ShouldBeEquivalentTo(new ReadOnlyMemory<int>([1, 2])));
+    }
+
+    [Fact]
+    public void ShouldlyConfigurationUseOwnEqualityAppliesAcrossAssertions()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseOwnEquality<IdEnumerable>();
+        ShouldlyConfiguration.UseOwnEquality(typeof(ShouldBeEquivalentTo.ThrowingGetterScenario.Result<,>));
+        ShouldlyConfiguration.UseOwnEquality(t => t == typeof(PredicateMatched));
+
+        // Enumerable type compared by its own Equals rather than its items.
+        new IdEnumerable(1, [10]).ShouldBe(new IdEnumerable(1, [20, 30]));
+        new IdEnumerable(1, [10]).ShouldBeEquivalentTo(new IdEnumerable(1, [20, 30]));
+        new[] { new IdEnumerable(1, [10]) }.ShouldContain(new IdEnumerable(1, [20]));
+        Should.Throw<ShouldAssertException>(() =>
+            new IdEnumerable(1, [10]).ShouldBe(new IdEnumerable(2, [10])));
+
+        // Open generic Result<,> compared globally without touching throwing inactive getters.
+        ShouldBeEquivalentTo.ThrowingGetterScenario.Result<int, string>.Success(42)
+            .ShouldBeEquivalentTo(ShouldBeEquivalentTo.ThrowingGetterScenario.Result<int, string>.Success(42));
+        Should.Throw<ShouldAssertException>(() =>
+            ShouldBeEquivalentTo.ThrowingGetterScenario.Result<int, string>.Success(1)
+                .ShouldBeEquivalentTo(ShouldBeEquivalentTo.ThrowingGetterScenario.Result<int, string>.Success(2)));
+
+        // Predicate-matched type compared by its own Equals, while unrelated types keep fast paths.
+        new PredicateMatched(1, "a").ShouldBeEquivalentTo(new PredicateMatched(1, "b"));
+        "abc".ShouldBe("abc");
+        42.ShouldBe(42);
+    }
+
+    private sealed class IdEnumerable(int id, int[] items) : IEnumerable<int>
+    {
+        public int Id { get; } = id;
+
+        public IEnumerator<int> GetEnumerator() => ((IEnumerable<int>)items).GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => items.GetEnumerator();
+
+        public override bool Equals(object? obj) => obj is IdEnumerable other && Id == other.Id;
+        public override int GetHashCode() => Id;
+    }
+
+    private sealed class PredicateMatched(int id, string note)
+    {
+        public int Id { get; } = id;
+        public string Note { get; } = note;
+
+        public override bool Equals(object? obj) => obj is PredicateMatched other && Id == other.Id;
+        public override int GetHashCode() => Id;
     }
 }

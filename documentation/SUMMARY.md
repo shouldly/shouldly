@@ -1,7 +1,7 @@
 # Table of contents
 
 * [Overview](README.md)
-* [Contributing](overview.md)
+* [Contributing](https://github.com/shouldly/shouldly/blob/master/CONTRIBUTING.md)
 
 
 ## Documentation
@@ -22,9 +22,7 @@
   * [Greater/Less Than](documentation/equality/greaterLessThan.md)
   * [InRange](documentation/equality/inRange.md)
   * [MatchApproved](documentation/equality/matchApproved.md)
-  * [Enumerable](documentation/enumerable/shouldBe.md)
   * [SameAs](documentation/equality/sameAs.md)
-  * [String](documentation/string/shouldBe.md)
   * [ExampleClasses](documentation/equality/exampleClasses.md)
 * [String](documentation/string/README.md)
   * [ShouldBe](documentation/string/shouldBe.md)
@@ -42,6 +40,7 @@
   * [Unique](documentation/enumerable/unique.md)
   * [SubsetOf](documentation/enumerable/subsetOf.md)
   * [Have](documentation/enumerable/have.md)
+  * [InOrder](documentation/enumerable/inOrder.md)
 * [Dictionary](documentation/dictionary/README.md)
   * [ContainKey](documentation/dictionary/containKey.md)
   * [ContainKeyAndValue](documentation/dictionary/containKeyAndValue.md)
@@ -52,6 +51,15 @@
 * [CompleteIn](documentation/completeIn.md)
 * [CompletedSuccessfully](documentation/completedSuccessfully.md)
 * [DynamicShould](documentation/dynamicShould.md)
+* [Analyzers](documentation/analyzers/README.md)
+  * [SHLDLY1001](documentation/analyzers/shldly1001.md)
+  * [SHLDLY1002](documentation/analyzers/shldly1002.md)
+  * [SHLDLY1003](documentation/analyzers/shldly1003.md)
+  * [SHLDLY1004](documentation/analyzers/shldly1004.md)
+  * [SHLDLY1005](documentation/analyzers/shldly1005.md)
+  * [SHLDLY1006](documentation/analyzers/shldly1006.md)
+  * [SHLDLY1007](documentation/analyzers/shldly1007.md)
+  * [SHLDLY2001](documentation/analyzers/shldly2001.md)
 * [Writing Custom Assertions](documentation/extending.md)
 * [Upgrade 3 to 4](documentation/upgrade/3to4.md)
 * [Upgrade 4 to 5](documentation/upgrade/4to5.md)

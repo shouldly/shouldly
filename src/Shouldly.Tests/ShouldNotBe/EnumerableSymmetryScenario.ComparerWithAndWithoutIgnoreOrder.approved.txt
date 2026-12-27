@@ -1,0 +1,7 @@
+words
+    should not be (ignoring order)
+["B", "A"]
+    but was (using a custom comparer)
+
+Additional Info:
+    Some additional context

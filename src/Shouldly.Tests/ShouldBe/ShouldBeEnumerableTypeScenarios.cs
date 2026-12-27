@@ -87,7 +87,7 @@ public class ShouldBeEnumerableTypeScenarios
     {
         var foo = new Foo();
 
-        IList<IFoo> a = new List<IFoo> { foo };
+        IList<IFoo> a = [foo];
 
         a.ShouldBe([foo]);
     }

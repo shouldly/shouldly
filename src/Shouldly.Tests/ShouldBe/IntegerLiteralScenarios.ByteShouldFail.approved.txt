@@ -1,0 +1,8 @@
+red
+    should be
+255
+    but was
+254
+
+Additional Info:
+    Some additional context

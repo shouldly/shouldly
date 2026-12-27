@@ -5,6 +5,8 @@ date
 <expected>
     but was
 <date>
+    which differs by
+01:00:01
 
 Additional Info:
     Some additional context

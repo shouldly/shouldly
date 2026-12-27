@@ -5,7 +5,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void FuncOfTaskScenarioShouldFail()
     {
-        Func<Task> action = () => Task.Run(() => { }, TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => { }, TestContext.Current.CancellationToken);
 
         Verify.ShouldFail(() =>
             action.ShouldThrow<InvalidOperationException>("Some additional context"));
@@ -14,7 +14,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void FuncOfTaskScenarioShouldFail_ExceptionTypePassedIn()
     {
-        Func<Task> action = () => Task.Run(() => { }, TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => { }, TestContext.Current.CancellationToken);
 
         Verify.ShouldFail(() =>
             action.ShouldThrow("Some additional context", typeof(InvalidOperationException)));
@@ -23,7 +23,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void ShouldPass()
     {
-        Func<Task> action = () => Task.Run(() => throw new InvalidOperationException(), TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => throw new InvalidOperationException(), TestContext.Current.CancellationToken);
 
         var ex = action.ShouldThrow<InvalidOperationException>();
 
@@ -34,7 +34,7 @@ public class FuncOfTaskScenario
     [Fact]
     public void ShouldPass_ExceptionTypePassedIn()
     {
-        Func<Task> action = () => Task.Run(() => throw new InvalidOperationException(), TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => throw new InvalidOperationException(), TestContext.Current.CancellationToken);
 
         var ex = action.ShouldThrow(typeof(InvalidOperationException));
 
@@ -46,7 +46,7 @@ public class FuncOfTaskScenario
     public void ShouldPassWhenDerivedExceptionIsThrown_ExceptionTypePassedIn()
     {
         var expected = new ArgumentNullException();
-        Func<Task> action = () => Task.FromException(expected);
+        var action = () => Task.FromException(expected);
 
         var ex = action.ShouldThrow(typeof(ArgumentException));
 

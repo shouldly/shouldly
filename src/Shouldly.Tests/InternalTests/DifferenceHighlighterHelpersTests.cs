@@ -103,7 +103,7 @@ public class DifferenceHighlighterHelpersTests
     [Fact]
     public void HighlightDifferencesBetween_ArrayList_HighlightsDifference()
     {
-        Should.Throw<ShouldAssertException>(() => new ArrayList { 9, 7, 8 }.ShouldBe(new() { 9, 8, 7 }))
+        Should.Throw<ShouldAssertException>(() => new ArrayList { 9, 7, 8 }.ShouldBe([9, 8, 7]))
             .Message.ShouldContain("[9, *7*, *8*]");
     }
 
@@ -153,7 +153,7 @@ public class DifferenceHighlighterHelpersTests
             && _description == other._description;
 
         public override int GetHashCode() =>
-            _description != null ? _description.GetHashCode() : 0;
+            _description.GetHashCode();
     }
 
     private class NonEqualType

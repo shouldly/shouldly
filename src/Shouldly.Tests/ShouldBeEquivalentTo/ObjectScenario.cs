@@ -275,8 +275,8 @@ public class ObjectScenario
     {
         // Indexers cannot be compared (there is no general way to enumerate their values),
         // so they are skipped rather than throwing.
-        var subject = new IndexableObject(new List<string> { "foo", "bar" });
-        var expected = new IndexableObject(new List<string> { "a", "b" });
+        var subject = new IndexableObject(["foo", "bar"]);
+        var expected = new IndexableObject(["a", "b"]);
 
         subject.ShouldBeEquivalentTo(expected);
     }

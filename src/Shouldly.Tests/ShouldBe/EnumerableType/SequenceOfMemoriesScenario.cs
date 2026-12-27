@@ -27,6 +27,7 @@ public class SequenceOfMemoriesScenario
     {
         // Through the generic ShouldBe<T>, not the Memory<T> overload.
         new Memory<int>([1, 2]).ShouldBe<Memory<int>>(new Memory<int>([1, 2]));
+        // ReSharper disable once RedundantCast
         ((object)new Memory<int>([1, 2])).ShouldBe(new Memory<int>([1, 2]));
     }
 }

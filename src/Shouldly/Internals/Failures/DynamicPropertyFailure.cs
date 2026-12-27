@@ -13,7 +13,7 @@ sealed class DynamicPropertyFailure([CallerMemberName] string name = "") : Failu
 
     internal static string Word(Sentence sentence, object? expectedValue)
     {
-        Debug.Assert(expectedValue is object);
+        Debug.Assert(expectedValue is not null);
 
         var propertyName = expectedValue;
         var subject = sentence.Subject;
@@ -25,6 +25,7 @@ sealed class DynamicPropertyFailure([CallerMemberName] string name = "") : Failu
         }
 
         const string format = """Dynamic object "{0}" should contain property "{1}" but does not.""";
+        // ReSharper disable once RedundantSuppressNullableWarningExpression
         return string.Format(format, subject!.Trim(), propertyName?.ToString()?.Trim());
     }
 }

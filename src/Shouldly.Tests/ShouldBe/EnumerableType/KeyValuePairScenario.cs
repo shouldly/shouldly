@@ -51,10 +51,12 @@ public class KeyValuePairScenario
     [Fact]
     public void ObjectTypedPairsAreComparedStructurally()
     {
+        // ReSharper disable once RedundantCast
         ((object)new KeyValuePair<string, int[]>("a", [1])).ShouldBe(new KeyValuePair<string, int[]>("a", [1]));
 
         // Components compare as ShouldBe<object> compares them, so numerics compare across types, as they do in a
         // List<int> compared with a long[].
+        // ReSharper disable once RedundantCast
         ((object)new KeyValuePair<string, int>("a", 1)).ShouldBe(new KeyValuePair<string, long>("a", 1L));
     }
 
@@ -90,15 +92,15 @@ public class KeyValuePairScenario
         new Dictionary<Strange, int> { ["x"] = 1 }.ShouldNotBe(new Dictionary<Strange, int> { ["y"] = 1 });
 
     [Fact]
-    public void ValuesUseTheirDeclaredTypesComparableInterface()
+    public void ValuesDoNotUseComparableInterfaceForEquality()
     {
-        // Only IComparable<OnlyGenericComparable> says these are equal, as it does for the value on its own.
+        // Only IComparable<OnlyGenericComparable> returns 0, which defines ordering, not equality.
         var actual = new Dictionary<string, OnlyGenericComparable> { ["a"] = new(1) };
         var expected = new Dictionary<string, OnlyGenericComparable> { ["a"] = new(1) };
 
-        actual["a"].ShouldBe(expected["a"]);
-        actual.ShouldContainKeyAndValue("a", expected["a"]);
-        actual.ShouldBe(expected);
+        actual["a"].ShouldNotBe(expected["a"]);
+        actual.ShouldNotContainValueForKey("a", expected["a"]);
+        actual.ShouldNotBe(expected);
     }
 
     [Fact]
@@ -128,9 +130,9 @@ public class KeyValuePairScenario
     }
 
     [Fact]
-    public void KeysUseTheirDeclaredTypesComparableInterface() =>
+    public void KeysDoNotUseComparableInterfaceForEquality() =>
         new Dictionary<OnlyGenericComparable, int> { [new(1)] = 1 }
-            .ShouldBe(new Dictionary<OnlyGenericComparable, int> { [new(1)] = 1 });
+            .ShouldNotBe(new Dictionary<OnlyGenericComparable, int> { [new(1)] = 1 });
 
     [Fact]
     public void NestedDictionariesAreComparedStructurally() =>
@@ -139,6 +141,7 @@ public class KeyValuePairScenario
 
     [Fact]
     public void ObjectTypedDictionariesAreComparedStructurally() =>
+        // ReSharper disable once RedundantCast
         ((object)new Dictionary<string, int[]> { ["a"] = [1] }).ShouldBe(new Dictionary<string, int[]> { ["a"] = [1] });
 
     [Fact]

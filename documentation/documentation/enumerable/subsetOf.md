@@ -29,3 +29,21 @@ simpsonsKids
     is outside subset
 ```
 <!-- endInclude -->
+
+
+## Superset
+
+There is no `ShouldBeSupersetOf`. To assert that a collection contains all of several items, swap the two sides:
+
+<!-- snippet: ShouldBeSupersetOf -->
+<a id='snippet-ShouldBeSupersetOf'></a>
+```cs
+int[] numbers = [1, 2, 3];
+int[] required = [2, 3];
+
+required.ShouldBeSubsetOf(numbers); // numbers contains 2 and 3
+```
+<sup><a href='/src/DocumentationExamples/EnumerableShouldBeSubsetOfExamples.cs#L31-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeSupersetOf' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A failure lists the items of `required` that `numbers` doesn't contain.

@@ -27,7 +27,7 @@ public class ShouldBeExamples
         DocExampleWriter.Document(
             () =>
             {
-                const decimal pi = (decimal)Math.PI;
+                const decimal pi = 3.14159m;
                 pi.ShouldBe(3.24m, 0.01m);
             },
             _testOutputHelper);
@@ -59,6 +59,18 @@ public class ShouldBeExamples
     }
 
     [Fact]
+    public void EnumHeldAsAnInteger()
+    {
+        DocExampleWriter.Document(
+            () =>
+            {
+                var moesIsClosedOn = 1;
+                ((DayOfWeek)moesIsClosedOn).ShouldBe(DayOfWeek.Sunday);
+            },
+            _testOutputHelper);
+    }
+
+    [Fact]
     public void Enumerables()
     {
         DocExampleWriter.Document(
@@ -70,7 +82,7 @@ public class ShouldBeExamples
                 var barney = new Person { Name = "Barney" };
                 var theBeSharps = new List<Person> { homer, skinner, barney };
 
-                theBeSharps.ShouldBe(new[] { apu, homer, skinner, barney });
+                theBeSharps.ShouldBe([apu, homer, skinner, barney]);
             },
             _testOutputHelper);
     }

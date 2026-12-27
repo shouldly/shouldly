@@ -23,7 +23,7 @@ internal static class AssertionErrorFormatter
             sb.AppendLine(Divider($"Error {errorCount}"));
             var lines = (message ?? string.Empty).Replace("\r\n", "\n").Split('\n');
             var paddedLines = lines.Select(l => string.IsNullOrEmpty(l) ? l : "    " + l);
-            sb.AppendLine(string.Join(Environment.NewLine, paddedLines.ToArray()));
+            sb.AppendLine(string.Join(Environment.NewLine, [.. paddedLines]));
             sb.AppendLine();
             errorCount++;
         }

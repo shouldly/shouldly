@@ -1,0 +1,13 @@
+Comparing object equivalence, at path:
+subject [Shouldly.Tests.ShouldBeEquivalentTo.ThrowingGetterScenario+Result<System.Int32, System.String>]
+    Error
+
+    Reading member threw on both actual and expected
+System.InvalidOperationException: No error
+
+    Result<Int32, String>'s own equality says the Result<Int32, String> values above are equal, but ShouldBeEquivalentTo compares their members.
+    To compare Result<Int32, String> by its own equality, register
+ShouldlyConfiguration.UseOwnEquality(typeof(ThrowingGetterScenario.Result<,>))
+
+Additional Info:
+    Some additional context

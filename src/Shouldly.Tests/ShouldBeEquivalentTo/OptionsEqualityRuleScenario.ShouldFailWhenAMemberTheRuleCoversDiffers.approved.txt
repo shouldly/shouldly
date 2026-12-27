@@ -1,0 +1,12 @@
+Comparing object equivalence, at path:
+subject [Shouldly.Tests.ShouldBeEquivalentTo.OptionsEqualityRuleScenario+Customer]
+    City [System.String]
+
+    Expected value to be
+"Paris"
+    but was
+"london"
+    and the equality rule for String says they are not equal
+
+Additional Info:
+    Some additional context

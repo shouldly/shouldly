@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Shouldly.Tests.TestHelpers;
 using static Shouldly.Tests.CommonWaitDurations;
 
 namespace Shouldly.Tests;
@@ -18,6 +17,7 @@ internal static class ModuleInitializer
         ShouldlyConfiguration.UseEquality<Strange>((expected, actual) => expected.Equals(actual));
         ShouldlyConfiguration.UseEquality<Shade>(ShadeEquality.Equal);
         ShouldlyConfiguration.UseEquality<IdBag>((expected, actual) => expected.Equals(actual));
+        ShouldlyConfiguration.UseEquality<TagBag>((expected, actual) => expected.Equals(actual));
         ShouldlyConfiguration.UseEquality<Node>(Node.DeepEquals);
         ShouldlyConfiguration.UseEquality<CaseInsensitiveLeaf>((expected, actual) =>
             string.Equals(expected.Text, actual.Text, StringComparison.OrdinalIgnoreCase));

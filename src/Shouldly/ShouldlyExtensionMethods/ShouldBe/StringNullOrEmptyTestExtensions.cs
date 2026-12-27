@@ -23,7 +23,7 @@ public static partial class ShouldBeStringTestExtensions
     public static void ShouldNotBeNullOrEmpty([NotNull] this string? actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (string.IsNullOrEmpty(actual))
+        if (actual is null || actual.Length == 0)
             throw Fail.ShouldNotBeNullOrEmpty.For(actual, customMessage, actualExpression);
     }
 }

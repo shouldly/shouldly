@@ -10,6 +10,19 @@ public class TimeSpanScenario
             timeSpan.ShouldBe(timeSpan.Add(TimeSpan.FromHours(1.1d)), TimeSpan.FromHours(1), "Some additional context"));
     }
 
+    // Without a call-site expression the subject reads as the actual value, so the message goes straight to how far it
+    // was from expected.
+    [Fact]
+    public void TimeSpanScenarioWithoutSourceShouldFail()
+    {
+        var timeSpan = TimeSpan.FromHours(1);
+        using (ShouldlyConfiguration.DisableSourceInErrors())
+        {
+            Verify.ShouldFail(() =>
+                timeSpan.ShouldBe(timeSpan.Add(TimeSpan.FromHours(1.1d)), TimeSpan.FromHours(1), "Some additional context", actualExpression: null));
+        }
+    }
+
     [Fact]
     public void ShouldPass()
     {
@@ -33,12 +46,14 @@ public class TimeSpanScenario
     }
 
     // The difference is beyond what a TimeSpan holds, so beyond any tolerance: the assertion fails rather than
-    // overflowing.
+    // overflowing, and its message leaves out the difference it can't state.
     [Fact]
     public void ValuesTooFarApartToSubtractShouldFail()
     {
-        Should.Throw<ShouldAssertException>(() => TimeSpan.MaxValue.ShouldBe(TimeSpan.MinValue, TimeSpan.FromTicks(1)));
-        Should.Throw<ShouldAssertException>(() => TimeSpan.MinValue.ShouldBe(TimeSpan.MaxValue, TimeSpan.MaxValue));
+        Should.Throw<ShouldAssertException>(() => TimeSpan.MaxValue.ShouldBe(TimeSpan.MinValue, TimeSpan.FromTicks(1)))
+            .Message.ShouldNotContain("differs by");
+        Should.Throw<ShouldAssertException>(() => TimeSpan.MinValue.ShouldBe(TimeSpan.MaxValue, TimeSpan.MaxValue))
+            .Message.ShouldNotContain("differs by");
         TimeSpan.MaxValue.ShouldNotBe(TimeSpan.MinValue, TimeSpan.MaxValue);
     }
 
@@ -46,7 +61,8 @@ public class TimeSpanScenario
     [Fact]
     public void DifferenceOfMinValueShouldFail()
     {
-        Should.Throw<ShouldAssertException>(() => TimeSpan.MinValue.ShouldBe(TimeSpan.Zero, TimeSpan.MaxValue));
+        Should.Throw<ShouldAssertException>(() => TimeSpan.MinValue.ShouldBe(TimeSpan.Zero, TimeSpan.MaxValue))
+            .Message.ShouldNotContain("differs by");
         TimeSpan.MinValue.ShouldNotBe(TimeSpan.Zero, TimeSpan.MaxValue);
     }
 }

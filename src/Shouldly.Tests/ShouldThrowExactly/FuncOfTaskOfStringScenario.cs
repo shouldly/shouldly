@@ -8,7 +8,7 @@ public class FuncOfTaskOfStringScenario
         var expected = new ArgumentException();
         var action = new Func<Task<string>>(() => Task.FromException<string>(expected));
 
-        ArgumentException ex = action.ShouldThrowExactly<ArgumentException>();
+        var ex = action.ShouldThrowExactly<ArgumentException>();
 
         ex.ShouldBeSameAs(expected);
     }
@@ -24,6 +24,7 @@ public class FuncOfTaskOfStringScenario
     }
 
     [Fact]
+    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail()
     {
         var action = new Func<Task<string>>(() => Task.FromException<string>(new ArgumentNullException()));

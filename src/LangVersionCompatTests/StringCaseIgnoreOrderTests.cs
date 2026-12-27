@@ -13,9 +13,9 @@ public class StringCaseIgnoreOrderTests
     [Fact]
     public void Case_combines_with_ignoreOrder()
     {
-        IEnumerable<string> actual = new[] { "A", "b" }.Select(s => s);
+        var actual = new[] { "A", "b" }.Select(s => s);
 
-        actual.ShouldBe(new[] { "B", "a" }, Case.Insensitive, ignoreOrder: true);
+        actual.ShouldBe(["B", "a"], Case.Insensitive, ignoreOrder: true);
         actual.ShouldBe(new[] { "B", "a" }, Case.Insensitive, true, "strings should match");
         new[] { "A", "b" }.ShouldBe(new[] { "B", "a" }, Case.Insensitive, ignoreOrder: true);
         new List<string> { "A", "b" }.ShouldBe(new List<string> { "B", "a" }, Case.Insensitive, ignoreOrder: true);
@@ -27,7 +27,7 @@ public class StringCaseIgnoreOrderTests
     [Fact]
     public void Existing_case_and_ignoreOrder_overloads_still_bind()
     {
-        IEnumerable<string> actual = new[] { "A", "b" }.Select(s => s);
+        var actual = new[] { "A", "b" }.Select(s => s);
 
         actual.ShouldBe(new[] { "a", "B" }, Case.Insensitive);
         actual.ShouldBe(new[] { "a", "B" }, Case.Insensitive, "strings should match");

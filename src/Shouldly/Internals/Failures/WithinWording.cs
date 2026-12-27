@@ -20,33 +20,61 @@ static class WithinWording
         var tolerance = toleranceValue.ToStringAwesomely();
         var expected = expectedValue.ToStringAwesomely();
         var actualValue = sentence.ActualText;
-        string actual;
-        if (subject == actualValue)
+        var distance = DistanceBetween(sentence.Actual, expectedValue)?.ToStringAwesomely();
+        string closing;
+        if (!sentence.SubjectShows(actualValue))
         {
-            actual = " not";
+            closing = $"""
+                           but was
+                       {actualValue}
+                       """;
+            if (distance is not null)
+            {
+                closing += $"""
+
+                                 which differs by
+                             {distance}
+                             """;
+            }
+        }
+        else if (distance is not null)
+        {
+            // The subject already reads as the actual value, so how far it was from expected stands in for repeating
+            // it, and reads as well whether or not the assertion was negated.
+            closing = $"""
+                           but differs by
+                       {distance}
+                       """;
         }
         else
         {
-            actual = $"""
-
-                      {actualValue}
-                      """;
+            closing = sentence.Negated ? "    but was" : "    but was not";
         }
 
         var negated = sentence.Negated ? "not " : string.Empty;
+        var ignoringOrder = equality is { IgnoresOrder: true } && !UnorderedCollection.IgnoresOrder(sentence.Actual, expectedValue)
+            ? " (ignoring order)"
+            : string.Empty;
 
         var message =
             $"""
              {subject}
                  should {negated}be within
              {tolerance}
-                 of
+                 of{ignoringOrder}
              {expected}
-                 but was{actual}
+             {closing}
              """;
 
+        if (sentence.Negated)
+            return message;
+
         var differences = (equality ?? Equality<object?>.Default).DifferencesBetween(sentence.Actual, expectedValue);
-        if (DifferenceHighlighter.Between(differences) is { } difference)
+        if (equality is { IgnoresOrder: true })
+        {
+            message += UnorderedWording.Difference(differences) ?? UnpairedDifference(differences);
+        }
+        else if (DifferenceHighlighter.Between(differences) is { } difference)
         {
             message += $"""
                         
@@ -54,13 +82,79 @@ static class WithinWording
                         {difference}
                         """;
         }
-        else if (!sentence.Negated && equality is not null)
+        else if (equality is not null)
         {
             // Two sets of numbers aren't compared in order, so they are told apart by what one has that the other doesn't.
             message += UnorderedWording.Difference(differences);
         }
 
         return message;
+    }
+
+    private static string? UnpairedDifference(Differences found)
+    {
+        if (found.Unpaired is not { } unpaired)
+            return null;
+
+        var lines = new List<string>();
+        if (!unpaired.ActualCutShort)
+        {
+            foreach (var item in unpaired.OnlyInExpected)
+                lines.Add($"{item.ToStringAwesomely()} is missing");
+        }
+
+        if (!unpaired.ExpectedCutShort)
+        {
+            foreach (var item in unpaired.OnlyInActual)
+                lines.Add($"{item.ToStringAwesomely()} is not expected");
+        }
+
+        if (lines.Count == 0)
+            return null;
+
+        var limit = ShouldlyConfiguration.MaxEnumerableItemsInMessages;
+        var truncated = lines.Count > limit || unpaired.ActualCutShort || unpaired.ExpectedCutShort;
+        if (lines.Count > limit)
+            lines = lines.Take(limit).ToList();
+        if (truncated)
+            lines.Add(StringHelpers.EnumerableTruncationMarker);
+
+        return $"""
+
+                    difference
+                {string.Join("\r\n", lines)}
+                """;
+    }
+
+    /// <summary>
+    /// How far apart two dates, times or durations are, as the assertion measured it against a <see cref="TimeSpan"/>
+    /// tolerance: the length of their difference, whichever is later. It reads in the tolerance's own terms, which
+    /// two values such as <c>2000-06-01T00:00:00</c> and <c>2000-06-01T01:00:01</c> don't make easy to work out.
+    /// Null for any other pair, and for two durations too far apart for a <see cref="TimeSpan"/> to hold.
+    /// </summary>
+    /// <remarks>
+    /// Two numbers aren't given one. Their difference can mostly be read off the values, and two doubles or floats
+    /// differ by more digits than either has (3.24d and 3.14159d by 0.09841000000000033d), formatted differently on
+    /// .NET Framework than on .NET.
+    /// </remarks>
+    static TimeSpan? DistanceBetween(object? actual, object? expected)
+    {
+        try
+        {
+            return (actual, expected) switch
+            {
+                (DateTime actualTime, DateTime expectedTime) => (actualTime - expectedTime).Duration(),
+                (DateTimeOffset actualTime, DateTimeOffset expectedTime) => (actualTime - expectedTime).Duration(),
+                (TimeSpan actualSpan, TimeSpan expectedSpan) => (actualSpan - expectedSpan).Duration(),
+                _ => null
+            };
+        }
+        catch (OverflowException)
+        {
+            // Only two durations can be this far apart: their difference, or its length, is longer than
+            // TimeSpan.MaxValue.
+            return null;
+        }
     }
 
     /// <summary>
@@ -71,8 +165,8 @@ static class WithinWording
     public static Equality? ImpliedBy(object? tolerance) =>
         tolerance switch
         {
-            decimal decimalTolerance => Equality.OfSequences(Equality.WithinTolerance<object?>(decimalTolerance)),
-            double doubleTolerance => Equality.OfSequences(Equality.WithinTolerance<object?>(doubleTolerance)),
+            decimal decimalTolerance when decimalTolerance >= 0m => Equality.OfSequences(Equality.WithinTolerance<object?>(decimalTolerance)),
+            double doubleTolerance when doubleTolerance >= 0d => Equality.OfSequences(Equality.WithinTolerance<object?>(doubleTolerance)),
             _ => null
         };
 }

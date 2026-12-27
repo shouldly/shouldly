@@ -64,7 +64,7 @@ public class EqualityRuleScenarios
         nodes.ShouldContain(A);
         nodes.ShouldNotContain(new Leaf("c"));
         nodes.ShouldBeUnique();
-        A.ShouldBeOneOf(nodes.ToArray());
+        A.ShouldBeOneOf([.. nodes]);
         Should.Throw<ShouldAssertException>(() => nodes.ShouldContain(new Leaf("c")));
         Should.Throw<ShouldAssertException>(() => new List<Node> { A, A }.ShouldBeUnique());
     }

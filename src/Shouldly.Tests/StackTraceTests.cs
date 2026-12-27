@@ -33,7 +33,7 @@ public static partial class StackTraceTests
 
     public static TheoryData<ExceptionThrower> ExceptionThrowers()
     {
-        return new TheoryData<ExceptionThrower>(new ExceptionThrowerCollectionBuilder()
+        return [.. new ExceptionThrowerCollectionBuilder()
             .Add<ShouldAssertException>(
                 throwDirectly: () => throw new ShouldAssertException(null),
                 throwInShouldlyAssembly:
@@ -55,7 +55,7 @@ public static partial class StackTraceTests
             .Add<ShouldMatchApprovedException>(
                 throwDirectly: () => throw new ShouldMatchApprovedException(null, null, null, false))
 
-            .Build());
+            .Build()];
     }
 
     private static void FailingUserCode_ShouldBeTrue()

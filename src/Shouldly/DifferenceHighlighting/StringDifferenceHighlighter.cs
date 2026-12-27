@@ -234,7 +234,7 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
 
     private static string IndentLines(string text, string indent)
     {
-        var lines = text.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+        var lines = text.Split([Environment.NewLine], StringSplitOptions.None);
         return string.Join(Environment.NewLine, lines.Select(l => indent + l));
     }
 

@@ -1,1 +1,5 @@
 root: ./documentation/
+
+redirects:
+  documentation/equality/shouldbe-1: documentation/enumerable/shouldBe.md
+  documentation/equality/shouldbe-2: documentation/string/shouldBe.md

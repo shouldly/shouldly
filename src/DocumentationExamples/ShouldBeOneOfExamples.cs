@@ -17,7 +17,7 @@ public class ShouldBeOneOfExamples
                 var barney = new Person { Name = "Barney" };
                 var theBeSharps = new List<Person> { homer, skinner, barney };
 
-                apu.ShouldBeOneOf(theBeSharps.ToArray());
+                apu.ShouldBeOneOf([.. theBeSharps]);
             },
             _testOutputHelper);
     }
@@ -35,7 +35,7 @@ public class ShouldBeOneOfExamples
                 var wiggum = new Person { Name = "Wiggum" };
                 var theBeSharps = new List<Person> { apu, homer, skinner, barney, wiggum };
 
-                wiggum.ShouldNotBeOneOf(theBeSharps.ToArray());
+                wiggum.ShouldNotBeOneOf([.. theBeSharps]);
             },
             _testOutputHelper);
     }

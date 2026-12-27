@@ -24,7 +24,7 @@ public class DictionaryFailureTests
     [Fact]
     public void ShouldNotContainValueForKeyReportsAMissingKey()
     {
-        IEnumerable<KeyValuePair<string, int>> pairs = new List<KeyValuePair<string, int>> { new("a", 1) };
+        IEnumerable<KeyValuePair<string, int>> pairs = [new("a", 1)];
 
         var message = Fail.ShouldNotContainValueForKey.With("z", 1, keyExists: false).Text(pairs, null, "pairs");
 

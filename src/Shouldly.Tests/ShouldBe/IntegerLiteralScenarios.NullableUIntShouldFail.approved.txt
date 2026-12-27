@@ -1,0 +1,5 @@
+count
+    should be
+1u
+    but was
+null

@@ -14,8 +14,8 @@ public class TupleScenario
     [Fact]
     public void ValueTuplesWithCollectionItemsAreComparedStructurally()
     {
-        (1, new[] { 1 }).ShouldBe((1, new[] { 1 }));
-        (1, new[] { 1 }).ShouldNotBe((1, new[] { 2 }));
+        (1, new[] { 1 }).ShouldBe((1, [1]));
+        (1, new[] { 1 }).ShouldNotBe((1, [2]));
     }
 
     [Fact]
@@ -28,35 +28,40 @@ public class TupleScenario
     [Fact]
     public void ShouldNotBeFailsForStructurallyEqualTuples() =>
         Should.Throw<ShouldAssertException>(() =>
-            (1, new List<string> { "a" }).ShouldNotBe((1, new List<string> { "a" })));
+            (1, new List<string> { "a" }).ShouldNotBe((1, ["a"])));
 
     [Fact]
     public void NamedTupleItemsAreComparedStructurally() =>
-        (Id: 1, Lines: new List<string> { "a" }).ShouldBe((Id: 1, Lines: new List<string> { "a" }));
+        (Id: 1, Lines: new List<string> { "a" }).ShouldBe((Id: 1, Lines: ["a"]));
 
     [Fact]
     public void ObjectTypedTuplesCompareNumericsAcrossTypes()
     {
         // Items compare as ShouldBe<object> compares them, as a KeyValuePair's key and value do.
-        ((object)(1, 2)).ShouldBe((object)(1L, 2L));
-        ((object)Tuple.Create(1, 2)).ShouldBe((object)Tuple.Create(1L, 2L));
-        ((object)(1, 2)).ShouldNotBe((object)(1L, 3L));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldBe((1L, 2L));
+        // ReSharper disable once RedundantCast
+        ((object)Tuple.Create(1, 2)).ShouldBe(Tuple.Create(1L, 2L));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldNotBe((1L, 3L));
     }
 
     [Fact]
     public void TuplesOfDifferentAritiesAreUnequal() =>
-        ((object)(1, 2)).ShouldNotBe((object)(1, 2, 3));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldNotBe((1, 2, 3));
 
     [Fact]
     public void AValueTupleIsNotATuple() =>
-        ((object)(1, 2)).ShouldNotBe((object)Tuple.Create(1, 2));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2)).ShouldNotBe(Tuple.Create(1, 2));
 
     [Fact]
     public void ItemsPastTheSeventhAreComparedStructurally()
     {
         // The eighth item onwards lives in the tuple's Rest.
-        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldBe((1, 2, 3, 4, 5, 6, 7, new[] { 8 }));
-        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldNotBe((1, 2, 3, 4, 5, 6, 7, new[] { 9 }));
+        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldBe((1, 2, 3, 4, 5, 6, 7, [8]));
+        (1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldNotBe((1, 2, 3, 4, 5, 6, 7, [9]));
         Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldBe(Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 8 }));
         Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 8 }).ShouldNotBe(Tuple.Create(1, 2, 3, 4, 5, 6, 7, new[] { 9 }));
     }
@@ -75,7 +80,8 @@ public class TupleScenario
     public void TuplesOfDifferentAritiesPastTheSeventhAreUnequal()
     {
         // Every tuple of eight items or more has the one generic definition, and differs only in its Rest.
-        ((object)(1, 2, 3, 4, 5, 6, 7, 8)).ShouldNotBe((object)(1, 2, 3, 4, 5, 6, 7, 8, 9));
+        // ReSharper disable once RedundantCast
+        ((object)(1, 2, 3, 4, 5, 6, 7, 8)).ShouldNotBe((1, 2, 3, 4, 5, 6, 7, 8, 9));
         ((object)Tuple.Create(1, 2, 3, 4, 5, 6, 7, 8))
             .ShouldNotBe(new Tuple<int, int, int, int, int, int, int, Tuple<int, int>>(1, 2, 3, 4, 5, 6, 7, Tuple.Create(8, 9)));
     }
@@ -85,13 +91,26 @@ public class TupleScenario
     {
         default(ValueTuple<int, int, int, int, int, int, int, int>)
             .ShouldBe(default(ValueTuple<int, int, int, int, int, int, int, int>));
+
+        var withRestOne = default(ValueTuple<int, int, int, int, int, int, int, int>);
+        withRestOne.Rest = 1;
+        var withRestTwo = default(ValueTuple<int, int, int, int, int, int, int, int>);
+        withRestTwo.Rest = 2;
+        withRestOne.ShouldNotBe(withRestTwo);
+    }
+
+    [Fact]
+    public void UserDefinedITupleKeepsItsOwnEquals()
+    {
+        // Only BCL ValueTuple<...> and Tuple<...> are decomposed; a custom ITuple keeps its own Equals.
+        new UserDefinedTuple(1, [1]).ShouldNotBe(new UserDefinedTuple(1, [1]));
     }
 
     [Fact]
     public void NestedTuplesAreComparedStructurally()
     {
-        (1, (2, new[] { 3 })).ShouldBe((1, (2, new[] { 3 })));
-        (1, (2, new[] { 3 })).ShouldNotBe((1, (2, new[] { 4 })));
+        (1, (2, new[] { 3 })).ShouldBe((1, (2, [3])));
+        (1, (2, new[] { 3 })).ShouldNotBe((1, (2, [4])));
     }
 
     [Fact]
@@ -109,29 +128,29 @@ public class TupleScenario
 
         actual.ShouldBe([(1, [1]), (2, [2])]);
         actual.ShouldBe([(2, [2]), (1, [1])], ignoreOrder: true);
-        actual.ShouldContain((2, new[] { 2 }));
+        actual.ShouldContain((2, [2]));
     }
 
     [Fact]
     public void NullItemsAreCompared()
     {
-        (1, (int[]?)null).ShouldBe((1, (int[]?)null));
-        (1, (int[]?)null).ShouldNotBe((1, new[] { 1 }));
-        (1, new[] { 1 }).ShouldNotBe((1, (int[]?)null));
+        (1, (int[]?)null).ShouldBe((1, null));
+        (1, (int[]?)null).ShouldNotBe((1, [1]));
+        (1, (int[]?)[1]).ShouldNotBe((1, null));
     }
 
     [Fact]
     public void ItemsWithAnEqualityRuleAreComparedByIt()
     {
         // Strange has an equality rule (its own Equals) and enumerates as empty, so only the rule tells two apart.
-        (1, (Strange)"x").ShouldBe((1, (Strange)"x"));
-        (1, (Strange)"x").ShouldNotBe((1, (Strange)"y"));
+        (1, (Strange)"x").ShouldBe((1, "x"));
+        (1, (Strange)"x").ShouldNotBe((1, "y"));
     }
 
     [Fact]
-    public void ItemsUseTheirDeclaredTypesComparableInterface() =>
-        // Only IComparable<OnlyGenericComparable> says these are equal, as it does for the item on its own.
-        (1, new OnlyGenericComparable(1)).ShouldBe((1, new OnlyGenericComparable(1)));
+    public void ItemsDoNotUseComparableInterfaceForEquality() =>
+        // IComparable<OnlyGenericComparable> defines ordering, not equality.
+        (1, new OnlyGenericComparable(1)).ShouldNotBe((1, new OnlyGenericComparable(1)));
 
     [Fact]
     public void ItemsAreComparedByTheirRuntimeTypesAsObjectElementsAre()
@@ -168,7 +187,7 @@ public class TupleScenario
     [Fact]
     public void ACustomComparerStillDecides() =>
         Should.Throw<ShouldAssertException>(() =>
-            (1, new[] { 1 }).ShouldBe((1, new[] { 1 }), new ReferenceComparer()));
+            (1, new[] { 1 }).ShouldBe((1, [1]), new ReferenceComparer()));
 
     [Fact]
     public void RecordsStillCompareWithTheirOwnEquals() =>
@@ -180,7 +199,7 @@ public class TupleScenario
     public void TupleWithCollectionItemsScenarioShouldFail()
     {
         Verify.ShouldFail(() =>
-            (1, new[] { 1, 2 }).ShouldBe((1, new[] { 1, 3 }), "Some additional context"));
+            (1, new[] { 1, 2 }).ShouldBe((1, [1, 3]), "Some additional context"));
     }
 
     [Fact]
@@ -224,5 +243,17 @@ public class TupleScenario
         public bool Equals((int, int[]) x, (int, int[]) y) => x.Item1 == y.Item1 && ReferenceEquals(x.Item2, y.Item2);
 
         public int GetHashCode((int, int[]) obj) => obj.Item1;
+    }
+
+    private sealed class UserDefinedTuple(int first, int[] second) : System.Runtime.CompilerServices.ITuple
+    {
+        public int Length => 2;
+
+        public object? this[int index] => index switch
+        {
+            0 => first,
+            1 => second,
+            _ => throw new IndexOutOfRangeException(),
+        };
     }
 }

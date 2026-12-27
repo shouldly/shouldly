@@ -15,6 +15,9 @@ public class NumbersTests
 #if NET5_0_OR_GREATER
         (Half)1,
 #endif
+#if NET8_0_OR_GREATER
+        (nint)1, (nuint)1, (Int128)1, (UInt128)1,
+#endif
     ];
 
     [Theory]
@@ -46,6 +49,12 @@ public class NumbersTests
 #endif
         Numbers.HonoursDefaultTolerance(typeof(decimal)).ShouldBeFalse();
         Numbers.HonoursDefaultTolerance(typeof(int)).ShouldBeFalse();
+#if NET8_0_OR_GREATER
+        Numbers.HonoursDefaultTolerance(typeof(nint)).ShouldBeFalse();
+        Numbers.HonoursDefaultTolerance(typeof(nuint)).ShouldBeFalse();
+        Numbers.HonoursDefaultTolerance(typeof(Int128)).ShouldBeFalse();
+        Numbers.HonoursDefaultTolerance(typeof(UInt128)).ShouldBeFalse();
+#endif
         Numbers.HonoursDefaultTolerance(typeof(double?)).ShouldBeFalse();
         Numbers.HonoursDefaultTolerance(typeof(object)).ShouldBeFalse();
     }

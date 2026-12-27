@@ -5,7 +5,7 @@ public class GuidScenario
     [Fact]
     public void ShouldFail()
     {
-        Guid myGuid = Guid.Empty;
+        var myGuid = Guid.Empty;
 
         Verify.ShouldFail(() =>
             myGuid.ShouldNotBeEmpty("Some additional context"));

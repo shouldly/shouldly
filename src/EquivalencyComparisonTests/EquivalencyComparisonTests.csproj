@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <NoWarn>CA1861</NoWarn>
     <!-- This project intentionally references FluentAssertions 7.x (the last Apache-2.0 licensed
@@ -10,8 +10,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
-    <PackageReference Include="FluentAssertions" Version="7.2.0" />
-    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
-    <PackageReference Include="GitHubActionsTestLogger" Version="3.0.5" PrivateAssets="all" />
+    <ProjectReference Include="..\Shouldly.Analyzers\Shouldly.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="GitHubActionsTestLogger" PrivateAssets="all" />
   </ItemGroup>
 </Project>

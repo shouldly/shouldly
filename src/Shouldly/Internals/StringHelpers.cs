@@ -4,6 +4,24 @@ namespace Shouldly;
 
 static class StringHelpers
 {
+    // The collections whose items are being formatted, outermost first, on this thread.
+    [ThreadStatic]
+    private static List<object>? _collectionsBeingFormatted;
+
+    private static bool IsBeingFormatted(object collection)
+    {
+        if (_collectionsBeingFormatted is null)
+            return false;
+
+        foreach (var outer in _collectionsBeingFormatted)
+        {
+            if (ReferenceEquals(outer, collection))
+                return true;
+        }
+
+        return false;
+    }
+
     internal static string? ToStringAwesomely(this object? value)
     {
         if (NullEquivalence.IsNull(value))
@@ -40,7 +58,23 @@ static class StringHelpers
 
         if (value.TryGetEnumerable(out var enumerable))
         {
-            var inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
+            // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
+            // be formatted again inside itself until the stack overflows.
+            var original = CapturedSequence.Original(value);
+            if (IsBeingFormatted(original))
+                return "[" + EnumerableTruncationMarker + "]";
+
+            string inspect;
+            (_collectionsBeingFormatted ??= []).Add(original);
+            try
+            {
+                inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
+            }
+            finally
+            {
+                _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
+            }
+
             if (inspect == "[]")
             {
                 value = CapturedSequence.Original(value);
@@ -64,6 +98,14 @@ static class StringHelpers
         if (value is DateTimeOffset dateTimeOffset)
             return dateTimeOffset.ToStringAwesomely();
 
+#if NET8_0_OR_GREATER
+        if (value is DateOnly dateOnly)
+            return dateOnly.ToStringAwesomely();
+
+        if (value is TimeOnly timeOnly)
+            return timeOnly.ToStringAwesomely();
+#endif
+
         if (value is ConstantExpression constantExpression)
             return constantExpression.Value.ToStringAwesomely();
 
@@ -77,6 +119,11 @@ static class StringHelpers
             return ExpressionToString.ExpressionStringBuilder.ToString(binaryExpression);
         }
 
+        if (value is DictionaryEntry entry)
+        {
+            return $"[{entry.Key.ToStringAwesomely()} => {entry.Value.ToStringAwesomely()}]";
+        }
+
         if (objectType.IsGenericType && objectType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
         {
             return FormatKeyValuePair(objectType, value);
@@ -84,9 +131,23 @@ static class StringHelpers
 
         var toString = value.ToString();
         if (toString == objectType.FullName)
-            return $"{value} ({value.GetHashCode():D6})";
+            return WithHashCode(toString, value);
 
         return toString; // ToString() may return null.
+    }
+
+    // The hash code tells apart objects that don't override ToString. When GetHashCode throws, the type name has to
+    // do: the exception would otherwise replace the assertion's own failure.
+    private static string? WithHashCode(string? typeName, object value)
+    {
+        try
+        {
+            return $"{typeName} ({value.GetHashCode():D6})";
+        }
+        catch (Exception)
+        {
+            return typeName;
+        }
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2070",
@@ -100,7 +161,7 @@ static class StringHelpers
 
     internal static string PascalToSpaced(this string pascal)
     {
-        return Regex.Replace(pascal, "([A-Z])", match => " " + match.Value.ToLower()).Trim();
+        return Regex.Replace(pascal, "([A-Z])", match => " " + match.Value.ToLowerInvariant()).Trim();
     }
 
     internal static string Quotify(this string input) =>
@@ -215,7 +276,7 @@ static class StringHelpers
                     '\f' => "\u240C", // ␌ FF
                     '\r' => "\u240D", // ␍ CR
                     '\u007F' => "\u2421", // ␡ DEL
-                    _ when (int)c <= 0x26 => ((char)(0x2400 + c)).ToString(), // Other control chars
+                    _ when c <= 0x26 => ((char)(0x2400 + c)).ToString(), // Other control chars
                     _ => $"\\u{(int)c:X4};"
                 };
             }
@@ -309,4 +370,12 @@ static class StringHelpers
 
     private static string ToStringAwesomely(this DateTimeOffset value) =>
         value.ToString("o");
+
+#if NET8_0_OR_GREATER
+    private static string ToStringAwesomely(this DateOnly value) =>
+        value.ToString("O");
+
+    private static string ToStringAwesomely(this TimeOnly value) =>
+        value.ToString("O");
+#endif
 }

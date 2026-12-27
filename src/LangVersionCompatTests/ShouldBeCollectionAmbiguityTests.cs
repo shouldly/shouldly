@@ -23,7 +23,7 @@ public class ShouldBeCollectionAmbiguityTests
     public void Enumerable_typed_actual_binds_to_the_enumerable_overload()
     {
         // Lazily-typed IEnumerable<T>, exactly as in the issue's repro.
-        IEnumerable<Type> actual = new[] { typeof(int), typeof(string) }.Select(t => t);
+        var actual = new[] { typeof(int), typeof(string) }.Select(t => t);
 
         // The exact line that regressed in v5 under LangVersion < 13.
         actual.ShouldBe(new[] { typeof(int), typeof(string) });
@@ -35,7 +35,7 @@ public class ShouldBeCollectionAmbiguityTests
     [Fact]
     public void IgnoreOrder_overload_is_reachable()
     {
-        IEnumerable<int> actual = new[] { 3, 1, 2 }.Select(x => x);
+        var actual = new[] { 3, 1, 2 }.Select(x => x);
 
         actual.ShouldBe(new[] { 1, 2, 3 }, ignoreOrder: true);
     }

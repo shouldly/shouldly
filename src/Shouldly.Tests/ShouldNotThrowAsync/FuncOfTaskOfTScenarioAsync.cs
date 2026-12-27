@@ -5,7 +5,7 @@ public class FuncOfTaskOfTScenarioAsync
     [Fact]
     public async Task ShouldThrowAWobbly()
     {
-        Func<Task<string>> action = () => Task.Run(string () => throw new InvalidOperationException("exception message"), TestContext.Current.CancellationToken);
+        var action = () => Task.Run(string () => throw new InvalidOperationException("exception message"), TestContext.Current.CancellationToken);
 
         var ex = await Should.ThrowAsync<ShouldAssertException>(() => Should.NotThrowAsync(action, "Some additional context"));
 
@@ -19,9 +19,9 @@ public class FuncOfTaskOfTScenarioAsync
     [Fact]
     public async Task ShouldPassAndReturnTheResult()
     {
-        Func<Task<string>> action = () => Task.Run(() => "foo", TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => "foo", TestContext.Current.CancellationToken);
 
-        string result = await Should.NotThrowAsync(action);
+        var result = await Should.NotThrowAsync(action);
 
         result.ShouldBe("foo");
     }
@@ -29,9 +29,9 @@ public class FuncOfTaskOfTScenarioAsync
     [Fact]
     public async Task ExtensionShouldPassAndReturnTheResult()
     {
-        Func<Task<string>> action = () => Task.Run(() => "foo", TestContext.Current.CancellationToken);
+        var action = () => Task.Run(() => "foo", TestContext.Current.CancellationToken);
 
-        string result = await action.ShouldNotThrowAsync();
+        var result = await action.ShouldNotThrowAsync();
 
         result.ShouldBe("foo");
     }

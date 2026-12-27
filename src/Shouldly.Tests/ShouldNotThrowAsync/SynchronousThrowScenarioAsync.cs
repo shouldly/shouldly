@@ -9,7 +9,7 @@ public class SynchronousThrowScenarioAsync
     [Fact]
     public async Task FuncOfTaskShouldThrowAWobbly()
     {
-        Func<Task> action = () => ValidateThenRun(-1);
+        var action = () => ValidateThenRun(-1);
 
         var ex = await Should.ThrowAsync<ShouldAssertException>(() => Should.NotThrowAsync(action, "Some additional context"));
 
@@ -23,7 +23,7 @@ public class SynchronousThrowScenarioAsync
     [Fact]
     public async Task FuncOfTaskExtensionShouldThrowAWobbly()
     {
-        Func<Task> action = () => ValidateThenRun(-1);
+        var action = () => ValidateThenRun(-1);
 
         var ex = await Should.ThrowAsync<ShouldAssertException>(() => action.ShouldNotThrowAsync("Some additional context"));
 
@@ -37,7 +37,7 @@ public class SynchronousThrowScenarioAsync
     [Fact]
     public async Task FuncOfTaskOfTShouldThrowAWobbly()
     {
-        Func<Task<int>> action = () => ValidateThenGet(-1);
+        var action = () => ValidateThenGet(-1);
 
         var ex = await Should.ThrowAsync<ShouldAssertException>(() => Should.NotThrowAsync(action, "Some additional context"));
 
@@ -51,7 +51,7 @@ public class SynchronousThrowScenarioAsync
     [Fact]
     public async Task FuncOfTaskOfTExtensionShouldThrowAWobbly()
     {
-        Func<Task<int>> action = () => ValidateThenGet(-1);
+        var action = () => ValidateThenGet(-1);
 
         var ex = await Should.ThrowAsync<ShouldAssertException>(() => action.ShouldNotThrowAsync("Some additional context"));
 

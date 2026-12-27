@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Published with NativeAOT and run by test-nativeaot.ps1, against the packages build.ps1 has just made rather than the
+    projects, so that what is tested is what a project that installs them gets. Not in the solution: there is nothing to
+    restore before those packages exist. It has no test framework, so that a warning or a failure can only be Shouldly's.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+    <!-- Every trimming warning on its own, rather than one for each assembly. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Shouldly" VersionOverride="$(Version)" />
+    <PackageReference Include="Shouldly.SourceGeneration" VersionOverride="$(Version)" />
+  </ItemGroup>
+</Project>

@@ -13,7 +13,7 @@ sealed class KeyAndValueFailure([CallerMemberName] string name = "") : Failure(n
 
     internal static string Word(Sentence sentence, object? key, object? expectedValue, DictionaryKeyLookup? lookup)
     {
-        Debug.Assert(key is object);
+        Debug.Assert(key is not null);
 
         const string format =
             """

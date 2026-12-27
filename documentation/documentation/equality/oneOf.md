@@ -23,7 +23,7 @@ var homer = new Person { Name = "Homer" };
 var skinner = new Person { Name = "Skinner" };
 var barney = new Person { Name = "Barney" };
 var theBeSharps = new List<Person> { homer, skinner, barney };
-apu.ShouldBeOneOf(theBeSharps.ToArray());
+apu.ShouldBeOneOf([.. theBeSharps]);
 ```
 <sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeOneOfExamples.ShouldBeOneOf.codeSample.approved.cs#L1-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeOneOfExamples.ShouldBeOneOf.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -52,7 +52,7 @@ var skinner = new Person { Name = "Skinner" };
 var barney = new Person { Name = "Barney" };
 var wiggum = new Person { Name = "Wiggum" };
 var theBeSharps = new List<Person> { apu, homer, skinner, barney, wiggum };
-wiggum.ShouldNotBeOneOf(theBeSharps.ToArray());
+wiggum.ShouldNotBeOneOf([.. theBeSharps]);
 ```
 <sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeOneOfExamples.ShouldNotBeOneOf.codeSample.approved.cs#L1-L7' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeOneOfExamples.ShouldNotBeOneOf.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

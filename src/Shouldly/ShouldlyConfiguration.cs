@@ -46,6 +46,39 @@ public static partial class ShouldlyConfiguration
     }
 
     /// <summary>
+    /// Registers <typeparamref name="T"/> (and its subtypes) to be compared by its own equality
+    /// (<see cref="IEquatable{T}"/> or <see cref="object.Equals(object)"/>, called on the expected value) instead
+    /// of member by member in <c>ShouldBeEquivalentTo</c> or item by item as a collection.
+    /// </summary>
+    public static void UseOwnEquality<T>() =>
+        EqualityRules.AddOwnEquality(typeof(T));
+
+    /// <summary>
+    /// Registers <paramref name="type"/> to be compared by its own equality (<see cref="IEquatable{T}"/> or
+    /// <see cref="object.Equals(object)"/>, called on the expected value) instead of member by member in
+    /// <c>ShouldBeEquivalentTo</c> or item by item as a collection.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="type"/> may be a closed type (covering it and its subtypes) or an open generic type
+    /// definition such as <c>typeof(Result&lt;,&gt;)</c> (covering every closed instantiation and subtype).
+    /// </remarks>
+    public static void UseOwnEquality(Type type) =>
+        EqualityRules.AddOwnEquality(type);
+
+    /// <summary>
+    /// Registers every type matching <paramref name="predicate"/> to be compared by its own equality
+    /// (<see cref="IEquatable{T}"/> or <see cref="object.Equals(object)"/>, called on the expected value) instead
+    /// of member by member in <c>ShouldBeEquivalentTo</c> or item by item as a collection.
+    /// </summary>
+    /// <remarks>
+    /// Useful for whole value-object families or namespaces, such as
+    /// <c>ShouldlyConfiguration.UseOwnEquality(t =&gt; t.Namespace == "NodaTime")</c>. Applies when both compared
+    /// values match <paramref name="predicate"/>; a rule registered for a specific type takes precedence.
+    /// </remarks>
+    public static void UseOwnEquality(Func<Type, bool> predicate) =>
+        EqualityRules.AddOwnEquality(predicate);
+
+    /// <summary>
     /// Suppresses the legacy stack-trace + source-file parser that recovers the actual argument's
     /// expression text when <see cref="System.Runtime.CompilerServices.CallerArgumentExpressionAttribute"/>
     /// did not supply one (e.g. callers compiled against Shouldly's netstandard2.0 build with an older
@@ -53,7 +86,7 @@ public static partial class ShouldlyConfiguration
     /// messages format the value alone (for example: <c>False should be True but was not</c>).
     /// </summary>
     /// <remarks>
-    /// CAE-supplied expressions are always honoured — this toggle does not suppress them. On net8.0+
+    /// CAE-supplied expressions are always honoured — this toggle does not suppress them. On net10.0+
     /// the toggle is effectively a no-op because Shouldly never walks the stack to recover source
     /// text on those frameworks.
     /// </remarks>

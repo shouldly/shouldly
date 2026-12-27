@@ -1,4 +1,4 @@
-new[] { ImmutableArray.Create(1), DefaultArray }
+new[] { [1], DefaultArray }
     should be
 [[1], [] (System.Collections.Immutable.ImmutableArray`1[System.Int32])]
     but was

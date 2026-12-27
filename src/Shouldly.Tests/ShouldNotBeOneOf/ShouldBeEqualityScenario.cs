@@ -15,16 +15,17 @@ public class ShouldBeEqualityScenario
     }
 
     [Fact]
-    public void ComparableValues() =>
-        Should.Throw<ShouldAssertException>(() => new ComparableOnly(1).ShouldNotBeOneOf([new ComparableOnly(1)]));
+    public void ComparableOnlyValuesAreNotEqualByCompareTo() =>
+        new ComparableOnly(1).ShouldNotBeOneOf([new ComparableOnly(1)]);
 
     [Fact]
     public void CrossTypeNumerics() =>
-        Should.Throw<ShouldAssertException>(() => ((object)1).ShouldNotBeOneOf([(object)1L]));
+        // ReSharper disable once RedundantCast
+        Should.Throw<ShouldAssertException>(() => ((object)1).ShouldNotBeOneOf([1L]));
 
     [Fact]
     public void CollectionValuesAreComparedStructurally() =>
-        Should.Throw<ShouldAssertException>(() => new[] { 1 }.ShouldNotBeOneOf([new[] { 1 }]));
+        Should.Throw<ShouldAssertException>(() => new[] { 1 }.ShouldNotBeOneOf([[1]]));
 
     [Fact]
     public void FloatingPointHonoursTheDefaultTolerance()

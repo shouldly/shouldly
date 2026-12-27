@@ -21,14 +21,14 @@ public class ImmutableArrayScenario
     public void ShouldFailWhenActualMemberIsDefault()
     {
         Verify.ShouldFail(() =>
-            new Holder(default).ShouldBeEquivalentTo(new Holder(ImmutableArray<int>.Empty), "Some additional context"));
+            new Holder(default).ShouldBeEquivalentTo(new Holder([]), "Some additional context"));
     }
 
     [Fact]
     public void ShouldFailWhenExpectedMemberIsDefault()
     {
         Verify.ShouldFail(() =>
-            new Holder(ImmutableArray.Create(1)).ShouldBeEquivalentTo(new Holder(default), "Some additional context"));
+            new Holder([1]).ShouldBeEquivalentTo(new Holder(default), "Some additional context"));
     }
 
     private sealed record Holder(ImmutableArray<int> Values);

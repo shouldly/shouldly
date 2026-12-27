@@ -1,5 +1,7 @@
 # ShouldBe
 
+Strings and collections have pages of their own: [String ShouldBe](../string/shouldBe.md) shows how a string difference is reported, and [Enumerable ShouldBe](../enumerable/shouldBe.md) covers comparing dictionaries and sets.
+
 
 ## Objects
 
@@ -33,12 +35,10 @@ Actual:   "Santas little helper"
 
 A value is compared with the equality its type defines. Strings, numbers, collections and dictionaries are handled first (see below), and an [equality rule](../configuration.md#useequality) decides before anything else. Otherwise Shouldly asks the type, in this order:
 
-1. its `IEquatable<T>`
-2. its overridden `Equals(object)`
-3. its `IComparable<T>` or `IComparable`, only when the type defines neither of the above
-4. `object.Equals`, which for a class is reference equality
+1. its most-derived runtime `IEquatable<T>` (so `ShouldBe<Base>`, `ShouldBe<Derived>` and `ShouldBe<object>` always agree)
+2. `object.Equals`, which calls any overridden `Equals(object)`, `ValueType.Equals` for structs, or reference equality for classes without an override
 
-`CompareTo` says how to sort, so a type that also defines `Equals` is compared with `Equals`. A common case sorts by one key and is equal by all its fields:
+`IComparable<T>` and `IComparable` (`CompareTo`) define sort order, not equality, and are never consulted by `ShouldBe`. A common case sorts by one key and is equal by all its fields (or by reference):
 
 ```cs
 class Person(string name, int age) : IComparable<Person>
@@ -52,7 +52,7 @@ new Person("Bob", 30).ShouldBe(new Person("Bob", 40));           // fails: Equal
 ((object)new Person("Bob", 30)).ShouldBe(new Person("Bob", 40)); // fails the same way
 ```
 
-`IEquatable<T>` and `Equals` are found on the value itself, so for a type that defines its equality the answer doesn't depend on the type the assertion is made at: `ShouldBe<Person>`, `ShouldBe<object>` and a `Person[]` all agree.
+`IEquatable<T>` and `Equals` are found on the runtime value itself, so for a type that defines its equality the answer doesn't depend on the static type the assertion is made at: `ShouldBe<Base>`, `ShouldBe<Person>`, `ShouldBe<object>` and a `Person[]` all agree.
 
 ### Tuples and key/value pairs
 
@@ -63,7 +63,23 @@ A tuple (`ValueTuple` or `Tuple`, of any arity) and a `KeyValuePair` are compare
 ((object)(1, 2)).ShouldBe((object)(1L, 2L));   // passes
 ```
 
+A `Tuple` never equals a `ValueTuple`. To write the expected value as a tuple literal, convert the actual one: `tuple.ToValueTuple().ShouldBe(("x", "y"))`.
+
 Records, anonymous types and structs are compared with their own `Equals`, so a record's collection member is compared by reference. Use `ShouldBeEquivalentTo` to compare them member by member.
+
+### Options and other wrappers
+
+A type that wraps another value, such as F#'s `option` or a `Result<T>` of your own, is compared with its own `Equals`, and that usually asks the wrapped value's `Equals`. `HashSet<T>`, `List<T>` and the other .NET collections compare by reference there, so two options holding equal collections aren't equal. `ShouldBeEquivalentTo` compares what they hold:
+
+```fs
+let actual = Some(HashSet<string>([ "Duff" ]))
+let expected = Some(HashSet<string>([ "Duff" ]))
+
+actual.ShouldBe(expected)             // fails: the option's Equals returned false
+actual.ShouldBeEquivalentTo(expected) // passes
+```
+
+Unwrapping both sides works too: `actual.Value.ShouldBe(expected.Value)`.
 
 ### Which value's `Equals` is called
 
@@ -147,7 +163,7 @@ Values that already read differently get no such line.
 <!-- snippet: ShouldBeExamples.Numeric.codeSample.approved.cs -->
 <a id='snippet-ShouldBeExamples.Numeric.codeSample.approved.cs'></a>
 ```cs
-const decimal pi = (decimal)Math.PI;
+const decimal pi = 3.14159m;
 pi.ShouldBe(3.24m, 0.01m);
 ```
 <sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeExamples.Numeric.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeExamples.Numeric.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
@@ -163,7 +179,47 @@ pi
     of
 3.24m
     but was
-3.14159265358979m
+3.14159m
+```
+<!-- endInclude -->
+
+### Integer literals
+
+An unsuffixed literal such as `255` is an `int`, so `ShouldBe<T>` can't infer `T` when the receiver is a `byte`, `sbyte`, `short`, `ushort`, `uint`, `ulong` or `nuint`. `ShouldBe` and `ShouldNotBe` have an overload for each of these types, and for their nullable forms, so an `int` literal or constant works as the expected value:
+
+```cs
+byte red = 255;
+red.ShouldBe(255);
+red.ShouldNotBe(0);
+
+uint? count = 3;
+count.ShouldBe(3);
+```
+
+The expected value has to be a constant that fits the type, or a value of that type. `red.ShouldBe(300)` and `red.ShouldBe(someInt)` don't compile.
+
+### Enums held as integers
+
+An `int` and an enum are different types, so `ShouldBe` doesn't compile between them. When a value from a database or an API holds an enum as a number, cast the actual value rather than the expected one, and the message shows names in place of numbers:
+
+<!-- snippet: ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs -->
+<a id='snippet-ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs'></a>
+```cs
+var moesIsClosedOn = 1;
+((DayOfWeek)moesIsClosedOn).ShouldBe(DayOfWeek.Sunday);
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBeExamples.EnumHeldAsAnInteger.exceptionText.approved.txt -->
+```
+(DayOfWeek)moesIsClosedOn
+    should be
+DayOfWeek.Sunday
+    but was
+DayOfWeek.Monday
 ```
 <!-- endInclude -->
 
@@ -192,6 +248,8 @@ date
 2000-06-01T01:00:01.0000000
     but was
 2000-06-01T00:00:00.0000000
+    which differs by
+01:00:01
 ```
 <!-- endInclude -->
 
@@ -220,13 +278,17 @@ timeSpan
 02:06:00
     but was
 01:00:00
+    which differs by
+01:06:00
 ```
 <!-- endInclude -->
 
 
 ## Enumerables
 
-Enumerable comparison is done on the elements in the enumerable, so you can compare an array to a list and have it pass. A dictionary or a set is compared without regard to the order it enumerates in, against another one or against a list: a dictionary's entries are matched by key. A sorted or ordered one is compared in order against a list. See [Dictionaries and sets](../enumerable/shouldBe.md#dictionaries-and-sets).
+Enumerable comparison is done on the elements in the enumerable, so you can compare an array to a list and have it pass. A `string` is a single value rather than a collection of characters, so it never equals a `char[]`, a `HashSet<char>`, or an empty dictionary — regardless of static type, overload, or `ignoreOrder`. Convert explicitly (`new string(chars).ShouldBe("ab")` or `chars.ShouldBe("ab".ToCharArray())`) when you want to compare characters. Multidimensional arrays must also match in rank and dimension lengths rather than flattening: a `2×3` array does not equal a `3×2` array or a 1D array with the same elements.
+
+When at least one side is an inherently unordered dictionary or set (`Dictionary`, `HashSet`, etc.), the two collections are compared without regard to order: a dictionary's entries are matched by key. When both sides keep an order — including two sorted or ordered collections (`SortedSet` vs `SortedSet`, `OrderedDictionary` vs `OrderedDictionary`) or a sorted/ordered collection against a list — they are compared in order. See [Dictionaries and sets](../enumerable/shouldBe.md#dictionaries-and-sets).
 
 <!-- snippet: ShouldBeExamples.Enumerables.codeSample.approved.cs -->
 <a id='snippet-ShouldBeExamples.Enumerables.codeSample.approved.cs'></a>
@@ -236,7 +298,7 @@ var homer = new Person { Name = "Homer" };
 var skinner = new Person { Name = "Skinner" };
 var barney = new Person { Name = "Barney" };
 var theBeSharps = new List<Person> { homer, skinner, barney };
-theBeSharps.ShouldBe(new[] { apu, homer, skinner, barney });
+theBeSharps.ShouldBe([apu, homer, skinner, barney]);
 ```
 <sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeExamples.Enumerables.codeSample.approved.cs#L1-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeExamples.Enumerables.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -380,6 +442,8 @@ order [Order]
 
 A rule replaces the member-by-member comparison of its type, everywhere, so it decides how much of a value is compared. A rule that calls two customers equal when their IDs match leaves their names and addresses uncompared in every graph that holds a customer. `IgnoreOrder` and `MembersToIgnore` don't apply inside a value a rule decides. When a rule covers only one of the two values, such as an entity compared with an anonymous type, they are compared member by member as usual.
 
+To compare a type differently in one assertion, give it a rule of its own with [`EquivalencyOptions.UseEquality`](equivalentTo.md#deciding-equality-for-one-comparison). That rule applies to that assertion alone, and is asked before the registered ones.
+
 #### Newtonsoft.Json
 
 `JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Compared element by element, two tokens are equal whenever they have the same shape, so `{"a":1}` equals `{"b":2}`. Register `JToken.DeepEquals` to compare them as JSON:
@@ -394,7 +458,7 @@ internal static void Initialize() =>
 
 #### System.Text.Json
 
-`JsonNode` (and so `JsonObject`, `JsonArray` and `JsonValue`) and `JsonElement` need no rule. On .NET 8 and later, `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them as JSON, wherever they sit: on their own, as a member, in a collection. Property order and whitespace don't count, and a failure message shows the JSON:
+`JsonNode` (and so `JsonObject`, `JsonArray` and `JsonValue`) and `JsonElement` need no rule. On .NET 10 and later, `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them as JSON, wherever they sit: on their own, as a member, in a collection. Property order and whitespace don't count, and a failure message shows the JSON:
 
 ```csharp
 JsonNode.Parse("""{"name":"Alice","roles":["admin"]}""")
@@ -412,11 +476,11 @@ actual
 ["roles"] should be ["guest"] but was ["admin"]
 ```
 
-Strings and numbers are compared as the runtime compares them: .NET 9 and later take `1.0` and `1` for the same number, and .NET 8 doesn't.
+Strings and numbers are compared as the runtime compares them, so `1.0` and `1` are the same number.
 
-Only two JSON values are compared this way. Against a collection that isn't JSON, a `JsonArray` or a `JsonObject` is the list or dictionary of nodes it also is: `ShouldBe` compares a `JsonArray` with a `List<JsonNode>` item by item, each pair of nodes as JSON, and `ShouldBeEquivalentTo`, which takes a JSON value for a single value, says they differ.
+A JSON value is a single value everywhere, so it equals only another JSON value: a `JsonArray` never equals a `List<JsonNode?>`, and a `JsonObject` never equals a `Dictionary<string, JsonNode?>`, regardless of static type, overload, or `ignoreOrder`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. To compare a `JsonArray`'s elements with a list, convert it explicitly (`jsonArray.ToList().ShouldBe(listOfNodes)`), or compare against a `JsonArray`.
 
-A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, where `System.Text.Json` is a package Shouldly doesn't reference, register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above for `ShouldBe`, and compare JSON values with `ShouldBe` rather than `ShouldBeEquivalentTo`.
+A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, and on .NET 9 and earlier, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`. There, register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above for `ShouldBe`, and compare JSON values with `ShouldBe` rather than `ShouldBeEquivalentTo`. `JsonElement.DeepEquals` needs version 9 or later of the `System.Text.Json` package, which .NET 8 doesn't include. A rule needs both values to be of its type, so to compare a `JsonNode` with a `JsonElement` there, convert the element first: `JsonSerializer.SerializeToNode(element).ShouldBe(node)`.
 
 ## Enumerables of Numerics
 

@@ -36,7 +36,7 @@ class ActualCodeTextGetter
             from index in Enumerable.Range(0, stackTrace.FrameCount)
             let frame = stackTrace.GetFrame(index)!
             let method = frame.GetMethod()
-            where method is object && !method.IsSystemDynamicMachinery()
+            where method is not null && !method.IsSystemDynamicMachinery()
             select new { index, frame, method };
 
         var shouldlyFrame = frames
@@ -62,7 +62,7 @@ class ActualCodeTextGetter
         if (!_determinedOriginatingFrame) return null;
 
         string? codePart = null;
-        var codeLines = string.Join("\n", File.ReadAllLines(FileName!).Skip(LineNumber).ToArray());
+        var codeLines = string.Join("\n", [.. File.ReadAllLines(FileName!).Skip(LineNumber)]);
 
         var indexOf = codeLines.IndexOf(_shouldMethod!, StringComparison.Ordinal);
         if (indexOf > 0)

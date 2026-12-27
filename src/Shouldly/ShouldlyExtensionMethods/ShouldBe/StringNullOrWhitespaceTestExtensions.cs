@@ -24,7 +24,7 @@ public static partial class ShouldBeStringTestExtensions
     public static void ShouldNotBeNullOrWhiteSpace([NotNull] this string? actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
-        if (string.IsNullOrWhiteSpace(actual))
+        if (actual is null || string.IsNullOrWhiteSpace(actual))
             throw Fail.ShouldNotBeNullOrWhiteSpace.For(actual, customMessage, actualExpression);
     }
 }

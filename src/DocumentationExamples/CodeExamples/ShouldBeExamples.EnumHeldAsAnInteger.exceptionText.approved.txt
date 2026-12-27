@@ -1,0 +1,7 @@
+```
+(DayOfWeek)moesIsClosedOn
+    should be
+DayOfWeek.Sunday
+    but was
+DayOfWeek.Monday
+```

@@ -1,5 +1,5 @@
 Comparing object equivalence, at path:
-new Holder(ImmutableArray.Create(1)) [Shouldly.Tests.ShouldBeEquivalentTo.ImmutableArrayScenario+Holder]
+new Holder([1]) [Shouldly.Tests.ShouldBeEquivalentTo.ImmutableArrayScenario+Holder]
     Values
 
     Expected value to be

@@ -15,8 +15,8 @@ public class ShouldBeEqualityScenario
     }
 
     [Fact]
-    public void ComparableElements() =>
-        Should.Throw<ShouldAssertException>(() => new[] { new ComparableOnly(1), new ComparableOnly(1) }.ShouldBeUnique());
+    public void ComparableOnlyElementsAreNotEqualByCompareTo() =>
+        new[] { new ComparableOnly(1), new ComparableOnly(1) }.ShouldBeUnique();
 
     [Fact]
     public void CrossTypeNumerics() =>

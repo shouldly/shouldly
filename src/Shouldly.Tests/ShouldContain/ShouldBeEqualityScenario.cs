@@ -15,8 +15,8 @@ public class ShouldBeEqualityScenario
     }
 
     [Fact]
-    public void ComparableElements() =>
-        new[] { new ComparableOnly(1) }.ShouldContain(new ComparableOnly(1));
+    public void ComparableOnlyElementsAreNotEqualByCompareTo() =>
+        Should.Throw<ShouldAssertException>(() => new[] { new ComparableOnly(1) }.ShouldContain(new ComparableOnly(1)));
 
     [Fact]
     public void CrossTypeNumerics() =>
@@ -37,7 +37,7 @@ public class ShouldBeEqualityScenario
     public void CollectionElementsAreComparedStructurally()
     {
         new List<int[]> { new[] { 1 } }.ShouldContain([1]);
-        new List<int[]> { new[] { 1, 2 } }.ShouldContain(new List<int> { 1, 2 }.ToArray());
+        new List<int[]> { new[] { 1, 2 } }.ShouldContain([1, 2]);
     }
 
     [Fact]

@@ -1,0 +1,10 @@
+`action()`
+    should throw
+System.InvalidOperationException
+    but threw
+System.RankException
+    with message
+""
+
+Additional Info:
+    Some additional context

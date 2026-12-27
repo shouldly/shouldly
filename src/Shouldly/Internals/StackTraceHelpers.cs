@@ -40,11 +40,6 @@ static class StackTraceHelpers
                 for (var i = 0; i < lines.Length; i++)
                 {
                     var nextFrame = frames[i + startIndex];
-                    if (nextFrame == null)
-                    {
-                        continue;
-                    }
-
                     var line = new StackTrace(nextFrame).ToString();
                     if (i == lines.Length - 1) line = line.TrimEnd();
                     lines[i] = line;

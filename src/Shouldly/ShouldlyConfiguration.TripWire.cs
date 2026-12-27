@@ -25,7 +25,7 @@ public static partial class ShouldlyConfiguration
     /// </summary>
     public static IDisposable AssertCallerArgumentExpressionIsUsed()
     {
-        System.Threading.Interlocked.Increment(ref _assertCallerArgumentExpressionIsUsedCount);
+        Interlocked.Increment(ref _assertCallerArgumentExpressionIsUsedCount);
         return new DisarmTripWireDisposable();
     }
 
@@ -47,7 +47,7 @@ public static partial class ShouldlyConfiguration
 
     internal static bool IsCallerArgumentExpressionRequired()
     {
-        if (System.Threading.Volatile.Read(ref _assertCallerArgumentExpressionIsUsedCount) == 0) return false;
+        if (Volatile.Read(ref _assertCallerArgumentExpressionIsUsedCount) == 0) return false;
         if ((bool?)CallContext.LogicalGetData("ShouldlyAllowStackWalking") == true) return false;
         if (IsSourceDisabledInErrors()) return false;
         return true;
@@ -55,7 +55,7 @@ public static partial class ShouldlyConfiguration
 
     private class DisarmTripWireDisposable : IDisposable
     {
-        public void Dispose() => System.Threading.Interlocked.Decrement(ref _assertCallerArgumentExpressionIsUsedCount);
+        public void Dispose() => Interlocked.Decrement(ref _assertCallerArgumentExpressionIsUsedCount);
     }
 
     private class AllowStackWalkingDisposable(bool? prior) : IDisposable

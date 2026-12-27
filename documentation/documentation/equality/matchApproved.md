@@ -220,3 +220,26 @@ Shouldly.DiffEngine uses [DiffEngine](https://github.com/VerifyTests/DiffEngine)
 // In your test setup
 ShouldMatchConfiguration.ShouldMatchApprovedDefaults.ConfigureDiffEngine();
 ```
+
+
+### Approving many files at once
+
+Each failure gives the command that approves its own file. When one change affects many approval files, [DiffEngineTray](https://github.com/VerifyTests/DiffEngine/blob/main/docs/tray.md) can approve them together. Install it and start it before running the tests:
+
+```bash
+dotnet tool install -g DiffEngineTray
+diffenginetray
+```
+
+With `ConfigureDiffEngine()` set up as above, DiffEngine lists each failed `ShouldMatchApproved` in the tray, whether its approved file is missing or different. "Accept all" approves everything listed. Run the tests again to see them pass, and review the changed `.approved` files in source control before you commit them.
+
+
+## Images and other binary content
+
+`ShouldMatchApproved` compares text, and Shouldly has no assertion for images. When the bytes should be identical, compare them:
+
+```cs
+actualBytes.ShouldBe(File.ReadAllBytes("expected.png"));
+```
+
+The same picture can be encoded as different bytes. To compare how two images look, use [Verify](https://github.com/VerifyTests/Verify) with one of its image extensions, such as [Verify.ImageSharp.Compare](https://github.com/VerifyTests/Verify.ImageSharp.Compare) or [Verify.ImageMagick](https://github.com/VerifyTests/Verify.ImageMagick).

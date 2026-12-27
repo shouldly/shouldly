@@ -31,6 +31,8 @@ public static partial class ShouldBeStringTestExtensions
         {
             var nearMiss = CaseNearMiss.Within(actual, expected, caseSensitivity);
             throw Fail.ShouldContain.With(expected, caseSensitivity, nearMiss)
+                // ReSharper disable once ConstantConditionalAccessQualifier
+                // ReSharper disable once RedundantSuppressNullableWarningExpression
                 .For(nearMiss?.Excerpt(actual!, 100) ?? actual?.Clip(100, "..."), customMessage, actualExpression);
         }
     }
@@ -46,13 +48,14 @@ public static partial class ShouldBeStringTestExtensions
             var b = caseSensitivity == Case.Sensitive ? !Is.StringContainingUsingCaseSensitivity(v, expected) : !Is.StringContainingIgnoreCase(v, expected);
             return b;
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldNotContain.With(expected, caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
     /// <summary>
     /// Asserts that a string matches a regular expression pattern
     /// </summary>
-    public static void ShouldMatch(this string actual, [RegexPattern] string regexPattern, string? customMessage = null,
+    public static void ShouldMatch(this string actual, [StringSyntax(StringSyntaxAttribute.Regex)][RegexPattern] string regexPattern, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!actual.Satisfies(v => Is.StringMatchingRegex(v, regexPattern)))
@@ -62,7 +65,7 @@ public static partial class ShouldBeStringTestExtensions
     /// <summary>
     /// Asserts that a string does not match a regular expression pattern
     /// </summary>
-    public static void ShouldNotMatch(this string actual, [RegexPattern] string regexPattern, string? customMessage = null,
+    public static void ShouldNotMatch(this string actual, [StringSyntax(StringSyntaxAttribute.Regex)][RegexPattern] string regexPattern, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!actual.Satisfies(v => !Is.StringMatchingRegex(v, regexPattern)))
@@ -82,6 +85,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldContainAll.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -98,6 +102,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldContainAny.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -114,6 +119,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldNotContainAll.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 
@@ -130,6 +136,7 @@ public static partial class ShouldBeStringTestExtensions
                     ? Is.StringContainingUsingCaseSensitivity(v, expected)
                     : Is.StringContainingIgnoreCase(v, expected));
         }))
+            // ReSharper disable once ConstantConditionalAccessQualifier
             throw Fail.ShouldNotContainAny.With(string.Join(", ", expectedValues), caseSensitivity).For(actual?.Clip(100, "..."), customMessage, actualExpression);
     }
 }

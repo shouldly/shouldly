@@ -18,6 +18,16 @@ sealed class UniqueFailure([CallerMemberName] string name = "") : Failure(name, 
     internal static string Word(Sentence sentence, object? duplicates)
     {
         var subject = sentence.Subject;
+        if (NullEquivalence.IsNull(sentence.Actual))
+        {
+            return
+                $"""
+                 {subject}
+                     {sentence.Phrase} but was
+                 null
+                 """;
+        }
+
         var actual = duplicates.ToStringAwesomely();
 
         if (subject == actual)

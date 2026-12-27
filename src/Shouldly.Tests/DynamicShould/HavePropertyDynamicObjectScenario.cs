@@ -1,5 +1,3 @@
-using System.Dynamic;
-
 namespace Shouldly.Tests.DynamicShould;
 
 /// <summary>

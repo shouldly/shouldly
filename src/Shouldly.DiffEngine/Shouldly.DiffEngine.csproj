@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net472;net8.0;net9.0</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <SignAssembly>true</SignAssembly>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="EmptyFiles" Version="8.20.1" PrivateAssets="None" />
-    <PackageReference Include="DiffEngine" Version="20.8.2" />
+    <PackageReference Include="EmptyFiles" PrivateAssets="None" />
+    <PackageReference Include="DiffEngine" />
     <None Include="..\..\assets\logo_128x128.png" Pack="true" PackagePath="assets" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <!-- By default a package's dependency doesn't bring its analyzers along. -->
+    <ProjectReference Include="..\Shouldly\Shouldly.csproj" PrivateAssets="none" />
   </ItemGroup>
 </Project>

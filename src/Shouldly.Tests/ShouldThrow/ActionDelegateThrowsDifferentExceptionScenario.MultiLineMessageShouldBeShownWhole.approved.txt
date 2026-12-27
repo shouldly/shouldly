@@ -1,0 +1,11 @@
+`action()`
+    should throw
+System.InvalidOperationException
+    but threw
+System.RankException
+    with message
+"first {0} line
+second line"
+
+Additional Info:
+    Some additional context

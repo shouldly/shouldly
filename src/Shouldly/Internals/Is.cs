@@ -5,9 +5,15 @@ namespace Shouldly;
 static class Is
 {
     public static bool InRange<T>([DisallowNull] T comparable, T? from, T? to)
-        where T : IComparable<T> =>
-        comparable.CompareTo(from) >= 0 &&
-        comparable.CompareTo(to) <= 0;
+        where T : IComparable<T>
+    {
+        if (IsNaN(comparable) || IsNaN(from) || IsNaN(to))
+            return false;
+
+        // netstandard2.0 doesn't annotate CompareTo/Compare as accepting null; newer targets do.
+        return comparable.CompareTo(from!) >= 0 &&
+               comparable.CompareTo(to!) <= 0;
+    }
 
     public static bool Same(object? actual, object? expected)
     {
@@ -39,7 +45,7 @@ static class Is
         }
     }
 
-    public static bool StringMatchingRegex(string actual, [RegexPattern] string regexPattern) =>
+    public static bool StringMatchingRegex(string actual, [StringSyntax(StringSyntaxAttribute.Regex)][RegexPattern] string regexPattern) =>
         Regex.IsMatch(actual, regexPattern);
 
     public static bool StringContainingIgnoreCase(string? actual, string expected)
@@ -86,33 +92,65 @@ static class Is
 
     public static bool GreaterThanOrEqualTo<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
-        Compare(comparable, expected) >= 0;
+        !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) >= 0;
 
     public static bool GreaterThanOrEqualTo<T>(T? actual, T? expected, IComparer<T> comparer) =>
         Compare(actual, expected, comparer) >= 0;
 
     public static bool LessThanOrEqualTo<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
-        Compare(comparable, expected) <= 0;
+        !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) <= 0;
 
-    public static bool LessThanOrEqualTo<T>(T? actual, T? expected, IComparer<T> comparer) => Compare(actual, expected, comparer) <= 0;
+    public static bool LessThanOrEqualTo<T>(T? actual, T? expected, IComparer<T> comparer) =>
+        Compare(actual, expected, comparer) <= 0;
 
     public static bool GreaterThan<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
-        Compare(comparable, expected) > 0;
+        !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) > 0;
 
     public static bool GreaterThan<T>(T? actual, T? expected, IComparer<T> comparer) =>
         Compare(actual, expected, comparer) > 0;
 
     public static bool LessThan<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
-        Compare(comparable, expected) < 0;
+        !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) < 0;
 
     public static bool LessThan<T>(T? actual, T? expected, IComparer<T> comparer) =>
         Compare(actual, expected, comparer) < 0;
 
+    /// <summary>
+    /// Whether <paramref name="value"/> is an IEEE-754 NaN (<see cref="double.NaN"/>, <see cref="float.NaN"/>, or
+    /// <c>Half.NaN</c>). .NET's <see cref="IComparable{T}.CompareTo"/> orders NaN below all other values rather than
+    /// treating it as unordered, so the assertions that compare two values by their own ordering, or by sign or range,
+    /// guard against NaN explicitly. Those that take a comparer leave NaN to the comparer, and <c>ShouldBeInOrder</c>
+    /// leaves it where .NET's sorting puts it, so that a sequence .NET sorted is in order.
+    /// </summary>
+    internal static bool IsNaN<T>(T? value)
+    {
+        if (typeof(T) == typeof(double) || typeof(T) == typeof(double?))
+            return value is double d && double.IsNaN(d);
+        if (typeof(T) == typeof(float) || typeof(T) == typeof(float?))
+            return value is float f && float.IsNaN(f);
+#if NET5_0_OR_GREATER
+        if (typeof(T) == typeof(Half) || typeof(T) == typeof(Half?))
+            return value is Half h && Half.IsNaN(h);
+#endif
+        if (typeof(T).IsValueType)
+            return false;
+
+        return value switch
+        {
+            double d => double.IsNaN(d),
+            float f => float.IsNaN(f),
+#if NET5_0_OR_GREATER
+            Half h => Half.IsNaN(h),
+#endif
+            _ => false
+        };
+    }
+
     private static decimal Compare<T>(T? actual, T? expected, IComparer<T> comparer) =>
-        comparer.Compare(actual, expected);
+        comparer.Compare(actual!, expected!);
 
     private static decimal Compare<T>(T? comparable, T? expected)
         where T : IComparable<T>?
@@ -127,6 +165,6 @@ static class Is
             // ReSharper restore CompareNonConstrainedGenericWithNull
         }
 
-        return comparable!.CompareTo(expected);
+        return comparable!.CompareTo(expected!);
     }
 }

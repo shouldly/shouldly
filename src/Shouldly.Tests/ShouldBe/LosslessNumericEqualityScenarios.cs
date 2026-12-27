@@ -85,10 +85,15 @@ public class LosslessNumericEqualityScenarios
     public void LargeIntegersEqualTheDoubleTheyAreExactly()
     {
         // 2^63 and 2^64 - 2^11 are doubles; long.MaxValue (2^63 - 1) and ulong.MaxValue aren't.
+        // ReSharper disable once RedundantCast
         ((object)((ulong)long.MaxValue + 1)).ShouldBe(9223372036854775808.0);
+        // ReSharper disable once RedundantCast
         ((object)long.MinValue).ShouldBe(-9223372036854775808.0);
+        // ReSharper disable once RedundantCast
         ((object)18446744073709549568UL).ShouldBe(18446744073709549568.0);
+        // ReSharper disable once RedundantCast
         ((object)long.MaxValue).ShouldNotBe(9223372036854775808.0);
+        // ReSharper disable once RedundantCast
         ((object)ulong.MaxValue).ShouldNotBe(18446744073709551616.0);
     }
 
@@ -105,8 +110,11 @@ public class LosslessNumericEqualityScenarios
         ShouldlyConfiguration.DefaultFloatingPointTolerance = 1e-9;
         try
         {
+            // ReSharper disable once RedundantCast
             ((object)0.1m).ShouldBe(0.1);
+            // ReSharper disable once RedundantCast
             ((object)9007199254740993L).ShouldBe(9007199254740992.0);
+            // ReSharper disable once RedundantCast
             ((object)1).ShouldNotBe(1.1);
         }
         finally
@@ -124,10 +132,14 @@ public class LosslessNumericEqualityScenarios
         ShouldlyConfiguration.DefaultFloatingPointTolerance = 1e-9;
         try
         {
+            // ReSharper disable once RedundantCast
             ((object)16777217).ShouldNotBe(16777216f);
+            // ReSharper disable once RedundantCast
             ((object)16777216f).ShouldNotBe(16777217L);
+            // ReSharper disable once RedundantCast
             ((object)16777217m).ShouldNotBe(16777216f);
             new object[] { 16777217 }.ShouldNotBe([16777216f]);
+            // ReSharper disable once RedundantCast
             ((object)16777216).ShouldBe(16777216f);
         }
         finally
