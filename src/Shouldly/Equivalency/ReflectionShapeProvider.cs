@@ -152,7 +152,12 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         // User-defined delegate types live in the user's assembly (not System.*), so IsFrameworkType doesn't cover them.
         // Walking Target and Method is never what the user wants.
-        return typeof(Delegate).IsAssignableFrom(type);
+        if (typeof(Delegate).IsAssignableFrom(type))
+            return true;
+
+        // Nor does it cover a user's own reflection type, such as one derived from TypeDelegator. Some of the members it
+        // inherits throw (Type.GenericParameterPosition, unless it is a type parameter), so it can't be walked.
+        return typeof(MemberInfo).IsAssignableFrom(type);
     }
 
     [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]

@@ -88,6 +88,25 @@ public class AtomicStringScenarios
         ((object)new StringWrapper("abc")).ShouldNotBe("abc");
     }
 
+    [Fact]
+    public void ExpectedCollectionDefiningEqualsAgainstStringStillDecides()
+    {
+        // Microsoft.Extensions.Primitives.StringValues is such a collection: a list of strings that defines when it
+        // equals a single one. Not walking the string leaves the decision to it, as to any other expected type.
+        ((object)"abc").ShouldBe(new StringList("abc"));
+        ((object)"xyz").ShouldNotBe(new StringList("abc"));
+        ((object)"abc").ShouldNotBe(new StringList("abc", "def"));
+    }
+
+    private sealed class StringList(params string[] values) : List<string>(values), IEquatable<string>
+    {
+        public bool Equals(string? other) => Count == 1 && this[0] == other;
+
+        public override bool Equals(object? obj) => obj is string other ? Equals(other) : ReferenceEquals(this, obj);
+
+        public override int GetHashCode() => Count;
+    }
+
     private sealed class StringWrapper(string value)
     {
         public override bool Equals(object? obj) =>
