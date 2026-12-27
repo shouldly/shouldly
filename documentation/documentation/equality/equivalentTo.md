@@ -156,7 +156,7 @@ A type's own `Equals` is ignored, unless the type has no public members to walk 
 
 There is nothing to change in the tests. The generator finds each `ShouldBeEquivalentTo` call, and generates a shape for every type it can see will be compared:
 
-- the types of the two arguments, and of their members and items, all the way down;
+- the types of the two arguments, and of their members and items, and of theirs in turn;
 - the types created in the arguments, or where the local variables they use are declared. `new List<Shape> { new Circle() }` gets a shape for `Circle`.
 
 Anonymous types and private nested types work too. It needs C# 9 or later, and does nothing in F# and VB projects.
@@ -169,7 +169,12 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 [assembly: GenerateEquivalencyShape(typeof(Circle))]
 ```
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. The groups of a `GroupBy` do, for their `Key`. If the call doesn't show their type, name it with `typeof(IGrouping<string, Order>)`.
+The generator also stops at a member whose type has more than eight generic types inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
+
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape, with two exceptions. Name these when the call doesn't show their type:
+
+- the groups of a `GroupBy`, for their `Key`: `typeof(IGrouping<string, Order>)`;
+- a collection that the expected object asks a member of, as `new { Count = 1 }` does: `typeof(List<Order>)`.
 
 A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
 

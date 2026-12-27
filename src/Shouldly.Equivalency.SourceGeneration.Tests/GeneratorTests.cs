@@ -162,6 +162,23 @@ public class GeneratorTests
         Generate($$"""{{code}} public class Tests { public void Test({{type}} value) => value.ShouldBeEquivalentTo(value); }""")
             .ShouldContain("TryRegister(Shape7);");
 
+    // The documentation says so.
+    [Theory]
+    [InlineData(8, true)]
+    [InlineData(9, false)]
+    public void StopsAtAMemberOfMoreThanEightGenericTypesInsideOneAnother(int depth, bool isGenerated)
+    {
+        var code = Generate($$"""
+            public class Box<T> { public T Value { get; set; } }
+            public class Holder { public {{Boxed("int")}} Value { get; set; } }
+            public class Tests { public void Test(Holder holder) => holder.ShouldBeEquivalentTo(holder); }
+            """);
+        code.Contains($"AddComplex(typeof({Boxed("global::System.Int32", "global::")})").ShouldBe(isGenerated);
+
+        string Boxed(string type, string prefix = "") =>
+            string.Concat(Enumerable.Repeat(prefix + "Box<", depth)) + type + new string('>', depth);
+    }
+
     [Fact]
     public void GeneratesAShapeForADeepTypeThatIsAskedFor() =>
         Generate("""
