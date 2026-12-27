@@ -6,9 +6,11 @@ status: accepted
 
 `ShouldBeEquivalentTo` learns about types from a shape provider. The one in the box uses reflection, which finds no members on a type that trimming or NativeAOT has stripped. `Shouldly.Equivalency.SourceGeneration` generates the shapes instead. The [roadmap](https://github.com/shouldly/shouldly/issues/1265) planned such a package on top of PolyType, with an attribute for each compared type.
 
-## A generator of our own, not PolyType
+## Inspired by PolyType, with a generator of our own
 
-Tests often compare anonymous types and private nested types. PolyType's reflection provider handles both, but reflection is what this package is there to avoid. Its source generator (tried with 1.4.1 and 2.0.0-rc.4) handles neither: it reports a private type as PT0005, and has to be given a type by name, which an anonymous type doesn't have. Its shapes also don't say what Shouldly needs to know beyond members: whether a type defines its own equality, is a record, or keeps an order.
+This design is heavily inspired by [PolyType](https://github.com/eiriktsarpalis/PolyType), Eirik Tsarpalis's excellent library for generic programming in .NET. Describing a type as a shape, which either reflection or a source generator can provide, is an approach we learned from it, along with much of the vocabulary.
+
+What kept us from building on it directly is what tests compare: often anonymous types and private nested types. PolyType's reflection provider handles both, but reflection is what this package is there to avoid. Its source generator (tried with 1.4.1 and 2.0.0-rc.4) handles neither: it reports a private type as PT0005, and has to be given a type by name, which an anonymous type doesn't have. Its shapes also don't say what Shouldly needs to know beyond members: whether a type defines its own equality, is a record, or keeps an order.
 
 So the generator is Shouldly's own, and works from the `ShouldBeEquivalentTo` calls. No attribute is needed for a type it can see there.
 
