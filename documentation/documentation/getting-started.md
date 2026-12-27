@@ -3,34 +3,35 @@
 Here are some guides to setup a Shouldly project.
 
 
-## Setup a project with Dotnet CLI
+## Set up a project with the .NET CLI
 
 In this guide, we will set up a project with Shouldly unit tests.
 
-We won't use Visual Studio, we will build our project bare bones with Dotnet CLI and a text editor.
+We won't use an IDE, we will build our project bare bones with the .NET CLI and a text editor.
 
 
 ## Prerequisites
 
- * Install [Dotnet CLI Tools](https://dotnet.microsoft.com/learn/dotnet/hello-world-tutorial/install).
- * You need to install a text editor (Notepad++, VSCode, etc...).
+ * Install the [.NET SDK](https://dotnet.microsoft.com/download), which includes the .NET CLI.
+ * You need to install a text editor (VS Code, Notepad++, etc.).
 
 
 ## Creating the main program
 
 The project structure will be as follows:
 
-```csharp
+```text
 /project-name
-    project-name.sln
+    project-name.slnx
     /program
         ...
     /test
+        ...
 ```
 
- 1. Create your root directory, name it your project name.
+ 1. Create your root directory, name it your project name, and create `program` and `test` folders in it.
  1. Open a terminal in your root directory.
- 1. Run `dotnet new sln`.
+ 1. Run `dotnet new sln`. *(SDKs before .NET 10 create a `.sln` file instead of `.slnx`. Either works.)*
  1. Go into program folder and run `dotnet new classlib`.
  1. Rename *Class1.cs* to *Program.cs*.
  1. Add the following code to *Program.cs*:
@@ -91,4 +92,4 @@ And there you go, you have a basic project with unit tests using Shouldly.
 
 ## Summary
 
-We created a classlib project using Dotnet CLI Tools, then added unit tests and added Shouldly as a NuGet package to be able to use Shouldly in our tests.
+We created a classlib project using the .NET CLI, then added unit tests and added Shouldly as a NuGet package to be able to use Shouldly in our tests.

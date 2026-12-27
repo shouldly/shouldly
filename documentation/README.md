@@ -10,20 +10,21 @@
 [![CI](https://github.com/shouldly/shouldly/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/shouldly/shouldly/actions/workflows/CI.yml)
 [![NuGet](https://img.shields.io/nuget/dt/shouldly.svg)](https://www.nuget.org/packages/Shouldly)
 [![NuGet](https://img.shields.io/nuget/vpre/shouldly.svg)](https://www.nuget.org/packages/Shouldly)
-[![Join the chat at https://gitter.im/shouldly/shouldly](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/shouldly/shouldly?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
 
-Shouldly is an assertion framework which focuses on giving great error messages when the assertion fails while being simple and terse.
+Shouldly is an assertion library for .NET that focuses on giving great error messages when an assertion fails, while being simple and terse.
 
-This is the old _Assert_ way:
+This is the old *Assert* way, here with xUnit:
 
 ```csharp
-Assert.That(contestant.Points, Is.EqualTo(1337));
+Assert.Equal(1337, contestant.Points);
 ```
 
-For your troubles, you get this message, when it fails:
+For your troubles, you get this message when it fails:
 
 ```text
-Expected 1337 but was 0
+Assert.Equal() Failure: Values differ
+Expected: 1337
+Actual:   0
 ```
 
 How it **Should** be:
@@ -35,37 +36,25 @@ contestant.Points.ShouldBe(1337);
 Which is just syntax, so far, but check out the message when it fails:
 
 ```text
-contestant.Points should be 1337 but was 0
+contestant.Points
+    should be
+1337
+    but was
+0
 ```
 
-It might be easy to underestimate how useful this is. Another example, side by side:
-
-```csharp
-Assert.That(map.IndexOfValue("boo"), Is.EqualTo(2));
-// -> Expected 2 but was -1
-
-map.IndexOfValue("boo").ShouldBe(2);
-// -> map.IndexOfValue("boo") should be 2 but was -1
-```
-
-**Shouldly** uses the code before the _ShouldBe_ statement to report on errors, which makes diagnosing easier.
+The message names the code before *ShouldBe*, so you can tell what went wrong without opening the test. Shouldly works with any test framework, including xUnit, NUnit, MSTest and TUnit.
 
 
 ## Installation
 
-Shouldly can be [found here on NuGet](https://www.nuget.org/packages/Shouldly/) and can be installed by copying and pasting the following command into your [Package Manager Console within Visual Studio](https://docs.microsoft.com/en-us/nuget/consume-packages/install-use-packages-powershell).
-
-```bash
-Install-Package Shouldly -IncludePrerelease
-```
-
-Alternatively if you're using .NET Core then you can install Shouldly via the command line interface with the following command:
+Install [Shouldly from NuGet](https://www.nuget.org/packages/Shouldly) with the .NET CLI, or through your IDE's NuGet package manager:
 
 ```bash
 dotnet add package Shouldly --prerelease
 ```
 
-Shouldly 5 is only published as a preview so far, so without the prerelease option both commands install 4.3.0.
+Shouldly 5 is only published as a preview so far, so without `--prerelease` you get 4.3.0.
 
 
 ## Contributing
