@@ -12,8 +12,7 @@ We won't use an IDE, we will build our project bare bones with the .NET CLI and 
 
 ## Prerequisites
 
- * Install the [.NET SDK](https://dotnet.microsoft.com/download), which includes the .NET CLI.
- * You need to install a text editor (VS Code, Notepad++, etc.).
+Install the [.NET SDK](https://dotnet.microsoft.com/download), which includes the .NET CLI.
 
 
 ## Creating the main program
