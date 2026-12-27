@@ -34,7 +34,6 @@ public class FuncOfTaskScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail()
     {
         var action = () => Task.FromException(new ArgumentNullException());
@@ -43,7 +42,6 @@ public class FuncOfTaskScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DerivedExceptionShouldFailWithinTimeout()
     {
         var action = () => Task.FromException(new ArgumentNullException());

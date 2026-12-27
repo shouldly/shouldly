@@ -22,7 +22,6 @@ public class FuncOfObjectScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail()
     {
         var func = new Func<object?>(() => throw new ArgumentNullException());
@@ -31,7 +30,6 @@ public class FuncOfObjectScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail_Static()
     {
         var func = new Func<object?>(() => throw new ArgumentNullException());

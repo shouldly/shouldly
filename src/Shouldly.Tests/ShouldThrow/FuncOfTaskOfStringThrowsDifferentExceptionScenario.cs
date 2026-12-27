@@ -3,7 +3,6 @@ namespace Shouldly.Tests.ShouldThrow;
 public class FuncOfTaskOfStringThrowsDifferentExceptionScenario
 {
     [Fact]
-    [UseCulture("en-US")]
     public void FuncOfTaskOfStringThrowsDifferentExceptionScenarioShouldFail()
     {
         var action = new Func<Task<string>>(() => throw new RankException());
@@ -13,7 +12,6 @@ public class FuncOfTaskOfStringThrowsDifferentExceptionScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void FuncOfTaskOfStringThrowsDifferentExceptionScenarioShouldFail_ExceptionTypePassedIn()
     {
         var action = new Func<Task<string>>(() => throw new RankException());

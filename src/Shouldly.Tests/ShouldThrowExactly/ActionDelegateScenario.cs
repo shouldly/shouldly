@@ -24,7 +24,6 @@ public class ActionDelegateScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail()
     {
         var action = new Action(() => throw new ArgumentNullException());
@@ -33,7 +32,6 @@ public class ActionDelegateScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail_Static()
     {
         Verify.ShouldFail(() =>
@@ -52,7 +50,6 @@ public class ActionDelegateScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void UnrelatedExceptionShouldFail()
     {
         var action = new Action(() => throw new RankException());

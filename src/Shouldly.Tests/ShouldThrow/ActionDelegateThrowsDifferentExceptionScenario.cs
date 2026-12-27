@@ -3,7 +3,6 @@ namespace Shouldly.Tests.ShouldThrow;
 public class ActionDelegateThrowsDifferentExceptionScenario
 {
     [Fact]
-    [UseCulture("en-US")]
     public void NestedBlockLambdaWithoutAdditionalInformationsScenarioShouldFail()
     {
         Action action = () => throw new RankException();
@@ -12,7 +11,6 @@ public class ActionDelegateThrowsDifferentExceptionScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void NestedBlockLambdaWithoutAdditionalInformationsScenarioShouldFail_ExceptionTypePassedIn()
     {
         Action action = () => throw new RankException();

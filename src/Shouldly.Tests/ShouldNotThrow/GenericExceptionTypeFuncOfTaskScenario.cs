@@ -33,7 +33,6 @@ public class GenericExceptionTypeFuncOfTaskScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void StaticMethodShouldFailWhenExceptionTypeIsThrown()
     {
         var action = () => Task.FromException(new InvalidOperationException());
@@ -42,7 +41,6 @@ public class GenericExceptionTypeFuncOfTaskScenario
     }
 
     [Fact]
-    [UseCulture("en-US")]
     public void ExtensionMethodShouldFailWhenExceptionTypeIsThrown()
     {
         var action = () => Task.FromException(new InvalidOperationException());
