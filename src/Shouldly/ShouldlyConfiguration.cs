@@ -53,7 +53,7 @@ public static partial class ShouldlyConfiguration
     /// messages format the value alone (for example: <c>False should be True but was not</c>).
     /// </summary>
     /// <remarks>
-    /// CAE-supplied expressions are always honoured — this toggle does not suppress them. On net8.0+
+    /// CAE-supplied expressions are always honoured — this toggle does not suppress them. On net10.0+
     /// the toggle is effectively a no-op because Shouldly never walks the stack to recover source
     /// text on those frameworks.
     /// </remarks>

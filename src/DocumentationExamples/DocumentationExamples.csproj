@@ -10,6 +10,7 @@
     <Compile Remove="**\*.approved.cs;**\*.received.cs" />
     <ProjectReference Include="..\Shouldly.DiffEngine\Shouldly.DiffEngine.csproj" />
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <ProjectReference Include="..\Shouldly.Analyzers\Shouldly.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="xunit.v3.mtp-v2" />
     <PackageReference Include="PublicApiGenerator" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />

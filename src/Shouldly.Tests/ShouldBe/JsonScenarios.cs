@@ -75,8 +75,7 @@ public class JsonScenarios
         Should.Throw<ShouldAssertException>(() => Read(nested).ShouldBe(Read($"[{nested}]")));
     }
 
-    // Shouldly walks two elements itself, so that it compares them the same way on .NET 8, which has no
-    // JsonElement.DeepEquals. This holds what it says to what .NET says.
+    // Shouldly walks two elements itself. This holds what it says to what .NET says.
     [Theory]
     [InlineData("""{"x":1,"x":2}""", """{"x":1,"x":2}""")]
     [InlineData("""{"x":1,"x":2}""", """{"x":1,"x":3}""")]

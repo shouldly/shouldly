@@ -1,0 +1,9 @@
+thread
+    should be
+Shouldly.Tests.ShouldBeNull.ThrowingGetHashCodeScenario+Thread (000000)
+    but was
+Shouldly.Tests.ShouldBeNull.ThrowingGetHashCodeScenario+Thread
+    but Thread.Equals returned false
+
+Additional Info:
+    Some additional context

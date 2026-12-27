@@ -1,0 +1,6 @@
+```
+homer.Salary
+    should be positive but
+-500
+    is negative
+```

@@ -27,12 +27,14 @@
     <Compile Remove="ShouldBe\ScopedEqualityRuleScenarios.cs" />
     <Compile Remove="ShouldBe\JsonScenarios.cs" />
     <Compile Remove="ShouldBeEquivalentTo\JsonScenario.cs" />
+    <Compile Remove="Spans\SpanOverloadResolution.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="**\*.approved.cs;**\*.received.cs" />
     <None Include="**\*.approved.cs;**\*.received.cs" />
     <ProjectReference Include="..\Shouldly.DiffEngine\Shouldly.DiffEngine.csproj" />
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <ProjectReference Include="..\Shouldly.Analyzers\Shouldly.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="MarkdownSnippets.MsBuild" PrivateAssets="all" />
     <PackageReference Include="TestStack.ConventionTests" />
     <PackageReference Include="xunit.v3.mtp-v2" />
@@ -48,7 +50,7 @@
     <Reference Include="System.Runtime" />
     <Reference Include="System.Threading.Tasks" />
     <Reference Include="System" />
-    <PackageReference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Memory" Version="4.5.3" />
     <PackageReference Include="PolySharp" PrivateAssets="all" />
   </ItemGroup>

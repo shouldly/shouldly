@@ -25,6 +25,32 @@ powerPlantOnTheWeekend
 ```
 <!-- endInclude -->
 
+The message lists the items as their `ToString` writes them. When that doesn't show enough, select what you want to see, rather than building a `customMessage` from the collection:
+
+<!-- snippet: EnumerableShouldBeEmptyExamples.ShouldBeEmpty_SelectingWhatToShow.codeSample.approved.cs -->
+<a id='snippet-EnumerableShouldBeEmptyExamples.ShouldBeEmpty_SelectingWhatToShow.codeSample.approved.cs'></a>
+```cs
+var homer = new Person { Name = "Homer", Salary = 30000 };
+var mrBurns = new Person { Name = "Mr. Burns", Salary = 1000000 };
+var powerPlant = new List<Person> { homer, mrBurns };
+var overpaid = powerPlant.Where(_ => _.Salary > 50000);
+overpaid.Select(_ => $"{_.Name}: {_.Salary}").ShouldBeEmpty();
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/EnumerableShouldBeEmptyExamples.ShouldBeEmpty_SelectingWhatToShow.codeSample.approved.cs#L1-L5' title='Snippet source file'>snippet source</a> | <a href='#snippet-EnumerableShouldBeEmptyExamples.ShouldBeEmpty_SelectingWhatToShow.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: EnumerableShouldBeEmptyExamples.ShouldBeEmpty_SelectingWhatToShow.exceptionText.approved.txt -->
+```
+overpaid.Select(_ => $"{_.Name}: {_.Salary}")
+    should be empty but had
+1
+    item and was
+["Mr. Burns: 1000000"]
+```
+<!-- endInclude -->
+
 
 ## ShouldNotBeEmpty
 

@@ -24,6 +24,7 @@ public class FuncOfTaskOfStringScenario
     }
 
     [Fact]
+    [UseCulture("en-US")]
     public void DerivedExceptionShouldFail()
     {
         var action = new Func<Task<string>>(() => Task.FromException<string>(new ArgumentNullException()));

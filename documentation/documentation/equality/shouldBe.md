@@ -63,7 +63,23 @@ A tuple (`ValueTuple` or `Tuple`, of any arity) and a `KeyValuePair` are compare
 ((object)(1, 2)).ShouldBe((object)(1L, 2L));   // passes
 ```
 
+A `Tuple` never equals a `ValueTuple`. To write the expected value as a tuple literal, convert the actual one: `tuple.ToValueTuple().ShouldBe(("x", "y"))`.
+
 Records, anonymous types and structs are compared with their own `Equals`, so a record's collection member is compared by reference. Use `ShouldBeEquivalentTo` to compare them member by member.
+
+### Options and other wrappers
+
+A type that wraps another value, such as F#'s `option` or a `Result<T>` of your own, is compared with its own `Equals`, and that usually asks the wrapped value's `Equals`. `HashSet<T>`, `List<T>` and the other .NET collections compare by reference there, so two options holding equal collections aren't equal. `ShouldBeEquivalentTo` compares what they hold:
+
+```fs
+let actual = Some(HashSet<string>([ "Duff" ]))
+let expected = Some(HashSet<string>([ "Duff" ]))
+
+actual.ShouldBe(expected)             // fails: the option's Equals returned false
+actual.ShouldBeEquivalentTo(expected) // passes
+```
+
+Unwrapping both sides works too: `actual.Value.ShouldBe(expected.Value)`.
 
 ### Which value's `Equals` is called
 
@@ -164,6 +180,46 @@ pi
 3.24m
     but was
 3.14159m
+```
+<!-- endInclude -->
+
+### Integer literals
+
+An unsuffixed literal such as `255` is an `int`, so `ShouldBe<T>` can't infer `T` when the receiver is a `byte`, `sbyte`, `short`, `ushort`, `uint`, `ulong` or `nuint`. `ShouldBe` and `ShouldNotBe` have an overload for each of these types, and for their nullable forms, so an `int` literal or constant works as the expected value:
+
+```cs
+byte red = 255;
+red.ShouldBe(255);
+red.ShouldNotBe(0);
+
+uint? count = 3;
+count.ShouldBe(3);
+```
+
+The expected value has to be a constant that fits the type, or a value of that type. `red.ShouldBe(300)` and `red.ShouldBe(someInt)` don't compile.
+
+### Enums held as integers
+
+An `int` and an enum are different types, so `ShouldBe` doesn't compile between them. When a value from a database or an API holds an enum as a number, cast the actual value rather than the expected one, and the message shows names in place of numbers:
+
+<!-- snippet: ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs -->
+<a id='snippet-ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs'></a>
+```cs
+var moesIsClosedOn = 1;
+((DayOfWeek)moesIsClosedOn).ShouldBe(DayOfWeek.Sunday);
+```
+<sup><a href='/src/DocumentationExamples/CodeExamples/ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs#L1-L2' title='Snippet source file'>snippet source</a> | <a href='#snippet-ShouldBeExamples.EnumHeldAsAnInteger.codeSample.approved.cs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+**Exception**
+
+<!-- include: ShouldBeExamples.EnumHeldAsAnInteger.exceptionText.approved.txt -->
+```
+(DayOfWeek)moesIsClosedOn
+    should be
+DayOfWeek.Sunday
+    but was
+DayOfWeek.Monday
 ```
 <!-- endInclude -->
 
@@ -402,7 +458,7 @@ internal static void Initialize() =>
 
 #### System.Text.Json
 
-`JsonNode` (and so `JsonObject`, `JsonArray` and `JsonValue`) and `JsonElement` need no rule. On .NET 8 and later, `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them as JSON, wherever they sit: on their own, as a member, in a collection. Property order and whitespace don't count, and a failure message shows the JSON:
+`JsonNode` (and so `JsonObject`, `JsonArray` and `JsonValue`) and `JsonElement` need no rule. On .NET 10 and later, `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them as JSON, wherever they sit: on their own, as a member, in a collection. Property order and whitespace don't count, and a failure message shows the JSON:
 
 ```csharp
 JsonNode.Parse("""{"name":"Alice","roles":["admin"]}""")
@@ -420,7 +476,7 @@ actual
 ["roles"] should be ["guest"] but was ["admin"]
 ```
 
-Strings and numbers are compared as the runtime compares them: .NET 9 and later take `1.0` and `1` for the same number, and .NET 8 doesn't.
+Strings and numbers are compared as the runtime compares them, so `1.0` and `1` are the same number.
 
 A JSON value is a single value, so as an `object`, a member or an item it equals only another JSON value: a `JsonArray` isn't a `List<JsonNode>`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. An assertion on two sequences of nodes does compare their items, each pair of nodes as JSON:
 
@@ -429,7 +485,7 @@ new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 1, 2 });          // passes: 
 ((object)new JsonArray(1, 2)).ShouldBe(new List<JsonNode?> { 1, 2 }); // fails: a JSON value and a list
 ```
 
-A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, where `System.Text.Json` is a package Shouldly doesn't reference, register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above for `ShouldBe`, and compare JSON values with `ShouldBe` rather than `ShouldBeEquivalentTo`.
+A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, and on .NET 9 and earlier, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`. There, register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above for `ShouldBe`, and compare JSON values with `ShouldBe` rather than `ShouldBeEquivalentTo`. `JsonElement.DeepEquals` needs version 9 or later of the `System.Text.Json` package, which .NET 8 doesn't include. A rule needs both values to be of its type, so to compare a `JsonNode` with a `JsonElement` there, convert the element first: `JsonSerializer.SerializeToNode(element).ShouldBe(node)`.
 
 ## Enumerables of Numerics
 

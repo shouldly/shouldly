@@ -13,4 +13,4 @@ Contributing to Shouldly
 
 Once you're familiar with Git and GitHub, clone the repository and start contributing.
 
-If you need inspiration for which issue to pick up have a look for the [Jump-In](https://github.com/shouldly/shouldly/labels/Jump-In) label on issues which are put on issues which are ready to be picked up by anyone. 
+If you need inspiration for which issue to pick up have a look for the [Up For Grabs](https://github.com/shouldly/shouldly/issues?q=is%3Aopen+label%3A%22Up+For+Grabs%22) label, which is put on issues that are ready to be picked up by anyone. Check the issue for an open pull request first, as someone may already be working on it.

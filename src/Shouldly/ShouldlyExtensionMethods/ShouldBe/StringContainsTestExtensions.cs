@@ -55,7 +55,7 @@ public static partial class ShouldBeStringTestExtensions
     /// <summary>
     /// Asserts that a string matches a regular expression pattern
     /// </summary>
-    public static void ShouldMatch(this string actual, [RegexPattern] string regexPattern, string? customMessage = null,
+    public static void ShouldMatch(this string actual, [StringSyntax(StringSyntaxAttribute.Regex)][RegexPattern] string regexPattern, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!actual.Satisfies(v => Is.StringMatchingRegex(v, regexPattern)))
@@ -65,7 +65,7 @@ public static partial class ShouldBeStringTestExtensions
     /// <summary>
     /// Asserts that a string does not match a regular expression pattern
     /// </summary>
-    public static void ShouldNotMatch(this string actual, [RegexPattern] string regexPattern, string? customMessage = null,
+    public static void ShouldNotMatch(this string actual, [StringSyntax(StringSyntaxAttribute.Regex)][RegexPattern] string regexPattern, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!actual.Satisfies(v => !Is.StringMatchingRegex(v, regexPattern)))

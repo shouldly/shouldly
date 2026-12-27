@@ -64,7 +64,7 @@ In this part we will create the unit tests for the main program.
 
 Now comes the important part, when we actually add Shouldly.
 
- 1. Go to the test folder and run `dotnet add package Shouldly`, to add Shouldly as a NuGet Package.
+ 1. Go to the test folder and run `dotnet add package Shouldly --prerelease`, to add Shouldly as a NuGet Package. *(These docs describe Shouldly 5, which is in preview. Without `--prerelease` you get 4.3.0.)*
  1. Add the following code to *UnitTest1.cs*:
 
 ```csharp

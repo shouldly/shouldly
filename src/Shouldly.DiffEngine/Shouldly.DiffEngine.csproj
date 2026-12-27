@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net472;net8.0;net9.0</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <SignAssembly>true</SignAssembly>
   </PropertyGroup>
   <ItemGroup>
@@ -9,6 +9,7 @@
     <None Include="..\..\assets\logo_128x128.png" Pack="true" PackagePath="assets" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <!-- By default a package's dependency doesn't bring its analyzers along. -->
+    <ProjectReference Include="..\Shouldly\Shouldly.csproj" PrivateAssets="none" />
   </ItemGroup>
 </Project>

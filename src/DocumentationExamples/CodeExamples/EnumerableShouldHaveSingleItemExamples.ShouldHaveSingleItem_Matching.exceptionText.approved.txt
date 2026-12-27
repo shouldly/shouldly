@@ -1,0 +1,7 @@
+```
+worker.Salary
+    should be
+40000
+    but was
+30000
+```
