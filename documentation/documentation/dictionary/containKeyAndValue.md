@@ -54,7 +54,7 @@ websters
 
 ## Value comparison
 
-The value is compared the same way [`ShouldBe`](../equality/shouldBe.md) compares it, not with `object.Equals`. Collection values are compared element-wise, numeric values honour `ShouldlyConfiguration.DefaultFloatingPointTolerance`, and any other value is compared with [its type's own equality](../equality/shouldBe.md#which-equality-decides), ahead of `CompareTo`:
+The value is compared the same way [`ShouldBe`](../equality/shouldBe.md) compares it, not with `object.Equals`. Collection values are compared element-wise, numeric values honour `ShouldlyConfiguration.DefaultFloatingPointTolerance`, and any other value is compared with [its type's own equality](../equality/shouldBe.md#which-equality-decides):
 
 ```cs
 var dictionary = new Dictionary<string, int[]> { ["key"] = [1, 2, 3] };
@@ -63,6 +63,6 @@ var dictionary = new Dictionary<string, int[]> { ["key"] = [1, 2, 3] };
 dictionary.ShouldContainKeyAndValue("key", [1, 2, 3]);
 ```
 
-This is not a member-wise comparison. A value that isn't a collection is compared with its type's `IEquatable<T>` or overridden `Equals`, or with `CompareTo` when it defines neither, and otherwise with `object.Equals`, so a reference type that defines none of them is still compared by reference. For member-wise comparison of a whole object graph, use `ShouldBeEquivalentTo`.
+This is not a member-wise comparison. A value that isn't a collection is compared with its type's `IEquatable<T>` or overridden `Equals`, and otherwise with `object.Equals`, so a reference type that defines neither is still compared by reference. `CompareTo` is never used. For member-wise comparison of a whole object graph, use `ShouldBeEquivalentTo`.
 
 The key, by contrast, is always looked up with the dictionary's own key comparer.
