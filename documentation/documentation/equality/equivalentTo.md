@@ -169,12 +169,13 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 [assembly: GenerateEquivalencyShape(typeof(Circle))]
 ```
 
-The generator also stops at a member whose type has more than eight generic types inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
+The generator also stops at a member whose type has more than eight generic types or arrays inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape, with two exceptions. Name these when the call doesn't show their type:
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape, with a few exceptions. Name these when the call doesn't show their type:
 
 - the groups of a `GroupBy`, for their `Key`: `typeof(IGrouping<string, Order>)`;
-- a collection that the expected object asks a member of, as `new { Count = 1 }` does: `typeof(List<Order>)`.
+- a collection that the expected object asks a member of, as `new { Count = 1 }` does: `typeof(List<Order>)`;
+- a dictionary that isn't an `IDictionary`, such as an `ExpandoObject` or a regular expression's `GroupCollection`.
 
 A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
 
