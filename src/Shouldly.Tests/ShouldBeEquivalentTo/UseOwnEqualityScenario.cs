@@ -199,7 +199,7 @@ public class UseOwnEqualityScenario
         T Id { get; }
     }
 
-    private sealed class CaseInsensitivePath(string value) : IEquatable<CaseInsensitivePath>
+    internal sealed class CaseInsensitivePath(string value) : IEquatable<CaseInsensitivePath>
     {
         public string Value { get; } = value;
 

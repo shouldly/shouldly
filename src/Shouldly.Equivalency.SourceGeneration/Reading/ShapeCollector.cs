@@ -1,0 +1,103 @@
+using Microsoft.CodeAnalysis;
+using Shouldly.Equivalency.SourceGeneration.Model;
+
+namespace Shouldly.Equivalency.SourceGeneration.Reading;
+
+/// <summary>
+/// Reads the shapes of a type and of every type a comparison of it can reach through its members and items, as far as
+/// their declared types tell.
+/// </summary>
+internal sealed class ShapeCollector(Compilation compilation, Location location, CancellationToken cancellationToken)
+{
+    // A type can refer to ever deeper types: a Node<T> with a member of type Node<List<T>>.
+    private const int MaxNesting = 8;
+
+    private readonly ShapeReader _reader = ShapeReader.For(compilation);
+    private readonly HashSet<string> _visited = new(StringComparer.Ordinal);
+    private readonly Queue<ITypeSymbol> _toVisit = new();
+    private readonly List<ShapeModel> _shapes = [];
+    private readonly List<Problem> _problems = [];
+
+    public ShapeRequest ToRequest() =>
+        new(_shapes.ToEquatableArray(), _problems.ToEquatableArray());
+
+    /// <summary>Visits the type of a value in the test, or nothing for a <c>null</c>.</summary>
+    public void Visit(ITypeSymbol? type)
+    {
+        if (type is not null)
+            _toVisit.Enqueue(type);
+        VisitAll();
+    }
+
+    /// <summary>
+    /// Visits a type that may or may not be part of what is compared, so it isn't worth a warning if it can't have a
+    /// shape.
+    /// </summary>
+    public void VisitIncidental(ITypeSymbol type)
+    {
+        var problems = _problems.Count;
+        Visit(type);
+        _problems.RemoveRange(problems, _problems.Count - problems);
+    }
+
+    /// <summary>Visits a type named by an attribute.</summary>
+    public void VisitRequested(ITypeSymbol type)
+    {
+        if (type.TypeKind == TypeKind.Interface || type.IsAbstract || type.IsStatic)
+            Report(type, "no value is of this type itself. Name the types that derive from it or implement it instead.");
+        else if (type is INamedTypeSymbol { IsUnboundGenericType: true } || !IsClosed(type))
+            Report(type, "it has type parameters. Name it with the type arguments it is used with.");
+        else
+            Visit(type);
+    }
+
+    private void VisitAll()
+    {
+        while (_toVisit.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var type = _toVisit.Dequeue();
+            if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+                type = nullable.TypeArguments[0];
+
+            if (type is IArrayTypeSymbol array)
+                _toVisit.Enqueue(array.ElementType);
+            else if (type is INamedTypeSymbol { TypeKind: not TypeKind.Error, IsRefLikeType: false } named &&
+                     named.SpecialType is not (SpecialType.System_Object or SpecialType.System_Void) &&
+                     NestingOf(named) <= MaxNesting &&
+                     IsClosed(named))
+            {
+                var read = _reader.Read(named);
+                if (!_visited.Add(read.Key))
+                    continue;
+
+                if (read.Shape is not null)
+                    _shapes.Add(read.Shape);
+                if (read.Problem is not null)
+                    Report(named, read.Problem);
+                foreach (var reached in read.Reaches)
+                    _toVisit.Enqueue(reached);
+            }
+        }
+    }
+
+    private void Report(ITypeSymbol type, string reason) =>
+        _problems.Add(new(type.ToDisplayString(), reason, LocationInfo.From(location)));
+
+    private static bool IsClosed(ITypeSymbol type) => type switch
+    {
+        ITypeParameterSymbol => false,
+        IArrayTypeSymbol array => IsClosed(array.ElementType),
+        INamedTypeSymbol { IsAnonymousType: true } => type.GetMembers().OfType<IPropertySymbol>().All(property => IsClosed(property.Type)),
+        INamedTypeSymbol named => named.TypeArguments.All(IsClosed) && (named.ContainingType is null || IsClosed(named.ContainingType)),
+        _ => true
+    };
+
+    private static int NestingOf(ITypeSymbol type) => type switch
+    {
+        IArrayTypeSymbol array => 1 + NestingOf(array.ElementType),
+        INamedTypeSymbol { TypeArguments.Length: > 0 } named => 1 + named.TypeArguments.Max(NestingOf),
+        _ => 0
+    };
+}

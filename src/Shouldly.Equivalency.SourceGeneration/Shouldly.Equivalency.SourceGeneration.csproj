@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A package of its own: referencing it is what asks for shapes to be generated. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Description>Generates the type shapes Shouldly's ShouldBeEquivalentTo needs to work without reflection, in trimmed and NativeAOT test projects.</Description>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SignAssembly>true</SignAssembly>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- The generator is an analyzer, not a library, so the package has no lib folder. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Shouldly.Equivalency.SourceGeneration.Tests" Key="$(ShouldlyPublicKey)" />
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+    <None Include="..\..\assets\logo_128x128.png" Pack="true" PackagePath="assets" Visible="false" />
+    <None Include="buildTransitive\Shouldly.Equivalency.SourceGeneration.targets" Pack="true" PackagePath="buildTransitive" />
+    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Not used by the generator: it makes the package depend on Shouldly, which the generated code calls,
+         along with Shouldly's own targets and analyzers, which a dependency leaves out by default. -->
+    <ProjectReference Include="..\Shouldly\Shouldly.csproj" PrivateAssets="contentfiles" />
+    <!-- Kept at the version Shouldly.Analyzers uses. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.8.0" PrivateAssets="all" />
+    <PackageReference Include="PolySharp" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

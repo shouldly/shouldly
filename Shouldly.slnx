@@ -19,6 +19,8 @@
   <Project Path="src/Shouldly.Analyzers.Tests/Shouldly.Analyzers.Tests.csproj" />
   <Project Path="src/Shouldly.Analyzers/Shouldly.Analyzers.csproj" />
   <Project Path="src/Shouldly.DiffEngine/Shouldly.DiffEngine.csproj" />
+  <Project Path="src/Shouldly.Equivalency.SourceGeneration.Tests/Shouldly.Equivalency.SourceGeneration.Tests.csproj" />
+  <Project Path="src/Shouldly.Equivalency.SourceGeneration/Shouldly.Equivalency.SourceGeneration.csproj" />
   <Project Path="src/Shouldly.Tests/Shouldly.Tests.csproj" />
   <Project Path="src/Shouldly/Shouldly.csproj" />
   <Project Path="src/TUnitTests/TUnitTests.csproj" />

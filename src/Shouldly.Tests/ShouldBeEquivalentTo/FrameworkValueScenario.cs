@@ -47,7 +47,7 @@ public class FrameworkValueScenario
             new { Type = new WrappedType(typeof(int)) }.ShouldBeEquivalentTo(new { Type = new WrappedType(typeof(string)) }));
     }
 
-    private sealed class WrappedType(Type type) : System.Reflection.TypeDelegator(type);
+    internal sealed class WrappedType(Type type) : System.Reflection.TypeDelegator(type);
 
     [Fact]
     public void ShouldStillCompareTuplesItemByItem()
