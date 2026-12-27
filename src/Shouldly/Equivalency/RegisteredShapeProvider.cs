@@ -93,7 +93,7 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
 
         // It has no members, and the comparison says so.
         if (type == typeof(object))
-            return new RegisteredTypeShape(type, EquivalencyNodeKind.Complex, EquivalencyShapeTraits.None);
+            return new RegisteredTypeShape(type, EquivalencyNodeKind.Complex, EquivalencyShapeTraits.None, members: []);
 
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
             return IsNoMoreThanItsItems(type) ? CreateCollectionShape(type) : null;

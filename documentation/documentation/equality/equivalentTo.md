@@ -169,7 +169,7 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 [assembly: GenerateEquivalencyShape(typeof(Circle))]
 ```
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape.
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. The groups of a `GroupBy` do, for their `Key`. If the call doesn't show their type, name it with `typeof(IGrouping<string, Order>)`.
 
 A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
 

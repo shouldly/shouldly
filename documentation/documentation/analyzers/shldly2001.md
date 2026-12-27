@@ -19,7 +19,7 @@ The same goes for a generic type of your own that holds an anonymous type, such 
 
 It is also reported for a `[GenerateEquivalencyShape]` that names a type no value has:
 
-- an interface or an abstract class. Name the types that implement it or derive from it.
+- an interface or an abstract class. Name the types that implement it or derive from it. `IGrouping<TKey, TElement>` is an exception, and can be named.
 - a generic type without its type arguments. Name each one that is used, such as `typeof(Result<Order>)`.
 
 ## How to fix it

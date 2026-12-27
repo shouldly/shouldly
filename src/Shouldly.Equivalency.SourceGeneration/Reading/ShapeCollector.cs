@@ -52,10 +52,11 @@ internal sealed class ShapeCollector(Compilation compilation, Location location,
     /// <summary>Visits a type named by an attribute.</summary>
     public void VisitRequested(ITypeSymbol type)
     {
-        if (type.TypeKind == TypeKind.Interface || type.IsAbstract || type.IsStatic)
-            Report(type, "no value is of this type itself. Name the types that derive from it or implement it instead.");
-        else if (type is INamedTypeSymbol { IsUnboundGenericType: true } || !IsClosed(type))
+        if (type is INamedTypeSymbol { IsUnboundGenericType: true } || !IsClosed(type))
             Report(type, "it has type parameters. Name it with the type arguments it is used with.");
+        // The reader has a shape for the few that stand for .NET's internal types, such as IGrouping.
+        else if (type is INamedTypeSymbol named && (type.TypeKind == TypeKind.Interface || type.IsAbstract || type.IsStatic) && _reader.Read(named).Shape is null)
+            Report(type, "no value is of this type itself. Name the types that derive from it or implement it instead.");
         else
             Visit(type);
     }

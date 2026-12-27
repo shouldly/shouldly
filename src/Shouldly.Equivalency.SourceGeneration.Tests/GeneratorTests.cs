@@ -170,6 +170,17 @@ public class GeneratorTests
             public class Item { public int Id { get; set; } }
             """).ShouldContain("AddComplex(typeof(global::Item)");
 
+    // Unlike other interfaces and abstract classes, these stand for values whose own types are internal to .NET.
+    [Theory]
+    [InlineData("System.Linq.IGrouping<string, int>", "AddSequence(typeof(global::System.Linq.IGrouping<global::System.String, global::System.Int32>)")]
+    [InlineData("System.Text.Encoding", "AddLeaf(typeof(global::System.Text.Encoding)")]
+    public void GeneratesAShapeForATypeThatStandsForOthersWhenAskedTo(string type, string expected)
+    {
+        var result = Run($"[assembly: GenerateEquivalencyShape(typeof({type}))]");
+        result.Diagnostics.ShouldBeEmpty();
+        result.GeneratedTrees.ShouldHaveSingleItem().ToString().ShouldContain(expected);
+    }
+
     [Fact]
     public void WarnsOfATypeThatIsOnlySometimesIncidental() =>
         Run("""

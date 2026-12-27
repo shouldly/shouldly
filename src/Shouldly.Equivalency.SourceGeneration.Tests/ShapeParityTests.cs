@@ -200,6 +200,10 @@ namespace Shouldly.Equivalency.SourceGeneration.Tests
             Should.Throw<ShouldAssertException>(() => ((object)NeverMentioned.Create()).ShouldBeEquivalentTo(new[] { 1 }));
 
         [Fact]
+        public void SaysThatAnObjectHasNoSuchMember() =>
+            Should.Throw<ShouldAssertException>(() => new object().ShouldBeEquivalentTo(new { Id = 1 })).Message.ShouldContain("Id");
+
+        [Fact]
         public void ComparesTheItemsOfMemory()
         {
             Items(1).ShouldBeEquivalentTo(Items(1));
