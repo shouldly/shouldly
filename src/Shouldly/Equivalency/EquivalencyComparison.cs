@@ -738,10 +738,9 @@ internal sealed class EquivalencyComparison
     /// </summary>
     private EquivalencyTypeShape ShapeOf(object value, Type? declaredType, List<string> path) =>
         _shapes.GetShape(value.GetType(), declaredType)
-        ?? throw new NotSupportedException(
-            $"ShouldBeEquivalentTo can't compare a value of type {TypeDisplayName.Full(value.GetType())}" +
-            (path.Count == 0 ? "" : $" (at {string.Join(" > ", path).Trim()})") +
-            ": the registered equivalency shape provider has no shape for it. Register a shape for the type.");
+        ?? throw EquivalencyShapes.NoShapeFor(
+            value.GetType(),
+            path.Count == 0 ? "" : $" (at {string.Join(" > ", path).Trim()})");
 
     private void AddDifference(EquivalencyDifferenceKind kind, List<string> path, object? expected, object? actual, string? detail = null) =>
         _differences.Add(new(kind, path, expected, actual, detail));
