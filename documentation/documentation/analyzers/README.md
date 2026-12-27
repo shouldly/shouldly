@@ -14,6 +14,12 @@ They don't report code that works but could be written another way. How you writ
 | [SHLDLY1006](shldly1006.md) | Warning | A condition that can't fail `ShouldSatisfy` |
 | [SHLDLY1007](shldly1007.md) | Warning | An assertion that can never fail |
 
+The [`Shouldly.Equivalency.SourceGeneration`](../equality/equivalentTo.md#trimming-and-aot) package adds one of its own:
+
+| Rule | Severity | Reports |
+| --- | --- | --- |
+| [SHLDLY2001](shldly2001.md) | Warning | A type that no equivalency shape can be generated for |
+
 Numbers below 1000 aren't analyzers. They are build warnings about how the project is set up, such as `SHLDLY0001` for a .NET version that Shouldly doesn't support.
 
 A rule added in a minor version starts as a suggestion, which doesn't affect a build. It can only become a warning or an error in a major version.

@@ -148,4 +148,39 @@ A type's own `Equals` is ignored, unless the type has no public members to walk 
 
 ## Trimming and AOT
 
-`ShouldBeEquivalentTo` doesn't carry `[RequiresUnreferencedCode]`. The reflection-based comparison sits behind the `Shouldly.Equivalency.IsReflectionEnabledByDefault` feature switch (the same pattern as `System.Text.Json`); a companion source-generation package that registers AOT-safe type shapes is planned, at which point trimmed publishes can disable the switch and drop the reflection path entirely. Generated shapes cover the types known when the tests are compiled, so a derived type that only turns up at run time in a base-typed member will need registering with it, much as `[JsonDerivedType]` does for `System.Text.Json`. A value of a type with no shape will throw, naming the type, and is never compared as its base type instead.
+`ShouldBeEquivalentTo` reads the members of a type by reflection, which finds none on a type that trimming or NativeAOT has stripped. In a project that publishes that way, reference the `Shouldly.Equivalency.SourceGeneration` package. It generates the code that reads them:
+
+```xml
+<PackageReference Include="Shouldly.Equivalency.SourceGeneration" Version="..." />
+```
+
+There is nothing to change in the tests. The generator finds each `ShouldBeEquivalentTo` call, and generates a shape for every type it can see will be compared:
+
+- the types of the two arguments, and of their members and items, however deep;
+- the types created in the arguments, or in the local variables they use. `new List<Shape> { new Circle() }` gets a shape for `Circle`.
+
+Anonymous types and private nested types work too. It needs C# 9 or later, and does nothing in F# and VB projects.
+
+### Types the generator can't see
+
+A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will turn up: a `Circle` that the code under test puts in a member of type `Shape`, or a value passed through a helper method as an `object` or a type parameter. Put it on the type, or name the type on the test assembly:
+
+```csharp
+[assembly: GenerateEquivalencyShape(typeof(Circle))]
+```
+
+A value whose type has no shape is never compared as its base type instead, as that would compare less. The assertion throws a `NotSupportedException` that names the type and where in the graph it is.
+
+A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
+
+### When reflection is used
+
+With `PublishAot` or `PublishTrimmed` in the project file, the package turns reflection off, and the published app compares with generated shapes alone. This applies to an ordinary run of the project too, so that a missing shape shows up there and not only once it is published. In any other project, a type with no generated shape is compared by reflection as usual.
+
+To decide for yourself, set the property:
+
+```xml
+<ShouldlyEquivalencyIsReflectionEnabledByDefault>false</ShouldlyEquivalencyIsReflectionEnabledByDefault>
+```
+
+Both ways of reading members give the same results. The one difference is that a failure may list the members of .NET's own types, such as an `Exception`, in another order.
