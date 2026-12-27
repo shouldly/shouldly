@@ -47,7 +47,7 @@ internal sealed class ShapeReader
         if (TypeTraits.IsBuiltInLeaf(type))
             return null;
 
-        var definesEquality = TypeTraits.DefinesEquality(type);
+        var definesEquality = TypeTraits.DefinesEquality(type, _compilation);
         var kind = TypeTraits.KindOf(type, definesEquality);
 
         // No value is of an interface or an abstract type itself. What a collection interface holds needs a shape.
@@ -118,7 +118,8 @@ internal sealed class ShapeReader
     private static IEnumerable<ITypeSymbol> ItemsOf(INamedTypeSymbol type) =>
         type.AllInterfaces.Prepend(type)
             .Where(candidate => candidate.MetadataFullName() == "System.Collections.Generic.IEnumerable`1")
-            .Select(candidate => candidate.TypeArguments[0]);
+            .Select(candidate => candidate.TypeArguments[0])
+            .Concat(TypeTraits.IsMemoryOrSequence(type) ? [type.TypeArguments[0]] : Array.Empty<ITypeSymbol>());
 
     private static ITypeSymbol? ItemTypeOf(INamedTypeSymbol type) =>
         TypeTraits.FindInterface(type, "System.Collections.Generic.IEnumerable`1")?.TypeArguments[0] ??

@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Shouldly.Equivalency.SourceGeneration.Reading;
 
@@ -82,7 +83,7 @@ internal static class TypeTraits
         return NodeKind.Complex;
     }
 
-    public static bool DefinesEquality(ITypeSymbol type)
+    public static bool DefinesEquality(ITypeSymbol type, Compilation compilation)
     {
         if (type.IsAnonymousType)
             return true;
@@ -95,7 +96,12 @@ internal static class TypeTraits
                    .Where(current => current.SpecialType is not (SpecialType.System_Object or SpecialType.System_ValueType))
                    .Any(current => EqualsOf(current, parameter => parameter.SpecialType == SpecialType.System_Object) is not null) ||
                type.AllInterfaces.Any(candidate =>
-                   candidate.MetadataFullName() == "System.IEquatable`1" && IsAssignableTo(type, candidate.TypeArguments[0]));
+                   candidate.MetadataFullName() == "System.IEquatable`1" && CanBeHeldAs(type, candidate.TypeArguments[0]));
+
+        // As Type.IsAssignableFrom says it: by inheritance, or by the variance of an interface.
+        bool CanBeHeldAs(ITypeSymbol value, ITypeSymbol target) =>
+            compilation.ClassifyConversion(value, target) is { IsImplicit: true } conversion &&
+            (conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing);
     }
 
     /// <summary>Whether the compiler wrote the type's <c>Equals(T)</c> of itself.</summary>
@@ -230,7 +236,7 @@ internal static class TypeTraits
 
     private static IMethodSymbol? EqualsOf(ITypeSymbol type, Func<ITypeSymbol, bool> isParameter) =>
         type.GetMembers("Equals").OfType<IMethodSymbol>().FirstOrDefault(method =>
-            method is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, Parameters.Length: 1, Arity: 0 } &&
+            method is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, Parameters: [{ RefKind: RefKind.None }], Arity: 0 } &&
             isParameter(method.Parameters[0].Type));
 
     private static bool IsAssignableTo(ITypeSymbol type, ITypeSymbol target) =>

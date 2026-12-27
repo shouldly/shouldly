@@ -30,4 +30,6 @@ Make the type `internal`:
 internal class Order { public int Id { get; set; } }
 ```
 
-A private type is fine anywhere else: as the value compared, or as a member of a type that has a name.
+For a property with a private getter, make the getter `internal`, or use a named type in place of the anonymous one.
+
+A private type is mostly fine elsewhere: as the value compared, or as a member of a type that has a name. The exception is as the key or value of a dictionary type of your own that doesn't implement the non-generic `IDictionary`. Make the type `internal`, or implement `IDictionary`.

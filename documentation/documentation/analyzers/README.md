@@ -44,3 +44,5 @@ To turn every rule off, set `DisableShouldlyAnalyzers` in the project file, or i
 ```
 
 `ExcludeAssets="analyzers"` on the `PackageReference` doesn't do this. The .NET SDK runs a package's analyzers regardless.
+
+`DisableShouldlyAnalyzers` leaves SHLDLY2001 on, as it comes from the other package. Turn that one off by its number, in either of the first two ways.

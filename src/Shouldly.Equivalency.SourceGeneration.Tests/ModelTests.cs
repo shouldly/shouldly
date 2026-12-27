@@ -66,10 +66,14 @@ public class ModelTests
     [Fact]
     public void AProblemBecomesADiagnosticWhereItWas()
     {
-        var diagnostic = new Problem("A", "reason", Location).ToDiagnostic();
+        var compilation = TestCompilation.Compile("");
+        var diagnostic = new Problem("A", "reason", Location with { FilePath = "" }).ToDiagnostic(compilation);
 
         diagnostic.GetMessage().ShouldBe("No equivalency shape can be generated for 'A': reason");
-        LocationInfo.From(diagnostic.Location).Span.ShouldBe(Location.Span);
-        diagnostic.Location.GetLineSpan().Path.ShouldBe("Tests.cs");
+        diagnostic.Location.SourceTree.ShouldBeSameAs(compilation.SyntaxTrees.Single());
+        diagnostic.Location.SourceSpan.ShouldBe(Location.Span);
+
+        // Only the location's file is known when the compilation no longer has it.
+        new Problem("A", "reason", Location).ToDiagnostic(compilation).Location.GetLineSpan().Path.ShouldBe("Tests.cs");
     }
 }

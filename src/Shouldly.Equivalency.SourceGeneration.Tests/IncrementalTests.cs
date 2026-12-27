@@ -35,7 +35,7 @@ public class IncrementalTests
 
         Reasons(result, TrackingNames.Calls).ShouldContain(IncrementalStepRunReason.New);
         Reasons(result, TrackingNames.Shapes).ShouldBe([IncrementalStepRunReason.Unchanged]);
-        OutputReasons(result).ShouldAllBe(reason => reason == IncrementalStepRunReason.Cached);
+        OutputReasons(result).ShouldContain(IncrementalStepRunReason.Cached);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class IncrementalTests
 
         Reasons(result, TrackingNames.Shapes).ShouldBe([IncrementalStepRunReason.Modified]);
         Reasons(result, TrackingNames.Problems).ShouldBe([IncrementalStepRunReason.Unchanged]);
-        OutputReasons(result).Count(reason => reason == IncrementalStepRunReason.Modified).ShouldBe(1);
+        OutputReasons(result).ShouldNotContain(IncrementalStepRunReason.Cached);
         result.GeneratedSources.ShouldHaveSingleItem().SourceText.ToString().ShouldContain("new Member(\"Added\"");
     }
 
@@ -107,13 +107,13 @@ public class IncrementalTests
             reasons.ShouldAllBe(reason => reason == IncrementalStepRunReason.Unchanged || reason == IncrementalStepRunReason.Cached, step);
         }
 
-        OutputReasons(result).ShouldNotBeEmpty();
-        OutputReasons(result).ShouldAllBe(reason => reason == IncrementalStepRunReason.Cached);
+        OutputReasons(result).ShouldContain(IncrementalStepRunReason.Cached);
     }
 
     private static List<IncrementalStepRunReason> Reasons(GeneratorRunResult result, string step) =>
         Reasons(result.TrackedSteps[step]);
 
+    // One output writes the shapes. The other reports the problems, and always runs, as it needs the current syntax trees.
     private static List<IncrementalStepRunReason> OutputReasons(GeneratorRunResult result) =>
         Reasons(result.TrackedOutputSteps.SelectMany(step => step.Value));
 

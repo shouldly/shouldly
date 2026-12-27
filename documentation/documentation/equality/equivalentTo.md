@@ -156,20 +156,20 @@ A type's own `Equals` is ignored, unless the type has no public members to walk 
 
 There is nothing to change in the tests. The generator finds each `ShouldBeEquivalentTo` call, and generates a shape for every type it can see will be compared:
 
-- the types of the two arguments, and of their members and items, however deep;
-- the types created in the arguments, or in the local variables they use. `new List<Shape> { new Circle() }` gets a shape for `Circle`.
+- the types of the two arguments, and of their members and items, all the way down;
+- the types created in the arguments, or where the local variables they use are declared. `new List<Shape> { new Circle() }` gets a shape for `Circle`.
 
 Anonymous types and private nested types work too. It needs C# 9 or later, and does nothing in F# and VB projects.
 
 ### Types the generator can't see
 
-A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will turn up: a `Circle` that the code under test puts in a member of type `Shape`, or a value passed through a helper method as an `object` or a type parameter. Put it on the type, or name the type on the test assembly:
+A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will turn up: a `Circle` that the code under test puts in a member of type `Shape`, one assigned to a `Shape` variable after its declaration, or a value passed through a helper method as an `object` or a type parameter. Put it on the type, or name the type on the test assembly:
 
 ```csharp
 [assembly: GenerateEquivalencyShape(typeof(Circle))]
 ```
 
-A value whose type has no shape is never compared as its base type instead, as that would compare less. The assertion throws a `NotSupportedException` that names the type and where in the graph it is.
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type and where in the graph it is. The value is never compared as its base type instead, as that would compare less. .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape.
 
 A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
 

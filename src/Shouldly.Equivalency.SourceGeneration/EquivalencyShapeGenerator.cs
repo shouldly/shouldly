@@ -59,10 +59,11 @@ public sealed class EquivalencyShapeGenerator : IIncrementalGenerator
                 output.AddSource("EquivalencyShapes.g.cs", SourceText.From(ShapeWriter.Write(shapes), Encoding.UTF8));
         });
 
-        context.RegisterSourceOutput(problems, static (output, problems) =>
+        // This runs on every edit, which costs next to nothing.
+        context.RegisterSourceOutput(problems.Combine(context.CompilationProvider), static (output, source) =>
         {
-            foreach (var problem in problems)
-                output.ReportDiagnostic(problem.ToDiagnostic());
+            foreach (var problem in source.Left)
+                output.ReportDiagnostic(problem.ToDiagnostic(source.Right));
         });
     }
 }

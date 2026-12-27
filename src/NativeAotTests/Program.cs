@@ -10,6 +10,7 @@ Fails("an anonymous type", "Quantity", () => Order(quantity: 1).ShouldBeEquivale
 Passes("a set", () => new HashSet<int> { 1, 2 }.ShouldBeEquivalentTo(new List<int> { 2, 1 }));
 Passes("a LINQ iterator", () => Enumerable.Range(1, 3).Select(i => i * 2).ShouldBeEquivalentTo(new[] { 2, 4, 6 }));
 Passes("memory", () => new ReadOnlyMemory<int>([1, 2]).ShouldBeEquivalentTo(new[] { 1, 2 }));
+Fails("memory of a class", "Quantity", () => Lines(quantity: 1).ShouldBeEquivalentTo(Lines(quantity: 2)));
 Passes("JSON", () => JsonNode.Parse("""{"a":1}""")!.ShouldBeEquivalentTo(JsonNode.Parse("""{ "a": 1 }""")));
 Fails("a derived type", "Radius", () => new List<Shape> { new Circle { Radius = 1 } }.ShouldBeEquivalentTo(new List<Shape> { new Circle { Radius = 2 } }));
 Fails("an exception", "Message", () => new Result(new InvalidOperationException("a")).ShouldBeEquivalentTo(new Result(new InvalidOperationException("b"))));
@@ -25,6 +26,8 @@ Throws<NotSupportedException>("a type no call mentions", "[GenerateEquivalencySh
 
 Console.WriteLine(failures == 0 ? "Every check passed." : $"{failures} failed.");
 return failures;
+
+static ReadOnlyMemory<Line> Lines(int quantity) => new[] { new Line { Quantity = quantity } };
 
 static Order Order(int quantity) => new()
 {

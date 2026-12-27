@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -109,6 +112,84 @@ public class GeneratorTests
             }
             """).ShouldContain("GetField(\"Item2\", Declared)");
 
+    // An alias is what tells two versions of an assembly apart, and generated code has no extern alias directive.
+    [Fact]
+    public void GeneratedCodeCompilesForATypeBehindAnExternAlias()
+    {
+        var library = TestCompilation.Compile("namespace Vendor { public class Model { public int Id { get; set; } } }", assemblyName: "Library");
+        var compilation = TestCompilation.Compile(
+            "public class Tests { public void Test(Aliased::Vendor.Model model) => model.ShouldBeEquivalentTo(new { Model = model }); }",
+            usings: "extern alias Aliased;\n" + TestCompilation.Usings,
+            references: library.ToMetadataReference(["Aliased"]));
+
+        Run(compilation).GeneratedTrees.ShouldHaveSingleItem().ToString().ShouldContain("GetType(\"Vendor.Model, Library\", true)");
+    }
+
+    // An assembly can be replaced by another version after the code is compiled. A module initializer that throws would
+    // take every test in the assembly with it.
+    [Fact]
+    public void AShapeThatCannotBeRegisteredLeavesTheOthers()
+    {
+        const string model = "namespace Vendor { public class Model { public int Hidden { private get; set; } } public class Other { public int Id { get; set; } } }";
+        var before = TestCompilation.Compile(model, assemblyName: "Replaced");
+        var after = TestCompilation.Compile(model.Replace("int Hidden", "int Renamed"), assemblyName: "Replaced");
+        var tests = TestCompilation.Compile(
+            "public class Tests { public void Test(Vendor.Model model, Vendor.Other other) { model.ShouldBeEquivalentTo(model); other.ShouldBeEquivalentTo(other); } }",
+            references: before.ToMetadataReference(),
+            assemblyName: "TestsOfReplaced");
+        Run(tests, out var generated);
+
+        var context = new AssemblyLoadContext(nameof(AShapeThatCannotBeRegisteredLeavesTheOthers), isCollectible: true);
+        var loaded = Load(after);
+        RuntimeHelpers.RunModuleConstructor(Load(generated).ManifestModule.ModuleHandle);
+
+        RegisteredShapeProvider.Instance.GetRegisteredShape(loaded.GetType("Vendor.Other", throwOnError: true)!).ShouldNotBeNull();
+        RegisteredShapeProvider.Instance.GetRegisteredShape(loaded.GetType("Vendor.Model", throwOnError: true)!).ShouldBeNull();
+
+        Assembly Load(Compilation compilation)
+        {
+            using var stream = new MemoryStream();
+            compilation.Emit(stream, cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
+            stream.Position = 0;
+            return context.LoadFromStream(stream);
+        }
+    }
+
+    [Theory]
+    [InlineData("public class Node<T> { public Node<List<T>> Next => null; }", "Node<int>")]
+    [InlineData("public class Node<T> { public class Inner { public Node<List<T>>.Inner Next => null; } }", "Node<int>.Inner")]
+    public void StopsAtEverDeeperTypes(string code, string type) =>
+        Generate($$"""{{code}} public class Tests { public void Test({{type}} value) => value.ShouldBeEquivalentTo(value); }""")
+            .ShouldContain("TryRegister(Shape7);");
+
+    [Fact]
+    public void GeneratesAShapeForADeepTypeThatIsAskedFor() =>
+        Generate("""
+            [assembly: GenerateEquivalencyShape(typeof(Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Item>>>>>>>>>>))]
+            public class Box<T> { public T Value { get; set; } }
+            public class Item { public int Id { get; set; } }
+            """).ShouldContain("AddComplex(typeof(global::Item)");
+
+    [Fact]
+    public void WarnsOfATypeThatIsOnlySometimesIncidental() =>
+        Run("""
+            public class Tests
+            {
+                private class Secret;
+                public void Test()
+                {
+                    object[] actual = new[] { new { Value = new Secret() } };
+                    var expected = new[] { new { Value = new Secret() } };
+                    actual.ShouldBeEquivalentTo(expected);
+                }
+            }
+            """).Diagnostics.ShouldHaveSingleItem().Id.ShouldBe("SHLDLY2001");
+
+    [Fact]
+    public void AWarningCanBeSuppressedWhereItIs() =>
+        Run("#pragma warning disable SHLDLY2001\n[assembly: GenerateEquivalencyShape(typeof(IDisposable))]").Diagnostics
+            .ShouldAllBe(diagnostic => diagnostic.IsSuppressed);
+
     // A user's namespaces and members must not change what the generated code means.
     [Fact]
     public void GeneratedCodeCompilesWhateverTheNamesAroundIt() =>
@@ -123,11 +204,19 @@ public class GeneratorTests
             """).ShouldContain("global::My.System.Registry");
 
     /// <summary>Generates for code that compiles, and checks that it still does.</summary>
-    private static GeneratorDriverRunResult Run(string code, LanguageVersion version = LanguageVersion.CSharp14)
+    private static GeneratorDriverRunResult Run(string code, LanguageVersion version = LanguageVersion.CSharp14) =>
+        Run(TestCompilation.Compile(code, new(version)));
+
+    private static GeneratorDriverRunResult Run(CSharpCompilation compilation) => Run(compilation, out _);
+
+    private static GeneratorDriverRunResult Run(CSharpCompilation compilation, out Compilation generated)
     {
-        var options = new CSharpParseOptions(version);
-        var driver = TestCompilation.CreateDriver(options)
-            .RunGeneratorsAndUpdateCompilation(TestCompilation.Compile(code, options), out var generated, out _, TestContext.Current.CancellationToken);
+        // Finding types that never end would otherwise take the test run with it.
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(30));
+
+        var driver = TestCompilation.CreateDriver((CSharpParseOptions)compilation.SyntaxTrees[0].Options)
+            .RunGeneratorsAndUpdateCompilation(compilation, out generated, out _, cancellation.Token);
         generated.ShouldHaveNoErrors();
         return driver.GetRunResult();
     }

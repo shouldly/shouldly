@@ -7,9 +7,18 @@ namespace Shouldly.Equivalency.SourceGeneration.Reading;
 /// <summary>The ways generated code can refer to a type.</summary>
 internal sealed class TypeNames(Compilation compilation)
 {
+    // The assemblies that are only referenced with an extern alias. A name that starts with global:: doesn't reach them,
+    // or reaches the type of the same name in another version of the assembly.
+    private readonly HashSet<ISymbol> _behindAlias = new(
+        compilation.References
+            .Where(reference => !reference.Properties.Aliases.IsDefaultOrEmpty && !reference.Properties.Aliases.Contains(MetadataReferenceProperties.GlobalAlias))
+            .Select(compilation.GetAssemblyOrModuleSymbol)
+            .OfType<ISymbol>(),
+        SymbolEqualityComparer.Default);
+
     /// <summary>
-    /// Whether generated code can write the type's name. It can't for a private or file-local type, or one marked
-    /// <c>[Obsolete]</c> as an error.
+    /// Whether generated code can write the type's name. It can't for a private or file-local type, one marked
+    /// <c>[Obsolete]</c> as an error, or one of an assembly behind an extern alias.
     /// </summary>
     public bool IsNameable(ITypeSymbol type) => type switch
     {
@@ -17,9 +26,7 @@ internal sealed class TypeNames(Compilation compilation)
         IDynamicTypeSymbol => true,
         INamedTypeSymbol named =>
             !named.IsAnonymousType &&
-            !named.IsFileLocal &&
-            !IsObsoleteAsError(named) &&
-            compilation.IsSymbolAccessibleWithin(named.OriginalDefinition, compilation.Assembly) &&
+            IsDefinitionNameable(named) &&
             (named.ContainingType is null || IsNameable(named.ContainingType)) &&
             named.TypeArguments.All(IsNameable),
         _ => false
@@ -155,7 +162,7 @@ internal sealed class TypeNames(Compilation compilation)
             case IArrayTypeSymbol array:
                 return Example(array.ElementType) is { } element ? new TypeExample.ArrayOf(element, array.Rank) : null;
 
-            case INamedTypeSymbol { ContainingType: null } named when ContainsAnonymousType(named) && IsDefinitionNameable(named):
+            case INamedTypeSymbol { ContainingType: null } named when ContainsAnonymousType(named) && IsDefinitionNameable(named) && HasNoConstraintsToRepeat(named):
                 var arguments = new List<ExampleArgument>();
                 for (var i = 0; i < named.TypeArguments.Length; i++)
                 {
@@ -175,7 +182,11 @@ internal sealed class TypeNames(Compilation compilation)
     private bool IsDefinitionNameable(INamedTypeSymbol type) =>
         !type.IsFileLocal &&
         !IsObsoleteAsError(type) &&
-        compilation.IsSymbolAccessibleWithin(type.OriginalDefinition, compilation.Assembly) &&
+        !_behindAlias.Contains(type.ContainingAssembly) &&
+        compilation.IsSymbolAccessibleWithin(type.OriginalDefinition, compilation.Assembly);
+
+    /// <summary>Whether a generic function without the type's constraints can return it.</summary>
+    private static bool HasNoConstraintsToRepeat(INamedTypeSymbol type) =>
         type.OriginalDefinition.TypeParameters.All(parameter =>
             parameter is { ConstraintTypes.Length: 0, HasValueTypeConstraint: false, HasConstructorConstraint: false, HasUnmanagedTypeConstraint: false });
 

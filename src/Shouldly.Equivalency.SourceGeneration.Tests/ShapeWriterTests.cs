@@ -188,8 +188,8 @@ public class ShapeWriterTests
                     [global::System.Runtime.CompilerServices.ModuleInitializer]
                     internal static void Register()
                     {
-                        Shape0();
-                        Shape1();
+                        TryRegister(Shape0);
+                        TryRegister(Shape1);
                     }
 
             """.ReplaceLineEndings("\n"));

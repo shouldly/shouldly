@@ -42,10 +42,23 @@ internal static class ShapeWriter
             """);
         code.StartBlock();
         for (var i = 0; i < shapes.Count; i++)
-            code.WriteLine($"Shape{i}();");
+            code.WriteLine($"TryRegister(Shape{i});");
         code.EndBlock();
         code.WriteLines(
             """
+
+            // A type or member can be missing when an assembly was replaced by another version after this was compiled.
+            // Its shape is then missing too, as an assertion that needs it says. Throwing here would stop every test.
+            private static void TryRegister(global::System.Action register)
+            {
+                try
+                {
+                    register();
+                }
+                catch (global::System.Exception)
+                {
+                }
+            }
 
             // An anonymous type has no name to write. The compiler gives two with the same properties the same
             // type, so one written out as an example stands for it. The example is never evaluated.

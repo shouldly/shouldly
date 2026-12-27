@@ -123,7 +123,7 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
         type.IsArray || FrameworkTypes.ShipsWithDotNet(type) || type.Name.StartsWith("<", StringComparison.Ordinal);
 
     private static bool IsGrouping(Type type) =>
-        type.Namespace == "System.Linq" && type.Name.Contains("Grouping") && typeof(IEnumerable).IsAssignableFrom(type);
+        type.Namespace == "System.Linq" && type.Name.Contains("Grouping") && FrameworkTypes.ShipsWithDotNet(type) && typeof(IEnumerable).IsAssignableFrom(type);
 
     [UnconditionalSuppressMessage("Trimming", "IL2070",
         Justification = "Only .NET's own collections and the compiler's get here. Every dictionary and set among them that a test is likely to hold is recognized without its interfaces; for the rest, a missing interface means the items are compared in order, the stricter reading.")]

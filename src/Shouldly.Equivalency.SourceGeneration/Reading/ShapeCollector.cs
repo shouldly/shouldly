@@ -18,14 +18,28 @@ internal sealed class ShapeCollector(Compilation compilation, Location location,
     private readonly List<ShapeModel> _shapes = [];
     private readonly List<Problem> _problems = [];
 
-    public ShapeRequest ToRequest() =>
-        new(_shapes.ToEquatableArray(), _problems.ToEquatableArray());
+    private readonly List<ITypeSymbol> _incidental = [];
+    private int _maxNesting = MaxNesting;
+
+    public ShapeRequest ToRequest()
+    {
+        // Last, so that a type that is also visited for another reason gets its warning.
+        var problems = _problems.ToEquatableArray();
+        foreach (var type in _incidental)
+            Visit(type);
+
+        return new(_shapes.ToEquatableArray(), problems);
+    }
 
     /// <summary>Visits the type of a value in the test, or nothing for a <c>null</c>.</summary>
     public void Visit(ITypeSymbol? type)
     {
-        if (type is not null)
-            _toVisit.Enqueue(type);
+        if (type is null)
+            return;
+
+        // A type that the code itself names isn't too deep, however deep it is.
+        _maxNesting = Math.Max(MaxNesting, NestingOf(type));
+        _toVisit.Enqueue(type);
         VisitAll();
     }
 
@@ -33,12 +47,7 @@ internal sealed class ShapeCollector(Compilation compilation, Location location,
     /// Visits a type that may or may not be part of what is compared, so it isn't worth a warning if it can't have a
     /// shape.
     /// </summary>
-    public void VisitIncidental(ITypeSymbol type)
-    {
-        var problems = _problems.Count;
-        Visit(type);
-        _problems.RemoveRange(problems, _problems.Count - problems);
-    }
+    public void VisitIncidental(ITypeSymbol type) => _incidental.Add(type);
 
     /// <summary>Visits a type named by an attribute.</summary>
     public void VisitRequested(ITypeSymbol type)
@@ -65,7 +74,7 @@ internal sealed class ShapeCollector(Compilation compilation, Location location,
                 _toVisit.Enqueue(array.ElementType);
             else if (type is INamedTypeSymbol { TypeKind: not TypeKind.Error, IsRefLikeType: false } named &&
                      named.SpecialType is not (SpecialType.System_Object or SpecialType.System_Void) &&
-                     NestingOf(named) <= MaxNesting &&
+                     NestingOf(named) <= _maxNesting &&
                      IsClosed(named))
             {
                 var read = _reader.Read(named);
@@ -97,7 +106,11 @@ internal sealed class ShapeCollector(Compilation compilation, Location location,
     private static int NestingOf(ITypeSymbol type) => type switch
     {
         IArrayTypeSymbol array => 1 + NestingOf(array.ElementType),
-        INamedTypeSymbol { TypeArguments.Length: > 0 } named => 1 + named.TypeArguments.Max(NestingOf),
+        INamedTypeSymbol { IsAnonymousType: true } => type.GetMembers().OfType<IPropertySymbol>().Select(property => NestingOf(property.Type)).DefaultIfEmpty().Max(),
+        INamedTypeSymbol named => Math.Max(
+            named.TypeArguments.IsEmpty ? 0 : 1 + named.TypeArguments.Max(NestingOf),
+            // A type nested in a Node<T> has that T too.
+            named.ContainingType is null ? 0 : NestingOf(named.ContainingType)),
         _ => 0
     };
 }

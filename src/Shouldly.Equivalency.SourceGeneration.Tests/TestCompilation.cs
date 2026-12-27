@@ -17,19 +17,24 @@ internal static class TestCompilation
         .ToArray();
 
     /// <summary>Compiles code that is expected to have no errors.</summary>
-    public static CSharpCompilation Compile(string code, CSharpParseOptions? options = null)
+    public static CSharpCompilation Compile(
+        string code,
+        CSharpParseOptions? options = null,
+        string usings = Usings,
+        string assemblyName = "Tests",
+        params MetadataReference[] references)
     {
         var compilation = CSharpCompilation.Create(
-            "Tests",
-            [Parse(code, options)],
-            References,
+            assemblyName,
+            [Parse(code, options, usings)],
+            [.. References, .. references],
             new(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
         compilation.ShouldHaveNoErrors();
         return compilation;
     }
 
-    public static SyntaxTree Parse(string code, CSharpParseOptions? options = null) =>
-        CSharpSyntaxTree.ParseText(Usings + code, options ?? Options, cancellationToken: TestContext.Current.CancellationToken);
+    public static SyntaxTree Parse(string code, CSharpParseOptions? options = null, string usings = Usings) =>
+        CSharpSyntaxTree.ParseText(usings + code, options ?? Options, cancellationToken: TestContext.Current.CancellationToken);
 
     public static GeneratorDriver CreateDriver(CSharpParseOptions? options = null) =>
         CSharpGeneratorDriver.Create(

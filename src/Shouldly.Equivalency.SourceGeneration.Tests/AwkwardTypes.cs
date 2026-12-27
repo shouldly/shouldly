@@ -144,6 +144,22 @@ namespace Shouldly.Equivalency.SourceGeneration.Tests
         public override int GetHashCode() => _value;
     }
 
+    // Neither overrides Equals(object).
+    [GenerateEquivalencyShape]
+    public struct EqualsByReference(int value)
+    {
+        private readonly int _value = value;
+        public bool Equals(ref object other) => _value == 0;
+    }
+
+    public interface ITag<out T>;
+
+    [GenerateEquivalencyShape]
+    public class EquatableToAVariantOfItsInterface : ITag<string>, IEquatable<ITag<object>>
+    {
+        public bool Equals(ITag<object>? other) => true;
+    }
+
     [GenerateEquivalencyShape]
     public class Empty;
 
