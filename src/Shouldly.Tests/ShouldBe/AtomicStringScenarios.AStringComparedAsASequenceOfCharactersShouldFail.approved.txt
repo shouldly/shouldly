@@ -1,0 +1,10 @@
+new[] { 'a', 'b' }
+    should be
+"ac"
+    but was
+[a, b]
+    difference
+[a, *b*]
+
+Additional Info:
+    Some additional context

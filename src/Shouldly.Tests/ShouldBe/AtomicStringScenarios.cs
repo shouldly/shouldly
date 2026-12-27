@@ -3,7 +3,8 @@ namespace Shouldly.Tests.ShouldBe;
 /// <summary>
 /// A <see cref="string"/> is an atomic value, not a collection of characters: comparing a string with a non-string
 /// (such as a <c>char[]</c>, a <c>HashSet&lt;char&gt;</c> or an empty dictionary) never falls through to enumerating
-/// characters, matching <c>ShouldBeEquivalentTo</c>.
+/// characters, matching <c>ShouldBeEquivalentTo</c>. An assertion on two sequences of characters does walk it: that
+/// is what the caller asked to compare.
 /// </summary>
 public class AtomicStringScenarios
 {
@@ -31,13 +32,36 @@ public class AtomicStringScenarios
         ((object)new[] { 'a', 'b' }).ShouldNotBe("ab");
         ((object)"ab").ShouldNotBe(new HashSet<char> { 'b', 'a' });
         ((object)new HashSet<char> { 'b', 'a' }).ShouldNotBe("ab");
-        ((IEnumerable<char>)"ab").ShouldNotBe(['a', 'b']);
-        new[] { 'a', 'b' }.ShouldNotBe((IEnumerable<char>)"ab");
 
         Should.Throw<ShouldAssertException>(() => ((object)"ab").ShouldBe(new[] { 'a', 'b' }));
         Should.Throw<ShouldAssertException>(() => ((object)"ab").ShouldBe(new HashSet<char> { 'b', 'a' }));
-        Should.Throw<ShouldAssertException>(() => ((IEnumerable<char>)"ab").ShouldBe(['a', 'b']));
     }
+
+    [Fact]
+    public void AStringComparedAsASequenceOfCharactersIsWalked()
+    {
+        new[] { 'a', 'b' }.ShouldBe("ab");
+        ((IEnumerable<char>)"ab").ShouldBe(['a', 'b']);
+        "".ShouldBe(Array.Empty<char>());
+        new[] { 'a', 'b' }.ShouldNotBe("ba");
+        new[] { 'a', 'b' }.ShouldNotBe("abc");
+        Should.Throw<ShouldAssertException>(() => new[] { 'a', 'b' }.ShouldNotBe("ab"));
+
+        // In any order when asked, and against a set, which has none.
+        new[] { 'b', 'a' }.ShouldBe("ab", ignoreOrder: true);
+        new HashSet<char> { 'b', 'a' }.ShouldBe("ab");
+        new HashSet<char> { 'b', 'a' }.ShouldBe("ab", System.Collections.Generic.EqualityComparer<char>.Default);
+    }
+
+    [Fact]
+    public void AStringComparedAsASequenceOfCharactersShouldFail() =>
+        Verify.ShouldFail(() =>
+            new[] { 'a', 'b' }.ShouldBe("ac", "Some additional context"));
+
+    [Fact]
+    public void ASetComparedWithAStringShouldFail() =>
+        Verify.ShouldFail(() =>
+            new HashSet<char> { 'a', 'b' }.ShouldBe("ac", "Some additional context"));
 
     [Fact]
     public void TwoStringsTypedAsEnumerableOfCharStillCompareAsStrings()

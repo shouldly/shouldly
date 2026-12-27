@@ -46,7 +46,7 @@ sealed class Differences
 
     /// <summary>
     /// Where two sequences compared in order differ, walking them in step as far as a message shows them. Null when
-    /// they aren't sequences compared in order: when either is null or a string, or one is a dictionary or a set.
+    /// they aren't sequences compared in order: when either is null, both are strings, or one is a dictionary or a set.
     /// </summary>
     public SequenceDifference? InOrder => _inOrder.Get(this, static d => d.FindInOrder());
 
@@ -74,19 +74,25 @@ sealed class Differences
             return null;
 
         var usesOwnRules = !Equality.UsesCustomComparer && !Equality.IgnoresOrder && Equality.Case is null && Equality.Tolerance is null;
-        var step = usesOwnRules
-            ? EqualityStep.For(Expected, Actual)
-            : EqualityStep.Structural(Expected, Actual);
-        return step.Kind == EqualityStepKind.Json ? EqualityStep.Structural(Expected, Actual) : step;
+        var step = usesOwnRules ? EqualityStep.ByRule(Expected, Actual) : null;
+        return step is { Kind: not EqualityStepKind.Json }
+            ? step
+            : Equality.Elements is not null
+                ? EqualityStep.StructuralOfSequences(Expected, Actual)
+                : EqualityStep.Structural(Expected, Actual);
     }
+
+    // Whether the check could have walked the two: a string or a JSON value is walked against a collection of
+    // another kind only by an assertion on two sequences.
+    private bool CouldBeWalked =>
+        Actual is not null && Expected is not null &&
+        !(Actual is string && Expected is string) &&
+        (Equality.Elements is not null || !EqualityStep.AreDifferentKindsOfValue(Expected, Actual));
 
     private SequenceDifference? FindInOrder()
     {
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) ||
-            Actual is string || Expected is string ||
-#if NET8_0_OR_GREATER
-            JsonValues.IsJson(CapturedSequence.Original(Actual)) != JsonValues.IsJson(CapturedSequence.Original(Expected)) ||
-#endif
+            !CouldBeWalked ||
             !EqualityStep.HaveSameArrayShape(Expected, Actual) ||
             !Actual.TryGetEnumerable(out var actualItems) || !Expected.TryGetEnumerable(out var expectedItems) ||
             UnorderedCollection.IgnoresOrder(Actual, Expected))
@@ -151,6 +157,9 @@ sealed class Differences
     private bool ItemsEqual(object? actual, object? expected)
     {
         if (!Equality.ComparesElementsItself
+            && actual is not null
+            && expected is not null
+            && !EqualityStep.AreDifferentKindsOfValue(expected, actual)
             && !UnorderedCollection.IgnoresOrder(actual, expected)
             && actual is IEnumerable actualItems and not string
             && expected is IEnumerable expectedItems and not string
@@ -168,7 +177,7 @@ sealed class Differences
 
     private UnorderedDifferences? FindUnordered()
     {
-        var kind = UnorderedCollection.KindOfPair(Actual, Expected);
+        var kind = CouldBeWalked ? UnorderedCollection.KindOfPair(Actual, Expected) : UnorderedCollection.Kind.None;
         if (kind == UnorderedCollection.Kind.None || Actual is not IEnumerable || Expected is not IEnumerable)
             return null;
 

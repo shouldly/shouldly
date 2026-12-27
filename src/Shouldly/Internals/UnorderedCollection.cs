@@ -86,12 +86,6 @@ static class UnorderedCollection
 
         var originalActual = CapturedSequence.Original(actual);
         var originalExpected = CapturedSequence.Original(expected);
-        if (originalActual is string || originalExpected is string)
-            return Kind.None;
-#if NET8_0_OR_GREATER
-        if (JsonValues.IsJson(originalActual) != JsonValues.IsJson(originalExpected))
-            return Kind.None;
-#endif
         if (!EqualityStep.HaveSameArrayShape(originalExpected, originalActual))
             return Kind.None;
 

@@ -43,6 +43,15 @@ readonly struct EqualityStep
         ByRule(expected, actual) ?? Structural(expected, actual);
 
     /// <summary>
+    /// The step that compares two values given to an assertion on two sequences: the one <see cref="For"/> takes,
+    /// except that a string or a JSON value is walked against a sequence of another kind (see
+    /// <see cref="AreDifferentKindsOfValue"/>). Declared as an <see cref="IEnumerable{T}"/> of the same items as the
+    /// other, it is the sequence the caller asked to compare: <c>chars.ShouldBe("ab")</c>.
+    /// </summary>
+    public static EqualityStep ForSequences(object expected, object actual) =>
+        ByRule(expected, actual) ?? StructuralOfSequences(expected, actual);
+
+    /// <summary>
     /// The step <see cref="For"/> takes first: an equality rule that covers both values, or, when none does, two JSON
     /// values compared as JSON. Null when neither decides, for a comparison that walks the two its own way after.
     /// </summary>
@@ -54,22 +63,34 @@ readonly struct EqualityStep
     /// <summary>
     /// The step <see cref="For"/> takes once rules and JSON have had their say: what the two values are shaped as.
     /// </summary>
-    public static EqualityStep Structural(object expected, object actual)
+    public static EqualityStep Structural(object expected, object actual) =>
+        AreDifferentKindsOfValue(expected, actual)
+            ? new(EqualityStepKind.OwnEquality)
+            : StructuralOfSequences(expected, actual);
+
+    /// <summary>
+    /// Whether only one of the two is a string, or only one is a <c>System.Text.Json</c> value. Each is a single
+    /// value, though it can be enumerated, so compared as values it equals nothing of another kind: a string isn't a
+    /// <c>char[]</c> or an empty dictionary, and an empty <c>JsonArray</c> and an empty <c>JsonObject</c>, which
+    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees.
+    /// </summary>
+    public static bool AreDifferentKindsOfValue(object expected, object actual)
     {
-        // Strings are atomic values, not sequences of characters: comparing a string with a non-string (such as
-        // char[] or an empty dictionary) never walks the string as an IEnumerable<char>, matching ShouldBeEquivalentTo.
-        if (expected is string || actual is string)
-            return expected is string && actual is string
-                ? new(EqualityStepKind.String)
-                : new(EqualityStepKind.OwnEquality);
+        if (expected is string != actual is string)
+            return true;
 
 #if NET8_0_OR_GREATER
-        // System.Text.Json values are atomic JSON values, not general collections: comparing a JsonArray or
-        // JsonObject with a non-JSON collection never falls through to TryGetEnumerable, preserving transitivity
-        // (empty JsonArray != empty JsonObject) and matching ShouldBeEquivalentTo.
-        if (JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual)))
-            return new(EqualityStepKind.OwnEquality);
+        return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
+#else
+        return false;
 #endif
+    }
+
+    /// <summary>The step <see cref="ForSequences"/> takes once rules and JSON have had their say.</summary>
+    public static EqualityStep StructuralOfSequences(object expected, object actual)
+    {
+        if (expected is string && actual is string)
+            return new(EqualityStepKind.String);
 
         if (Numbers.IsNumber(expected) && Numbers.IsNumber(actual))
             return new(EqualityStepKind.Number);

@@ -230,7 +230,7 @@ timeSpan
 
 ## Enumerables
 
-Enumerable comparison is done on the elements in the enumerable, so you can compare an array to a list and have it pass. A `string` is atomic and is never walked as an `IEnumerable<char>` against a non-string collection (such as a `char[]` or an empty dictionary). Multidimensional arrays must also match in rank and dimension lengths rather than flattening: a `2×3` array does not equal a `3×2` array or a 1D array with the same elements.
+Enumerable comparison is done on the elements in the enumerable, so you can compare an array to a list and have it pass. A `string` is a single value rather than a collection of characters, so as an `object`, a member or an item it never equals a `char[]` or an empty dictionary. Compared directly with a sequence of characters it is one, so `chars.ShouldBe("ab")` compares the characters. Multidimensional arrays must also match in rank and dimension lengths rather than flattening: a `2×3` array does not equal a `3×2` array or a 1D array with the same elements.
 
 When at least one side is an inherently unordered dictionary or set (`Dictionary`, `HashSet`, etc.), the two collections are compared without regard to order: a dictionary's entries are matched by key. When both sides keep an order — including two sorted or ordered collections (`SortedSet` vs `SortedSet`, `OrderedDictionary` vs `OrderedDictionary`) or a sorted/ordered collection against a list — they are compared in order. See [Dictionaries and sets](../enumerable/shouldBe.md#dictionaries-and-sets).
 
@@ -422,7 +422,12 @@ actual
 
 Strings and numbers are compared as the runtime compares them: .NET 9 and later take `1.0` and `1` for the same number, and .NET 8 doesn't.
 
-JSON values are strictly atomic against non-JSON values: comparing a `JsonArray`, `JsonObject` or `JsonElement` with a non-JSON collection (such as a `List<JsonNode>` or `Dictionary<string, int>`) never falls through to enumerating items, matching `ShouldBeEquivalentTo` and preserving transitivity (`new JsonArray()` != `new JsonObject()` even when both are empty). To compare a `JsonArray`'s items against a list, convert it explicitly (for example, `jsonArray.ToList().ShouldBe(expected)`).
+A JSON value is a single value, so as an `object`, a member or an item it equals only another JSON value: a `JsonArray` isn't a `List<JsonNode>`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. An assertion on two sequences of nodes does compare their items, each pair of nodes as JSON:
+
+```csharp
+new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 1, 2 });          // passes: two sequences of JsonNode
+((object)new JsonArray(1, 2)).ShouldBe(new List<JsonNode?> { 1, 2 }); // fails: a JSON value and a list
+```
 
 A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, where `System.Text.Json` is a package Shouldly doesn't reference, register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above for `ShouldBe`, and compare JSON values with `ShouldBe` rather than `ShouldBeEquivalentTo`.
 
