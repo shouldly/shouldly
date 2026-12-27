@@ -16,6 +16,34 @@ internal static class TypeDisplayName
     /// </summary>
     public static string Short(Type type) => Format(type, qualified: false);
 
+    /// <summary>
+    /// A generic type's open generic definition as C# <c>typeof(...)</c> spells it, e.g. <c>Result&lt;,&gt;</c>
+    /// or <c>Outer&lt;&gt;.Inner&lt;,&gt;</c>.
+    /// </summary>
+    public static string OpenGeneric(Type type)
+    {
+        if (type.DeclaringType?.IsGenericType != true)
+            return FormatOpenSegment(type.Name);
+
+        var parts = new Stack<string>();
+        for (var current = type; current is not null; current = current.DeclaringType)
+        {
+            parts.Push(FormatOpenSegment(current.Name));
+            if (current.DeclaringType?.IsGenericType != true)
+                break;
+        }
+
+        return string.Join(".", parts);
+    }
+
+    private static string FormatOpenSegment(string name)
+    {
+        var tick = name.IndexOf('`');
+        return tick >= 0 && int.TryParse(name[(tick + 1)..], out var arity) && arity > 0
+            ? $"{name[..tick]}<{new string(',', arity - 1)}>"
+            : name;
+    }
+
     private static string Format(Type type, bool qualified)
     {
         if (type.IsArray)

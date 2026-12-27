@@ -114,10 +114,13 @@ Lists and arrays are compared in order unless `IgnoreOrder` is set. Dictionaries
 ```csharp
 var options = new EquivalencyOptions()
     .UseEquality<DateTime>((expected, actual) => (expected - actual).Duration() <= TimeSpan.FromSeconds(1))
-    .UseEquality(StringComparer.OrdinalIgnoreCase);
+    .UseEquality(StringComparer.OrdinalIgnoreCase)
+    .UseOwnEquality(typeof(Result<,>));
 
 order.ShouldBeEquivalentTo(expectedOrder, options);
 ```
+
+`UseOwnEquality` is shorthand for comparing a type by its own `Equals` (`IEquatable<T>` or `object.Equals`, called on the expected value) instead of member by member. It accepts a closed type (`UseOwnEquality<Money>()`), an open generic type definition (`UseOwnEquality(typeof(Result<,>))`), or a type predicate (`UseOwnEquality(t => t.Namespace == "NodaTime")`), and is available on both `EquivalencyOptions` and `ShouldlyConfiguration`. If reading a member throws (for example, an inactive getter on a `Result<T, E>` or `Option<T>` union type), `ShouldBeEquivalentTo` reports the thrown exception at that member's path instead of failing with a raw reflection error, and notes the `UseOwnEquality` registration when the type's own equality calls the values equal.
 
 A rule covers its type and the type's subtypes, wherever two of them meet in the graph: members, collection elements, dictionary keys and values. It is never called with `null`. Two values it covers are compared by the rule, as one value, so `IgnoreOrder` and `MembersToIgnore` don't reach inside them. When several apply, the one for the most specific type wins; of equally specific ones, the one added last. A failure names the rule that decided:
 

@@ -67,4 +67,38 @@ public class EquivalencyOptions
 
         return UseEquality<T>(comparer.Equals);
     }
+
+    /// <summary>
+    /// Compares <typeparamref name="T"/> (and its subtypes) by its own equality (<see cref="IEquatable{T}"/> or
+    /// <see cref="object.Equals(object)"/>, called on the expected value) instead of member by member, for this
+    /// comparison only.
+    /// </summary>
+    /// <returns>These options, so that calls can be chained.</returns>
+    public EquivalencyOptions UseOwnEquality<T>() =>
+        UseOwnEquality(typeof(T));
+
+    /// <summary>
+    /// Compares <paramref name="type"/> by its own equality (<see cref="IEquatable{T}"/> or
+    /// <see cref="object.Equals(object)"/>, called on the expected value) instead of member by member, for this
+    /// comparison only. <paramref name="type"/> may be a closed type or an open generic type definition such as
+    /// <c>typeof(Result&lt;,&gt;)</c>.
+    /// </summary>
+    /// <returns>These options, so that calls can be chained.</returns>
+    public EquivalencyOptions UseOwnEquality(Type type)
+    {
+        Rules = Rules.WithOwnEquality(type);
+        return this;
+    }
+
+    /// <summary>
+    /// Compares every type matching <paramref name="predicate"/> by its own equality (<see cref="IEquatable{T}"/>
+    /// or <see cref="object.Equals(object)"/>, called on the expected value) instead of member by member, for this
+    /// comparison only.
+    /// </summary>
+    /// <returns>These options, so that calls can be chained.</returns>
+    public EquivalencyOptions UseOwnEquality(Func<Type, bool> predicate)
+    {
+        Rules = Rules.WithOwnEquality(predicate);
+        return this;
+    }
 }

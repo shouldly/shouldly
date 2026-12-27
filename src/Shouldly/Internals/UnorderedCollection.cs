@@ -86,7 +86,8 @@ static class UnorderedCollection
 
         var originalActual = CapturedSequence.Original(actual);
         var originalExpected = CapturedSequence.Original(expected);
-        if (!EqualityStep.HaveSameArrayShape(originalExpected, originalActual))
+        if (EqualityStep.AreDifferentKindsOfValue(originalExpected, originalActual) ||
+            !EqualityStep.HaveSameArrayShape(originalExpected, originalActual))
             return Kind.None;
 
         var actualTraits = TraitsOf(originalActual);

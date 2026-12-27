@@ -322,14 +322,16 @@ abstract class Equality
             bool anyOrder;
             if (ignoreOrder)
             {
+                if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
+                    return Equality<object?>.Default.Equal(actual, expected);
+
                 anyOrder = true;
             }
             else if (ReferenceEquals(elements, Equality<T>.Default))
             {
-                // Shouldly's own rules take the step they take for any pair, so a rule that covers both sequences
-                // decides, as one value, before they are walked. Their elements are then walked here rather than as
-                // objects, so each keeps its declared type.
-                var step = EqualityStep.ForSequences(expected, actual);
+                // Shouldly's own rules take the same step they take for any pair, so a rule, string, or JSON value
+                // decides as a single value before anything is walked, regardless of static type or overload.
+                var step = EqualityStep.For(expected, actual);
                 if (step.Kind is EqualityStepKind.Rule or EqualityStepKind.Json)
                     return step.Verdict;
                 if (step.Kind == EqualityStepKind.String)
@@ -341,6 +343,9 @@ abstract class Equality
             }
             else
             {
+                if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
+                    return Equality<object?>.Default.Equal(actual, expected);
+
                 // The order a dictionary or a set enumerates in isn't part of its value (#1430).
                 anyOrder = UnorderedCollection.IgnoresOrder(actual, expected);
             }

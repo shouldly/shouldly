@@ -31,6 +31,9 @@ namespace Shouldly
         public System.Collections.Generic.ICollection<string> MembersToIgnore { get; }
         public Shouldly.EquivalencyOptions UseEquality<T>(System.Collections.Generic.IEqualityComparer<T> comparer) { }
         public Shouldly.EquivalencyOptions UseEquality<T>(System.Func<T, T, bool> equal) { }
+        public Shouldly.EquivalencyOptions UseOwnEquality(System.Func<System.Type, bool> predicate) { }
+        public Shouldly.EquivalencyOptions UseOwnEquality(System.Type type) { }
+        public Shouldly.EquivalencyOptions UseOwnEquality<T>() { }
     }
     public enum EscapeStyle
     {
@@ -665,6 +668,9 @@ namespace Shouldly
         public static bool IsSourceDisabledInErrors() { }
         public static void UseEquality<T>(System.Collections.Generic.IEqualityComparer<T> comparer) { }
         public static void UseEquality<T>(System.Func<T, T, bool> equal) { }
+        public static void UseOwnEquality(System.Func<System.Type, bool> predicate) { }
+        public static void UseOwnEquality(System.Type type) { }
+        public static void UseOwnEquality<T>() { }
     }
     public static class ShouldlyCoreExtensions
     {

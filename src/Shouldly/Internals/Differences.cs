@@ -77,17 +77,15 @@ sealed class Differences
         var step = usesOwnRules ? EqualityStep.ByRule(Expected, Actual) : null;
         return step is { Kind: not EqualityStepKind.Json }
             ? step
-            : Equality.Elements is not null
-                ? EqualityStep.StructuralOfSequences(Expected, Actual)
-                : EqualityStep.Structural(Expected, Actual);
+            : EqualityStep.Structural(Expected, Actual);
     }
 
-    // Whether the check could have walked the two: a string or a JSON value is walked against a collection of
-    // another kind only by an assertion on two sequences.
+    // Whether the check could have walked the two: a string or a JSON value is never walked against a collection
+    // of another kind.
     private bool CouldBeWalked =>
         Actual is not null && Expected is not null &&
         !(Actual is string && Expected is string) &&
-        (Equality.Elements is not null || !EqualityStep.AreDifferentKindsOfValue(Expected, Actual));
+        !EqualityStep.AreDifferentKindsOfValue(Expected, Actual);
 
     private SequenceDifference? FindInOrder()
     {

@@ -42,7 +42,7 @@ public class OwnEqualityNoteScenario
             new { Value = new KeyEquatable { Key = "a", Data = "one" } }
                 .ShouldBeEquivalentTo(new { Value = new KeyEquatable { Key = "a", Data = "two" } }));
 
-        exception.Message.ShouldContain("UseEquality<KeyEquatable>");
+        exception.Message.ShouldContain("UseOwnEquality<KeyEquatable>");
         exception.Message.ShouldNotContain("AnonymousType");
     }
 

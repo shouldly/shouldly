@@ -29,7 +29,7 @@ public class ValueStructScenario
     {
         Should.Throw<ShouldAssertException>(() =>
                 new PathStringLike("/api/users").ShouldBeEquivalentTo(new PathStringLike("/API/USERS")))
-            .Message.ShouldContain("ShouldlyConfiguration.UseEquality<PathStringLike>((expected, actual) => expected.Equals(actual))");
+            .Message.ShouldContain("ShouldlyConfiguration.UseOwnEquality<PathStringLike>()");
         Should.Throw<ShouldAssertException>(() =>
             LengthLike.FromMeters(1).ShouldBeEquivalentTo(LengthLike.FromCentimeters(100)));
 

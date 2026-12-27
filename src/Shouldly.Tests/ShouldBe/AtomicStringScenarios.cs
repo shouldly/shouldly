@@ -3,8 +3,7 @@ namespace Shouldly.Tests.ShouldBe;
 /// <summary>
 /// A <see cref="string"/> is an atomic value, not a collection of characters: comparing a string with a non-string
 /// (such as a <c>char[]</c>, a <c>HashSet&lt;char&gt;</c> or an empty dictionary) never falls through to enumerating
-/// characters, matching <c>ShouldBeEquivalentTo</c>. An assertion on two sequences of characters does walk it: that
-/// is what the caller asked to compare.
+/// characters, regardless of static type, overload, or <c>ignoreOrder</c>, matching <c>ShouldBeEquivalentTo</c>.
 /// </summary>
 public class AtomicStringScenarios
 {
@@ -18,11 +17,13 @@ public class AtomicStringScenarios
         ((object)"").ShouldNotBe(Array.Empty<char>());
         ((object)Array.Empty<char>()).ShouldNotBe("");
         ((object)"").ShouldNotBe(new HashSet<char>());
+        "".ShouldNotBe(Array.Empty<char>());
         "".ShouldNotBe<IEnumerable<char>>(Array.Empty<char>());
 
         Should.Throw<ShouldAssertException>(() => ((object)"").ShouldBe(new Dictionary<string, int>()));
         Should.Throw<ShouldAssertException>(() => ((object)"").ShouldBe(Array.Empty<int>()));
         Should.Throw<ShouldAssertException>(() => ((object)"").ShouldBe(Array.Empty<char>()));
+        Should.Throw<ShouldAssertException>(() => "".ShouldBe(Array.Empty<char>()));
     }
 
     [Fact]
@@ -33,41 +34,27 @@ public class AtomicStringScenarios
         ((object)"ab").ShouldNotBe(new HashSet<char> { 'b', 'a' });
         ((object)new HashSet<char> { 'b', 'a' }).ShouldNotBe("ab");
 
+        new[] { 'a', 'b' }.ShouldNotBe("ab");
+        ((IEnumerable<char>)"ab").ShouldNotBe(['a', 'b']);
+        new[] { 'b', 'a' }.ShouldNotBe("ab", ignoreOrder: true);
+        new HashSet<char> { 'b', 'a' }.ShouldNotBe("ab");
+        new HashSet<char> { 'b', 'a' }.ShouldNotBe("ab", System.Collections.Generic.EqualityComparer<char>.Default);
+
         Should.Throw<ShouldAssertException>(() => ((object)"ab").ShouldBe(new[] { 'a', 'b' }));
         Should.Throw<ShouldAssertException>(() => ((object)"ab").ShouldBe(new HashSet<char> { 'b', 'a' }));
+        Should.Throw<ShouldAssertException>(() => new[] { 'a', 'b' }.ShouldBe("ab"));
+        Should.Throw<ShouldAssertException>(() => new[] { 'b', 'a' }.ShouldBe("ab", ignoreOrder: true));
+        Should.Throw<ShouldAssertException>(() => new HashSet<char> { 'b', 'a' }.ShouldBe("ab"));
+        Should.Throw<ShouldAssertException>(() =>
+            new HashSet<char> { 'b', 'a' }.ShouldBe("ab", System.Collections.Generic.EqualityComparer<char>.Default));
     }
-
-    [Fact]
-    public void AStringComparedAsASequenceOfCharactersIsWalked()
-    {
-        new[] { 'a', 'b' }.ShouldBe("ab");
-        ((IEnumerable<char>)"ab").ShouldBe(['a', 'b']);
-        "".ShouldBe(Array.Empty<char>());
-        new[] { 'a', 'b' }.ShouldNotBe("ba");
-        new[] { 'a', 'b' }.ShouldNotBe("abc");
-        Should.Throw<ShouldAssertException>(() => new[] { 'a', 'b' }.ShouldNotBe("ab"));
-
-        // In any order when asked, and against a set, which has none.
-        new[] { 'b', 'a' }.ShouldBe("ab", ignoreOrder: true);
-        new HashSet<char> { 'b', 'a' }.ShouldBe("ab");
-        new HashSet<char> { 'b', 'a' }.ShouldBe("ab", System.Collections.Generic.EqualityComparer<char>.Default);
-    }
-
-    [Fact]
-    public void AStringComparedAsASequenceOfCharactersShouldFail() =>
-        Verify.ShouldFail(() =>
-            new[] { 'a', 'b' }.ShouldBe("ac", "Some additional context"));
-
-    [Fact]
-    public void ASetComparedWithAStringShouldFail() =>
-        Verify.ShouldFail(() =>
-            new HashSet<char> { 'a', 'b' }.ShouldBe("ac", "Some additional context"));
 
     [Fact]
     public void TwoStringsTypedAsEnumerableOfCharStillCompareAsStrings()
     {
         ((IEnumerable<char>)"ab").ShouldBe("ab");
         ((IEnumerable<char>)"ab").ShouldNotBe("ba");
+        ((IEnumerable<char>)"ab").ShouldBe("ba", ignoreOrder: true);
     }
 
     [Fact]

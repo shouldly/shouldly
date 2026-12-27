@@ -196,9 +196,28 @@ internal sealed class EquivalencyComparison
             var memberPath = Append(path, member.Name);
             var actualMember = actualShape.FindMember(member.Name);
             if (actualMember is null)
+            {
                 AddDifference(EquivalencyDifferenceKind.MissingMember, memberPath, member.Name, actual, TypeDisplayName.Full(actualType));
+            }
             else
-                CompareNodes(actualMember.GetValue(actual), member.GetValue(expected), new(actualMember.DeclaredType, member.DeclaredType), memberPath);
+            {
+                var actualRead = TryReadMember(actualMember, actual, out var actualValue, out var actualException);
+                var expectedRead = TryReadMember(member, expected, out var expectedValue, out var expectedException);
+                if (!actualRead || !expectedRead)
+                {
+                    _differences.Add(new(
+                        EquivalencyDifferenceKind.MemberAccessFailed,
+                        memberPath,
+                        expectedValue,
+                        actualValue,
+                        expectedException: expectedException,
+                        actualException: actualException));
+                }
+                else
+                {
+                    CompareNodes(actualValue, expectedValue, new(actualMember.DeclaredType, member.DeclaredType), memberPath);
+                }
+            }
 
             if (_differences.Count > differencesBefore)
                 differingMembers?.Add(member.Name);
@@ -608,11 +627,33 @@ internal sealed class EquivalencyComparison
     /// <summary>How much had been recorded before a node's members were compared.</summary>
     private readonly record struct Mark(int Differences, int Notes);
 
+    private static bool TryReadMember(EquivalencyMemberShape member, object instance, out object? value, out Exception? exception)
+    {
+        try
+        {
+            value = member.GetValue(instance);
+            exception = null;
+            return true;
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            value = null;
+            exception = ex.InnerException;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            value = null;
+            exception = ex;
+            return false;
+        }
+    }
+
     private bool HasUncomparableMember(Mark before)
     {
         for (var i = before.Differences; i < _differences.Count; i++)
         {
-            if (_differences[i].Kind is EquivalencyDifferenceKind.VacuousComparison or EquivalencyDifferenceKind.OpaqueType)
+            if (_differences[i].Kind is EquivalencyDifferenceKind.VacuousComparison or EquivalencyDifferenceKind.OpaqueType or EquivalencyDifferenceKind.MemberAccessFailed)
                 return true;
         }
 
@@ -662,8 +703,8 @@ internal sealed class EquivalencyComparison
             return Numbers.Equal(expected, actual);
 
         // Leaves are compared as single values (never walked as sequences, e.g. string vs char[] or
-        // JsonArray vs List<JsonNode>), using the same OwnEquality chain as ShouldBe (IEquatable<U>,
-        // Equals override, IComparable<U>, IComparable, object.Equals), called on expected (#1076).
+        // JsonArray vs List<JsonNode>), using the same OwnEquality chain as ShouldBe (most-derived runtime
+        // IEquatable<U>, then object.Equals), called on expected (#1076).
         return Internals.EqualityComparer<object?>.OwnEquality(expected, actual);
     }
 

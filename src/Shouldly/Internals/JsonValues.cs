@@ -19,10 +19,11 @@ namespace Shouldly.Internals;
 /// first. The netstandard2.0 build doesn't know the types, and its users register the rule.
 /// </para>
 /// <para>
-/// Compared as a value, a JSON value equals only another: a <see cref="JsonArray"/> or a <see cref="JsonObject"/> isn't
-/// the <c>List&lt;JsonNode&gt;</c> or dictionary it can be enumerated as, or an empty array and an empty object, which
-/// differ, would both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees. An assertion on two sequences of nodes
-/// walks them, each pair of nodes compared as JSON (see <see cref="EqualityStep.ForSequences"/>).
+/// A JSON value is atomic against non-JSON values everywhere: comparing a <see cref="JsonArray"/> or
+/// <see cref="JsonObject"/> against a non-JSON collection (such as <c>List&lt;JsonNode?&gt;</c> or
+/// <c>Dictionary&lt;string, JsonNode?&gt;</c>) never falls through to enumerating items, regardless of static type,
+/// overload, or <c>ignoreOrder</c>. Both <see cref="Equality"/> and <c>ShouldBeEquivalentTo</c> treat a JSON value as
+/// a single value, preserving transitivity (<c>JsonArray != JsonObject</c> even when both are empty).
 /// </para>
 /// </remarks>
 static class JsonValues

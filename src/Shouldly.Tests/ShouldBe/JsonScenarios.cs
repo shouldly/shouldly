@@ -246,7 +246,7 @@ public class JsonScenarios
     }
 
     // An empty JsonArray and an empty JsonObject differ, so they can't both equal an empty list. ShouldBeEquivalentTo
-    // agrees.
+    // agrees, regardless of static type, overload, or ignoreOrder.
     [Fact]
     public void AJsonValueIsNotEqualToANonJsonCollection()
     {
@@ -260,25 +260,20 @@ public class JsonScenarios
         ((object)new JsonObject { ["a"] = 1 }).ShouldNotBe(new Dictionary<string, JsonNode?> { ["a"] = 1 });
         new object[] { new JsonArray(1, 2) }.ShouldNotBe([new List<JsonNode?> { 1, 2 }]);
 
+        // Sequence overloads keep JSON atomic too.
+        new JsonArray(1, 2).ShouldNotBe(new List<JsonNode?> { 1, 2 });
+        new List<JsonNode?> { 1, 2 }.ShouldNotBe(new JsonArray(1, 2));
+        new JsonArray(1, 2).ShouldNotBe(new List<JsonNode?> { 2, 1 }, ignoreOrder: true);
+        new JsonObject { ["a"] = 1, ["b"] = 2 }.ShouldNotBe(new Dictionary<string, JsonNode?> { ["b"] = 2, ["a"] = 1 });
+
         Should.Throw<ShouldAssertException>(() => ((object)new JsonArray()).ShouldBe(new Dictionary<string, int>()));
-    }
-
-    // The caller asked to compare two sequences of nodes. Each pair of nodes is still compared as JSON.
-    [Fact]
-    public void AJsonArrayOrObjectComparedAsASequenceIsWalked()
-    {
-        new JsonArray(1, Node("""{"a":1}""")).ShouldBe(new List<JsonNode?> { 1, Node("""{ "a": 1 }""") });
-        new List<JsonNode?> { 1, 2 }.ShouldBe(new JsonArray(1, 2));
-        new JsonArray(1, 2).ShouldNotBe(new List<JsonNode?> { 2, 1 });
-        new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 2, 1 }, ignoreOrder: true);
-
-        // An object's properties are matched by key.
-        new JsonObject { ["a"] = 1, ["b"] = 2 }.ShouldBe(new Dictionary<string, JsonNode?> { ["b"] = 2, ["a"] = 1 });
-
-        Should.Throw<ShouldAssertException>(() => new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 1, 3 }))
-            .Message.ShouldContain("*2*");
+        Should.Throw<ShouldAssertException>(() => new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 1, 2 }));
+        Should.Throw<ShouldAssertException>(() => new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 2, 1 }, ignoreOrder: true));
         Should.Throw<ShouldAssertException>(() =>
-            new JsonObject { ["a"] = 1 }.ShouldBe(new Dictionary<string, JsonNode?> { ["a"] = 2 }));
+            new JsonObject { ["a"] = 1 }.ShouldBe(new Dictionary<string, JsonNode?> { ["a"] = 1 }));
+
+        // Explicit conversion compares the elements as a sequence, with each pair of nodes compared as JSON.
+        new JsonArray(1, Node("""{"a":1}""")).ToList().ShouldBe(new List<JsonNode?> { 1, Node("""{ "a": 1 }""") });
     }
 
     [Fact]

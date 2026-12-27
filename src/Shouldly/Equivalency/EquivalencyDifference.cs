@@ -22,6 +22,9 @@ internal enum EquivalencyDifferenceKind
 
     /// <summary>A type whose contents are not exposed through public properties, so member-wise comparison cannot judge it.</summary>
     OpaqueType,
+
+    /// <summary>Reading a member on actual and/or expected threw an exception.</summary>
+    MemberAccessFailed,
 }
 
 /// <summary>
@@ -29,13 +32,22 @@ internal enum EquivalencyDifferenceKind
 /// </summary>
 internal sealed class EquivalencyDifference
 {
-    public EquivalencyDifference(EquivalencyDifferenceKind kind, IReadOnlyList<string> pathSegments, object? expected, object? actual, string? detail = null)
+    public EquivalencyDifference(
+        EquivalencyDifferenceKind kind,
+        IReadOnlyList<string> pathSegments,
+        object? expected,
+        object? actual,
+        string? detail = null,
+        Exception? expectedException = null,
+        Exception? actualException = null)
     {
         Kind = kind;
         PathSegments = pathSegments;
         Expected = expected;
         Actual = actual;
         Detail = detail;
+        ExpectedException = expectedException;
+        ActualException = actualException;
     }
 
     public EquivalencyDifferenceKind Kind { get; }
@@ -49,4 +61,10 @@ internal sealed class EquivalencyDifference
 
     /// <summary>Kind-specific detail, e.g. the type name a member was missing on.</summary>
     public string? Detail { get; }
+
+    /// <summary>The exception thrown when reading the member on the expected object, if any.</summary>
+    public Exception? ExpectedException { get; }
+
+    /// <summary>The exception thrown when reading the member on the actual object, if any.</summary>
+    public Exception? ActualException { get; }
 }

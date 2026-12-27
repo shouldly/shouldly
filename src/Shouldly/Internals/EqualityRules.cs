@@ -28,6 +28,22 @@ static class EqualityRules
         }
     }
 
+    public static void AddOwnEquality(Type type)
+    {
+        lock (RegistrationLock)
+        {
+            s_rules = s_rules.WithOwnEquality(type);
+        }
+    }
+
+    public static void AddOwnEquality(Func<Type, bool> predicate)
+    {
+        lock (RegistrationLock)
+        {
+            s_rules = s_rules.WithOwnEquality(predicate);
+        }
+    }
+
     /// <summary>
     /// For tests: restores the rules registered now when the result is disposed, so a test can register a rule
     /// (for a type as common as <see cref="string"/>) without it outliving the test. Only safe in a test that runs

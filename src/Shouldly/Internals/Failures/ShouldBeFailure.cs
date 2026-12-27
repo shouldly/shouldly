@@ -45,10 +45,11 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
         new(this, sentence => WithinWording.Word(sentence, expected, tolerance, equality));
 
     // Dictionaries and sets are never compared in order, so they are told apart as ShouldBe without ignoreOrder tells
-    // them apart: a dictionary by key.
+    // them apart: a dictionary by key. A string or JSON value compared against another kind of collection wasn't
+    // walked either, so Word reports the mismatch cleanly instead of looking for unpaired items.
     private FailureMessage IgnoringOrder(object? expected, Equality equality) =>
         new(this, sentence =>
-            !IsWalkable(sentence.Actual) || !IsWalkable(expected)
+            !IsWalkable(sentence.Actual) || !IsWalkable(expected) || EqualityStep.AreDifferentKindsOfValue(expected!, sentence.Actual!)
                 ? Word(sentence, expected, equality)
                 : !UnorderedCollection.IgnoresOrder(sentence.Actual, expected)
                     ? IgnoringOrderWording.Word(sentence, expected, equality)

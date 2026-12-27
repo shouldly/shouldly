@@ -52,8 +52,12 @@ Registers what equality means for a type and its subtypes, for a type whose own 
 // Compare Newtonsoft.Json values as JSON
 ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 
-// Compare an enumerable type with its own Equals rather than its items
-ShouldlyConfiguration.UseEquality<IdBag>((expected, actual) => expected.Equals(actual));
+// Compare an enumerable type or value object with its own Equals rather than its items or members
+ShouldlyConfiguration.UseOwnEquality<IdBag>();
+
+// Cover an open generic family (such as Result<T, E> or Option<T>) or a whole namespace
+ShouldlyConfiguration.UseOwnEquality(typeof(Result<,>));
+ShouldlyConfiguration.UseOwnEquality(t => t.Namespace == "NodaTime");
 ```
 
 `System.Text.Json`'s `JsonNode` and `JsonElement` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson).
