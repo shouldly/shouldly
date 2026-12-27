@@ -55,10 +55,12 @@ ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 // Compare an enumerable type or value object with its own Equals rather than its items or members
 ShouldlyConfiguration.UseOwnEquality<IdBag>();
 
-// Cover an open generic family (such as Result<T, E> or Option<T>) or a whole namespace
+// Cover an open generic family (such as Result<T, E> or Option<T>) or a dedicated value-object namespace
 ShouldlyConfiguration.UseOwnEquality(typeof(Result<,>));
 ShouldlyConfiguration.UseOwnEquality(t => t.Namespace == "NodaTime");
 ```
+
+Keep a global predicate rule scoped to a dedicated value-object library, namespace, or marker attribute (such as `NodaTime`, `UnitsNet`, or `[ValueObject]`) rather than a broad application namespace that mixes DTOs, records, and custom collections — the rule applies globally to both `ShouldBe` (stopping collection walking) and `ShouldBeEquivalentTo` (stopping member-wise comparison). Note also that `UseOwnEquality` delegates to the type's own `Equals`, so wrapped values inside a generic union such as `Result<List<int>, Error>` are compared the way that `Equals` compares them rather than structurally.
 
 `System.Text.Json`'s `JsonNode` and `JsonElement` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson).
 

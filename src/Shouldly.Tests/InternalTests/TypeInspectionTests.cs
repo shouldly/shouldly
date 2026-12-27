@@ -71,6 +71,11 @@ public class TypeInspectionTests
         TypeDisplayName.Full(typeof(OuterGeneric<int>.Inner)).ShouldBe(
             "Shouldly.Tests.InternalTests.TypeInspectionTests+OuterGeneric+Inner<System.Int32>");
         TypeDisplayName.Short(typeof(OuterGeneric<int>.Inner)).ShouldBe("Inner<Int32>");
+
+        TypeDisplayName.OpenGeneric(typeof(List<int>)).ShouldBe("List<>");
+        TypeDisplayName.OpenGeneric(typeof(Dictionary<string, int>)).ShouldBe("Dictionary<,>");
+        TypeDisplayName.OpenGeneric(typeof(OuterGeneric<int>)).ShouldBe("TypeInspectionTests.OuterGeneric<>");
+        TypeDisplayName.OpenGeneric(typeof(OuterGeneric<int>.Inner)).ShouldBe("TypeInspectionTests.OuterGeneric<>.Inner");
     }
 
     [Theory]

@@ -323,7 +323,7 @@ abstract class Equality
             if (ignoreOrder)
             {
                 if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
-                    return Equality<object?>.Default.Equal(actual, expected);
+                    return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 
                 anyOrder = true;
             }
@@ -337,14 +337,14 @@ abstract class Equality
                 if (step.Kind == EqualityStepKind.String)
                     return string.Equals((string)(object)expected, (string)(object)actual);
                 if (step.Kind is not (EqualityStepKind.Sequence or EqualityStepKind.UnorderedCollection))
-                    return Equality<object?>.Default.Equal(actual, expected);
+                    return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 
                 anyOrder = step.Kind == EqualityStepKind.UnorderedCollection;
             }
             else
             {
                 if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
-                    return Equality<object?>.Default.Equal(actual, expected);
+                    return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 
                 // The order a dictionary or a set enumerates in isn't part of its value (#1430).
                 anyOrder = UnorderedCollection.IgnoresOrder(actual, expected);

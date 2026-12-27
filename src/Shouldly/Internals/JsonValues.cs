@@ -32,7 +32,7 @@ static class JsonValues
         type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(JsonNode).IsAssignableFrom(type);
 
     public static bool IsJson(object value) =>
-        value is JsonNode or JsonElement;
+        value is JsonNode or JsonElement or JsonDocument;
 
     /// <summary>
     /// When both values are JSON, sets <paramref name="result"/> to whether they are the same JSON and returns
@@ -40,7 +40,7 @@ static class JsonValues
     /// </summary>
     public static bool TryEquals(object expected, object actual, out bool result)
     {
-        if (!IsJsonValue(expected) || !IsJsonValue(actual))
+        if (!IsJson(expected) || !IsJson(actual))
         {
             result = false;
             return false;
@@ -64,9 +64,6 @@ static class JsonValues
         JsonElement element => element.GetRawText(),
         _ => null
     };
-
-    private static bool IsJsonValue(object value) =>
-        value is JsonNode or JsonElement or JsonDocument;
 
     private static object Unwrap(object json) =>
         json is JsonDocument document ? document.RootElement : json;

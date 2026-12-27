@@ -63,7 +63,30 @@ internal sealed class EquivalencyComparison
         if (comparison._differences.Count == 0)
             return;
 
-        throw Fail.ShouldBeEquivalentTo.With(comparison._differences, comparison._equalByOwnEquality).For(actual, customMessage, actualExpression);
+        throw Fail.ShouldBeEquivalentTo.With(comparison._differences, comparison._equalByOwnEquality)
+            .For(actual, customMessage, actualExpression, inner: comparison.CollectMemberAccessException());
+    }
+
+    private Exception? CollectMemberAccessException()
+    {
+        List<Exception>? exceptions = null;
+        foreach (var difference in _differences)
+        {
+            if (difference.Kind != EquivalencyDifferenceKind.MemberAccessFailed)
+                continue;
+
+            if (difference.ActualException is not null)
+                (exceptions ??= []).Add(difference.ActualException);
+            if (difference.ExpectedException is not null)
+                (exceptions ??= []).Add(difference.ExpectedException);
+        }
+
+        return exceptions switch
+        {
+            null => null,
+            [var single] => single,
+            _ => new AggregateException(exceptions)
+        };
     }
 
     private void CompareNodes(object? actual, object? expected, DeclaredTypes declared, List<string> path)

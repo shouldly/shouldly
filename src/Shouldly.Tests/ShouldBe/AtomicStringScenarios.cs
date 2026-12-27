@@ -85,6 +85,30 @@ public class AtomicStringScenarios
         ((object)"abc").ShouldNotBe(new StringList("abc", "def"));
     }
 
+    [Fact]
+    public void ExpectedLazyCharSequenceDefiningEqualsAgainstStringStillDecides()
+    {
+        // A non-collection IEnumerable<char> is wrapped in CapturedSequence during enumerable ShouldBe; falling back
+        // to whole-value equality must unwrap it so the expected type's own IEquatable<string> still runs.
+        ((IEnumerable<char>)"abc").ShouldBe(new LazyCharSequence("abc"));
+        ((IEnumerable<char>)"xyz").ShouldNotBe(new LazyCharSequence("abc"));
+        ((IEnumerable<char>)"abc").ShouldBe(new LazyCharSequence("abc"), ignoreOrder: true);
+        ((IEnumerable<char>)"abc").ShouldBe(new LazyCharSequence("abc"), System.Collections.Generic.EqualityComparer<char>.Default);
+    }
+
+    private sealed class LazyCharSequence(string value) : IEnumerable<char>, IEquatable<string>
+    {
+        public bool Equals(string? other) => string.Equals(value, other, StringComparison.Ordinal);
+
+        public override bool Equals(object? obj) => obj is string other ? Equals(other) : ReferenceEquals(this, obj);
+
+        public override int GetHashCode() => value.GetHashCode();
+
+        public IEnumerator<char> GetEnumerator() => value.GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     private sealed class StringList(params string[] values) : List<string>(values), IEquatable<string>
     {
         public bool Equals(string? other) => Count == 1 && this[0] == other;

@@ -23,6 +23,11 @@ public class ThrowingGetterScenario
         ex.Message.ShouldContain("System.InvalidOperationException: expected boom");
         ex.Message.ShouldContain("and on actual");
         ex.Message.ShouldContain("System.InvalidOperationException: actual boom");
+
+        var aggregate = ex.InnerException.ShouldBeOfType<AggregateException>();
+        aggregate.InnerExceptions.Count.ShouldBe(2);
+        aggregate.InnerExceptions.Select(e => e.Message).ShouldBe(["actual boom", "expected boom"]);
+        aggregate.InnerExceptions.ShouldAllBe(e => !string.IsNullOrEmpty(e.StackTrace));
     }
 
     [Fact]
@@ -37,6 +42,18 @@ public class ThrowingGetterScenario
         ex.Message.ShouldContain("42");
         ex.Message.ShouldContain("but reading member threw");
         ex.Message.ShouldContain("System.InvalidOperationException: No value");
+    }
+
+    [Fact]
+    public void ShouldPreserveSingleThrownExceptionAsInnerException()
+    {
+        var returned = new ExceptionHolder(new InvalidOperationException("returned"), throwOnRead: false);
+        var throws = new ExceptionHolder(null, throwOnRead: true);
+
+        var ex = Should.Throw<ShouldAssertException>(() => throws.ShouldBeEquivalentTo(returned));
+        var inner = ex.InnerException.ShouldBeOfType<InvalidOperationException>();
+        inner.Message.ShouldBe("getter threw");
+        inner.StackTrace.ShouldNotBeNullOrWhiteSpace();
     }
 
     [Fact]

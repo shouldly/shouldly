@@ -17,21 +17,17 @@ internal static class TypeDisplayName
     public static string Short(Type type) => Format(type, qualified: false);
 
     /// <summary>
-    /// A generic type's open generic definition as C# <c>typeof(...)</c> spells it, e.g. <c>Result&lt;,&gt;</c>
-    /// or <c>Outer&lt;&gt;.Inner&lt;,&gt;</c>.
+    /// A generic type's open generic definition as C# <c>typeof(...)</c> spells it, e.g. <c>Result&lt;,&gt;</c>,
+    /// <c>Container.Result&lt;,&gt;</c>, or <c>Outer&lt;&gt;.Inner&lt;,&gt;</c>.
     /// </summary>
     public static string OpenGeneric(Type type)
     {
-        if (type.DeclaringType?.IsGenericType != true)
+        if (type.DeclaringType is null)
             return FormatOpenSegment(type.Name);
 
         var parts = new Stack<string>();
         for (var current = type; current is not null; current = current.DeclaringType)
-        {
             parts.Push(FormatOpenSegment(current.Name));
-            if (current.DeclaringType?.IsGenericType != true)
-                break;
-        }
 
         return string.Join(".", parts);
     }
