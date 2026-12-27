@@ -473,10 +473,8 @@ public static partial class ShouldBeEnumerableTestExtensions
 
         foreach (var currentItem in actual)
         {
-            currentIndex++;
-            if (Is.IsNaN(currentItem)
-                || (currentIndex > 0 // We only need to start comparing once we've passed the first item in the list
-                    && isOutOfOrder(previousItem!, currentItem)))
+            if (++currentIndex > 0 // We only need to start comparing once we've passed the first item in the list
+                && isOutOfOrder(previousItem!, currentItem))
             {
                 throw Fail.ShouldBeInOrder.With(expectedSortDirection, currentIndex, currentItem).For(actual, customMessage, actualExpression);
             }

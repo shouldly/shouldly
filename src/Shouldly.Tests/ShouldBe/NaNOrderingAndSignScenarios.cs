@@ -1,7 +1,7 @@
 namespace Shouldly.Tests.ShouldBe;
 
 /// <summary>
-/// IEEE-754 NaN is unordered and has no sign: ordering, range, sign and sort-order assertions must never let NaN pass
+/// IEEE-754 NaN is unordered and has no sign: ordering, range and sign assertions must never let NaN pass
 /// silently, even though .NET's <see cref="IComparable{T}.CompareTo"/> orders NaN below all other values.
 /// </summary>
 public class NaNOrderingAndSignScenarios
@@ -24,13 +24,6 @@ public class NaNOrderingAndSignScenarios
         Should.Throw<ShouldAssertException>(() => double.NaN.ShouldBeLessThan(double.NaN));
         Should.Throw<ShouldAssertException>(() => double.NaN.ShouldBeLessThanOrEqualTo(double.NaN));
 
-        // With explicit comparer
-        var comparer = Comparer<double>.Default;
-        Should.Throw<ShouldAssertException>(() => double.NaN.ShouldBeLessThan(0.0, comparer));
-        Should.Throw<ShouldAssertException>(() => double.NaN.ShouldBeLessThanOrEqualTo(0.0, comparer));
-        Should.Throw<ShouldAssertException>(() => 0.0.ShouldBeGreaterThan(double.NaN, comparer));
-        Should.Throw<ShouldAssertException>(() => 0.0.ShouldBeGreaterThanOrEqualTo(double.NaN, comparer));
-        Should.Throw<ShouldAssertException>(() => double.NaN.ShouldBeGreaterThanOrEqualTo(double.NaN, comparer));
     }
 
     [Fact]
@@ -92,24 +85,33 @@ public class NaNOrderingAndSignScenarios
         Should.Throw<ShouldAssertException>(() => float.NaN.ShouldBeNegative());
     }
 
+    // Comparer<double>.Default puts NaN below every other value. Whoever passes a comparer has said how to order.
     [Fact]
-    public void NaNFailsShouldBeInOrder()
+    public void AComparerDecidesWhereNaNGoes()
     {
-        Should.Throw<ShouldAssertException>(() => new[] { double.NaN }.ShouldBeInOrder())
-            .Message.ShouldContain("index 0");
-        Should.Throw<ShouldAssertException>(() => new[] { double.NaN, 1.0, 2.0 }.ShouldBeInOrder(SortDirection.Ascending))
-            .Message.ShouldContain("index 0");
-        Should.Throw<ShouldAssertException>(() => new[] { 1.0, double.NaN, 2.0 }.ShouldBeInOrder(SortDirection.Ascending))
-            .Message.ShouldContain("index 1");
-        Should.Throw<ShouldAssertException>(() => new[] { 2.0, 1.0, double.NaN }.ShouldBeInOrder(SortDirection.Descending))
-            .Message.ShouldContain("index 2");
+        var comparer = Comparer<double>.Default;
+        double.NaN.ShouldBeLessThan(0.0, comparer);
+        double.NaN.ShouldBeLessThanOrEqualTo(double.NaN, comparer);
+        0.0.ShouldBeGreaterThan(double.NaN, comparer);
+        double.NaN.ShouldBeGreaterThanOrEqualTo(double.NaN, comparer);
 
-        Should.Throw<ShouldAssertException>(() => new[] { float.NaN, 1f }.ShouldBeInOrder());
-        Should.Throw<ShouldAssertException>(() => new[] { 2f, 1f, float.NaN }.ShouldBeInOrder(SortDirection.Descending));
-#if NET5_0_OR_GREATER
-        Should.Throw<ShouldAssertException>(() => new[] { Half.NaN, (Half)1 }.ShouldBeInOrder());
-        Should.Throw<ShouldAssertException>(() => new[] { (Half)2, (Half)1, Half.NaN }.ShouldBeInOrder(SortDirection.Descending));
-#endif
-        Should.Throw<ShouldAssertException>(() => new double?[] { double.NaN, 1.0 }.ShouldBeInOrder());
+        Should.Throw<ShouldAssertException>(() => double.NaN.ShouldBeGreaterThan(0.0, comparer));
+        Should.Throw<ShouldAssertException>(() => 0.0.ShouldBeLessThanOrEqualTo(double.NaN, comparer));
+    }
+
+    [Fact]
+    public void ASequenceThatDotNetSortedIsInOrder()
+    {
+        double[] values = [2.0, double.NaN, 1.0];
+
+        values.OrderBy(value => value).ShouldBeInOrder();
+        values.OrderBy(value => value).ShouldBeInOrder(SortDirection.Ascending, Comparer<double>.Default);
+        values.OrderByDescending(value => value).ShouldBeInOrder(SortDirection.Descending);
+        new[] { float.NaN, 1f }.ShouldBeInOrder();
+        new double?[] { null, double.NaN, 1.0 }.ShouldBeInOrder();
+
+        Should.Throw<ShouldAssertException>(() => new[] { 1.0, double.NaN, 2.0 }.ShouldBeInOrder())
+            .Message.ShouldContain("index 1");
+        Should.Throw<ShouldAssertException>(() => new[] { double.NaN, 1.0 }.ShouldBeInOrder(SortDirection.Descending));
     }
 }

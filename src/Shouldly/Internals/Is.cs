@@ -95,33 +95,35 @@ static class Is
         !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) >= 0;
 
     public static bool GreaterThanOrEqualTo<T>(T? actual, T? expected, IComparer<T> comparer) =>
-        !IsNaN(actual) && !IsNaN(expected) && Compare(actual, expected, comparer) >= 0;
+        Compare(actual, expected, comparer) >= 0;
 
     public static bool LessThanOrEqualTo<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
         !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) <= 0;
 
     public static bool LessThanOrEqualTo<T>(T? actual, T? expected, IComparer<T> comparer) =>
-        !IsNaN(actual) && !IsNaN(expected) && Compare(actual, expected, comparer) <= 0;
+        Compare(actual, expected, comparer) <= 0;
 
     public static bool GreaterThan<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
         !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) > 0;
 
     public static bool GreaterThan<T>(T? actual, T? expected, IComparer<T> comparer) =>
-        !IsNaN(actual) && !IsNaN(expected) && Compare(actual, expected, comparer) > 0;
+        Compare(actual, expected, comparer) > 0;
 
     public static bool LessThan<T>(T? comparable, T? expected)
         where T : IComparable<T>? =>
         !IsNaN(comparable) && !IsNaN(expected) && Compare(comparable, expected) < 0;
 
     public static bool LessThan<T>(T? actual, T? expected, IComparer<T> comparer) =>
-        !IsNaN(actual) && !IsNaN(expected) && Compare(actual, expected, comparer) < 0;
+        Compare(actual, expected, comparer) < 0;
 
     /// <summary>
     /// Whether <paramref name="value"/> is an IEEE-754 NaN (<see cref="double.NaN"/>, <see cref="float.NaN"/>, or
     /// <c>Half.NaN</c>). .NET's <see cref="IComparable{T}.CompareTo"/> orders NaN below all other values rather than
-    /// treating it as unordered, so ordering, sign and range assertions guard against NaN explicitly.
+    /// treating it as unordered, so the assertions that compare two values by their own ordering, or by sign or range,
+    /// guard against NaN explicitly. Those that take a comparer leave NaN to the comparer, and <c>ShouldBeInOrder</c>
+    /// leaves it where .NET's sorting puts it, so that a sequence .NET sorted is in order.
     /// </summary>
     internal static bool IsNaN<T>(T? value)
     {
