@@ -1,0 +1,10 @@
+new[] { new Section("a"), new Section("b", new Section("x")) }
+    should be
+[a, c(x)]
+    but was
+[a, b(x)]
+    difference
+[a, *b(x)*]
+
+Additional Info:
+    Some additional context

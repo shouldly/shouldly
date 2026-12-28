@@ -57,6 +57,12 @@ abstract class Equality
     public bool ComparesElementsItself => UsesCustomComparer && Elements is not null;
 
     /// <summary>
+    /// Whether the caller asked for the items of two sequences to be compared, by saying how: in any order, or by a
+    /// comparer of theirs. Two values that enumerate their own kind are walked only then (see <see cref="SelfEnumerating"/>).
+    /// </summary>
+    public bool AskedToCompareItems => IgnoresOrder || ComparesElementsItself;
+
+    /// <summary>
     /// Whether two values of the type it compares are equal, for code that holds them as objects, such as a failure
     /// message.
     /// </summary>
@@ -162,10 +168,10 @@ abstract class Equality
     /// </summary>
     /// <remarks>
     /// With Shouldly's own rules for the elements, an equality rule that applies to both sequences as whole values
-    /// decides instead, as does <c>JToken.DeepEquals</c> for two Newtonsoft.Json tokens, which enumerate their children,
-    /// so they aren't compared by shape alone.
+    /// decides instead. Two that enumerate only their own kind, such as two <c>JToken</c>s, are compared by their type's
+    /// own equality (see <see cref="SelfEnumerating"/>).
     /// With <paramref name="ignoreOrder"/> the caller has asked for the elements to be matched in any order, which a
-    /// whole-value comparison (such as the order-sensitive <c>JToken.DeepEquals</c>) can't honour, so the elements are
+    /// whole-value rule (such as the order-sensitive <c>JToken.DeepEquals</c>) can't honour, so the elements are
     /// matched instead, each by its rules.
     /// </remarks>
     public static Equality<IEnumerable<T>> OfSequences<T>(Equality<T> elements, bool ignoreOrder = false) =>

@@ -1,0 +1,8 @@
+new Section("a", new Section("x"))
+    should be
+b(x)
+    but was
+a(x)
+
+Additional Info:
+    Some additional context

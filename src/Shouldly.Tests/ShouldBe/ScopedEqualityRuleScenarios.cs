@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using Newtonsoft.Json.Linq;
 using Shouldly.Internals;
 
 namespace Shouldly.Tests.ShouldBe;
@@ -99,22 +100,18 @@ public class ScopedEqualityRuleScenarios
         System.Text.Json.Nodes.JsonNode.Parse("""{"a":1}""")!.ShouldNotBe(System.Text.Json.Nodes.JsonNode.Parse("[1]")!);
     }
 
-    // Nor do Newtonsoft.Json's need one, and one registered for them decides here too.
+    // Without the rule, two objects or arrays are compared by reference (see NewtonsoftJsonScenarios).
     [Fact]
-    public void ARuleForNewtonsoftTokensDecidesBeforeShouldlyComparesThemAsJson()
+    public void ARuleComparesNewtonsoftTokensAsJson()
     {
         using var _ = EqualityRules.RestoreAfterwards();
-        ShouldlyConfiguration.UseEquality<Newtonsoft.Json.Linq.JToken>((expected, actual) => expected.Type == actual.Type);
+        ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 
-        var actual = Newtonsoft.Json.Linq.JToken.Parse("""{"text":"a","number":1,"list":["a"]}""");
-
-        actual["text"].ShouldBe("b");
-        actual["text"].ShouldNotBe(1);
-        actual["list"]!.ShouldContain((Newtonsoft.Json.Linq.JToken)"b");
-        actual["text"].ShouldBeEquivalentTo((Newtonsoft.Json.Linq.JToken)"b");
-        new { Token = actual["text"] }.ShouldBeEquivalentTo(new { Token = (Newtonsoft.Json.Linq.JToken)"b" });
-        Should.Throw<ShouldAssertException>(() => actual["text"].ShouldBe(1));
-        Should.Throw<ShouldAssertException>(() => actual["text"].ShouldBeEquivalentTo((Newtonsoft.Json.Linq.JToken)1));
+        JObject.Parse("""{"a":1,"b":[2]}""").ShouldBe(JObject.Parse("""{ "b": [2], "a": 1 }"""));
+        JArray.Parse("[1,2]").ShouldBe(JArray.Parse("[1, 2]"));
+        JObject.Parse("""{"a":1,"b":[2]}""").ShouldBeEquivalentTo(JObject.Parse("""{ "b": [2], "a": 1 }"""));
+        JObject.Parse("""{"a":1}""").ShouldNotBe(JObject.Parse("""{"b":1}"""));
+        ((JToken)"a").ShouldNotBe("b");
     }
 
     [Fact]

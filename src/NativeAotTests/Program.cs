@@ -1,5 +1,5 @@
+using System.Collections;
 using System.Text.Json.Nodes;
-using Newtonsoft.Json.Linq;
 using Shouldly;
 
 var failures = 0;
@@ -20,14 +20,13 @@ Fails("an exception", "Message", () => new Result(new InvalidOperationException(
 Fails("the key of a grouping", "Key", () => new[] { "a" }.GroupBy(word => word[0]).ShouldBeEquivalentTo(new[] { "a" }.GroupBy(_ => 'z')));
 Fails("a member of a type of list", "Total", () => new Page { Total = 1 }.ShouldBeEquivalentTo(new Page { Total = 2 }));
 
-// Nothing here calls JToken.DeepEquals or writes a token as JSON, which Shouldly does by reflection.
-Passes("a Newtonsoft.Json value", () => Newtonsoft()["text"].ShouldBe("a"));
-Fails("a Newtonsoft.Json value", "\"b\"", () => Newtonsoft()["text"].ShouldBe("b"));
-Fails("an item of a Newtonsoft.Json array", "[\"a\"]", () => Newtonsoft()["list"]!.ShouldContain((JToken)"b"));
-Passes("a Newtonsoft.Json object", () => Newtonsoft().ShouldBeEquivalentTo(JObject.Parse("""{ "list": ["a"], "text": "a" }""")));
-Fails("a Newtonsoft.Json object", """{"text":"b"}""", () => Newtonsoft().ShouldBeEquivalentTo(JObject.Parse("""{"text":"b"}""")));
-Fails("a Newtonsoft.Json member", "\"b\"", () => new Envelope(Newtonsoft()["text"]).ShouldBeEquivalentTo(new Envelope("b")));
-Fails("a Newtonsoft.Json value and an empty list", "Body", () => new Envelope(1).ShouldBeEquivalentTo(new { Body = new List<JToken>() }));
+// Told apart from an ordinary collection by its interfaces, which trimming could remove. Without them, the ones that
+// should fail would pass.
+Passes("a tree node", () => new Branch("a").ShouldBe(new Branch("a")));
+Fails("a tree node", "b", () => new Branch("a").ShouldBe(new Branch("b")));
+Fails("a tree node in a list", "b", () => new[] { new Branch("a") }.ShouldContain(new Branch("b")));
+Fails("a tree node as an object", "b", () => ((object)new Twig("a")).ShouldBe(new Twig("b")));
+Fails("a tree node in a graph", "Anything", () => Holding(new Twig("a")).ShouldBeEquivalentTo(Holding(new Twig("b"))));
 
 PrivateTypes.Test(Passes, Fails);
 
@@ -37,7 +36,7 @@ Throws<NotSupportedException>("a type no call mentions", "[GenerateEquivalencySh
 Console.WriteLine(failures == 0 ? "Every check passed." : $"{failures} failed.");
 return failures;
 
-static JObject Newtonsoft() => JObject.Parse("""{"text":"a","list":["a"]}""");
+static Order Holding(object anything) => new() { Id = 1, Anything = anything };
 
 static ReadOnlyMemory<Line> Lines(int quantity) => new[] { new Line { Quantity = quantity } };
 
@@ -127,7 +126,32 @@ internal class Page : List<int>
 
 internal record Result(Exception? Error);
 
-internal record Envelope(JToken? Body);
+internal class Branch(string name) : IEnumerable<Branch>
+{
+    public IEnumerator<Branch> GetEnumerator() => Enumerable.Empty<Branch>().GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public override bool Equals(object? obj) => obj is Branch other && other.ToString() == ToString();
+
+    public override int GetHashCode() => ToString().GetHashCode();
+
+    public override string ToString() => name;
+}
+
+// Only ever held as an object, so nothing but Shouldly has a use for its interfaces.
+internal class Twig(string name) : IEnumerable<Twig>
+{
+    public IEnumerator<Twig> GetEnumerator() => Enumerable.Empty<Twig>().GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public override bool Equals(object? obj) => obj is Twig other && other.ToString() == ToString();
+
+    public override int GetHashCode() => ToString().GetHashCode();
+
+    public override string ToString() => name;
+}
 
 internal class Unknown
 {

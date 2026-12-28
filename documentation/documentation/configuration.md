@@ -49,9 +49,8 @@ Shouldly runs the lambda without a synchronisation context, but deadlocks are st
 Registers what equality means for a type and its subtypes, for a type whose own `Equals` or items don't capture it. `ShouldBe`, `ShouldNotBe`, the collection, dictionary and membership assertions ask the rule wherever they compare two values of that type, at any depth, and never walk them as collections, except to match their elements when you pass `ignoreOrder: true`. `ShouldBeEquivalentTo` asks it too, and compares two values a rule covers by the rule [instead of member by member](equality/shouldBe.md#equality-rules-in-shouldbeequivalentto). Register rules once, before any test runs, for example from a module initializer:
 
 ```csharp
-// Compare amounts of money by currency and rounded amount
-ShouldlyConfiguration.UseEquality<Money>((expected, actual) =>
-    expected.Currency == actual.Currency && decimal.Round(expected.Amount, 2) == decimal.Round(actual.Amount, 2));
+// Compare Newtonsoft.Json values as JSON
+ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 
 // Compare an enumerable type or value object with its own Equals rather than its items or members
 ShouldlyConfiguration.UseOwnEquality<IdBag>();
@@ -63,7 +62,7 @@ ShouldlyConfiguration.UseOwnEquality(t => t.Namespace == "NodaTime");
 
 Keep a global predicate rule scoped to a dedicated value-object library, namespace, or marker attribute (such as `NodaTime`, `UnitsNet`, or `[ValueObject]`) rather than a broad application namespace that mixes DTOs, records, and custom collections — the rule applies globally to both `ShouldBe` (stopping collection walking) and `ShouldBeEquivalentTo` (stopping member-wise comparison). Note also that `UseOwnEquality` delegates to the type's own `Equals`, so wrapped values inside a generic union such as `Result<List<int>, Error>` are compared the way that `Equals` compares them rather than structurally.
 
-`System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson). Newtonsoft.Json's `JToken` [needs none either](equality/shouldBe.md#newtonsoftjson), on any version of .NET.
+`System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson).
 
 See [Types with their own equality](equality/shouldBe.md#types-with-their-own-equality) for details.
 

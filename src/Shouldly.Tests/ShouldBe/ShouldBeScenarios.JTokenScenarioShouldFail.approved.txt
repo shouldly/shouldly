@@ -1,8 +1,8 @@
 new Strange()
     should be
-[] (string)
+string
     but was
-[] (null)
+null
 
 Additional Info:
     Some additional context

@@ -224,6 +224,11 @@ static class ExplanationWording
 
         if (ComparesByReference(expectedType, equalsDeclaredBy))
         {
+            // Nor does ShouldBeEquivalentTo walk most types that enumerate their own kind. The rule to register is for the
+            // kind, so that it covers every subtype, and the items inside.
+            if (SelfEnumerating.ItemTypeOf(expected) is { } itemType)
+                return new($"they are different instances, and {TypeDisplayName.Short(expectedType)} compares by reference; to compare what they hold, register an equality rule with ShouldlyConfiguration.UseEquality<{TypeDisplayName.Short(itemType)}>");
+
             // ShouldBeEquivalentTo is no way out for a type it has nothing to compare by: one with no public members
             // or opaque contents, which it refuses, or one it compares as a single value, with the Equals that has just said no.
             var advice = EquivalencyShapes.TryGetShape(expectedType) is { Kind: EquivalencyNodeKind.Leaf or EquivalencyNodeKind.Opaque } or { Kind: EquivalencyNodeKind.Complex, Members.Count: 0 }

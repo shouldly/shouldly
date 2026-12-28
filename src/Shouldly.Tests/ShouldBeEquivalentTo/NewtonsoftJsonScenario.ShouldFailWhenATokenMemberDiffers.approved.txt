@@ -1,13 +1,31 @@
-Comparing object equivalence, found 2 differences:
+Comparing object equivalence, found 3 differences:
 
 at path:
 subject [Shouldly.Tests.ShouldBeEquivalentTo.NewtonsoftJsonScenario+Message]
     Body [Newtonsoft.Json.Linq.JObject]
+        Element [0]
+            Value [Newtonsoft.Json.Linq.JValue]
 
     Expected value to be
-{"id":2}
+2
     but was
-{"id":1}
+1
+
+at path:
+subject [Shouldly.Tests.ShouldBeEquivalentTo.NewtonsoftJsonScenario+Message]
+    Body [Newtonsoft.Json.Linq.JObject]
+        Element [1]
+            Value [Newtonsoft.Json.Linq.JArray]
+
+    Expected value to be
+[
+  "a"
+]
+    but was
+[
+  "a"
+]
+    and they are different instances, and JArray compares by reference; to compare what they hold, register an equality rule with ShouldlyConfiguration.UseEquality<JToken>
 
 at path:
 subject [Shouldly.Tests.ShouldBeEquivalentTo.NewtonsoftJsonScenario+Message]
@@ -15,9 +33,9 @@ subject [Shouldly.Tests.ShouldBeEquivalentTo.NewtonsoftJsonScenario+Message]
         Element [0] [Newtonsoft.Json.Linq.JValue]
 
     Expected value to be
-"b"
+b
     but was
-"a"
+a
 
 Additional Info:
     Some additional context

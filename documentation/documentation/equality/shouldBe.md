@@ -352,7 +352,7 @@ A message shows at most [`MaxEnumerableItemsInMessages`](../configuration.md#max
 
 ### Types with their own equality
 
-A type that implements `IEnumerable<T>` is compared element by element, even when it overrides `Equals`. Its `Equals` is never called, so two values with different identities but the same items pass:
+A type that implements `IEnumerable<T>` is compared element by element, even when it overrides `Equals` (unless it [enumerates its own kind](#types-that-enumerate-their-own-kind)). Its `Equals` is never called, so two values with different identities but the same items pass:
 
 <!-- snippet: IdBag -->
 <a id='snippet-IdBag'></a>
@@ -444,25 +444,25 @@ A rule replaces the member-by-member comparison of its type, everywhere, so it d
 
 To compare a type differently in one assertion, give it a rule of its own with [`EquivalencyOptions.UseEquality`](equivalentTo.md#deciding-equality-for-one-comparison). That rule applies to that assertion alone, and is asked before the registered ones.
 
+#### Types that enumerate their own kind
+
+A tree node that enumerates its children (`class Node : IEnumerable<Node>`) has no elements to compare it by: they are more nodes, down to the ones that have none. So two of them are compared by the type's own `Equals`, not element by element. If the type doesn't define one, that is reference equality: two nodes that hold the same fail, and the message says to register an equality rule.
+
+`ShouldBeEquivalentTo` compares them the same way, except for dictionaries, which it compares by key, and types that derive from one of .NET's collection classes, whose own members it compares as well.
+
+They are still compared element by element with an ordinary collection (`node.ShouldBe([first, second])`), and when you ask for it, with `ignoreOrder: true` or a comparer for the elements.
+
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) needs no rule. `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two tokens as JSON with `JToken.DeepEquals`, wherever they sit: on their own, as a member, in a collection. Property order doesn't count, and a failure message shows the JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) [enumerates its own kind](#types-that-enumerate-their-own-kind). `JValue` defines `Equals`, so a single value needs no rule: `o["Type"].ShouldBe("x")` fails when it is `"y"`. `JObject` and `JArray` don't, so two of them with the same content fail. Register `JToken.DeepEquals` to compare them as JSON:
 
 ```csharp
-var order = JObject.Parse("""{"id":1,"tags":["new"]}""");
-
-order["id"].ShouldBe(1);
-order["tags"].ShouldContain((JToken)"new");
-order.ShouldBe(JObject.Parse("""{ "tags": ["new"], "id": 1 }"""));
+[ModuleInitializer]
+internal static void Initialize() =>
+    ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 ```
 
-`JToken.DeepEquals` compares the type of a value as well, so the number `1` isn't `1.0`, and a date that `JObject.Parse` recognized isn't the string it was read from. To compare the value alone, convert the token: `((string?)order["id"]).ShouldBe("1")`.
-
-A `JArray` or a `JObject` is also a collection of tokens, and can be compared with another, such as a `List<JToken>`. Any other token is a single value, which never equals a collection.
-
-A rule registered for `JToken` decides instead. A rule for a subtype, such as `JValue`, decides for two values of that type, but not for the ones inside a `JObject` or `JArray`, which is compared whole.
-
-Shouldly doesn't depend on Newtonsoft.Json: it recognizes a token by the name of its type, and calls `DeepEquals` by reflection, which works in a trimmed or NativeAOT app too.
+[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph. Without the rule, it compares a `JObject` key by key, and fails on any `JArray` that isn't the same instance.
 
 #### System.Text.Json
 

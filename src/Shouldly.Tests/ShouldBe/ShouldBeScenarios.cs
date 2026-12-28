@@ -77,8 +77,8 @@ public class ShouldBeScenarios
     /// Strange emulates JToken, a class which can be implicitly cast to from a string which is IEnumerable,
     /// but enumerable can be empty which means we get a false pass.
     ///
-    /// To make this test pass, types like Strange need an equality rule
-    /// (ShouldlyConfiguration.UseEquality), so they aren't compared as enumerables. See ModuleInitializer.
+    /// Strange has an equality rule (see ModuleInitializer), so two aren't compared as enumerables. Without one, its own
+    /// equality would decide the same way, as it enumerates its own kind (see SelfEnumeratingScenarios).
     /// </summary>
     [Fact]
     public void JTokenScenarioShouldFail()

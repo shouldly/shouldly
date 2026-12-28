@@ -1,8 +1,8 @@
 Json["Type"]
     should be
-"WRONG"
+WRONG
     but was
-"MyAlgorithm"
+MyAlgorithm
 
 Additional Info:
     Some additional context

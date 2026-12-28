@@ -3,8 +3,9 @@ using Newtonsoft.Json.Linq;
 namespace Shouldly.Tests.ShouldBe;
 
 /// <summary>
-/// A Newtonsoft.Json <see cref="JToken"/> is an enumerable of its children, and a single value has none, so compared
-/// as sequences any two values are equal (issue #1533). Shouldly compares two tokens as JSON, with nothing registered.
+/// A Newtonsoft.Json <see cref="JToken"/> enumerates its children, which are tokens, and a single value has none, so
+/// walked, any two values would be equal (issue #1533). Shouldly doesn't know the type: it compares two tokens by their
+/// own equality, as it does any two values that enumerate their own kind (see <see cref="SelfEnumeratingScenarios"/>).
 /// </summary>
 public class NewtonsoftJsonScenarios
 {
@@ -28,66 +29,31 @@ public class NewtonsoftJsonScenarios
     }
 
     [Fact]
-    public void ObjectsAndArraysAreComparedAsJson()
-    {
-        JToken.Parse("""{"a":1,"b":[2]}""").ShouldBe(JToken.Parse("""{ "b": [2], "a": 1 }"""));
-        JObject.Parse("""{"a":1,"b":[2]}""").ShouldBe(JObject.Parse("""{ "b": [2], "a": 1 }"""));
-        JArray.Parse("[1,2]").ShouldBe(JArray.Parse("[1, 2]"));
-
-        JToken.Parse("""{"a":1}""").ShouldNotBe(JToken.Parse("""{"b":1}"""));
-        JToken.Parse("""{"a":1}""").ShouldNotBe(JToken.Parse("""{"a":2}"""));
-        JToken.Parse("[]").ShouldNotBe(JToken.Parse("{}"));
-        new JProperty("a", 1).ShouldNotBe(new JProperty("b", 1));
-
-        Should.Throw<ShouldAssertException>(() => JObject.Parse("""{"a":1}""").ShouldBe(JObject.Parse("""{"b":2}""")));
-        Should.Throw<ShouldAssertException>(() => JArray.Parse("[1]").ShouldBe(JArray.Parse("[2]")));
-        Should.Throw<ShouldAssertException>(() => JArray.Parse("[1,2]").ShouldBe(JArray.Parse("[2,1]")));
-    }
-
-    [Fact]
-    public void TokensAreComparedAsJsonWhereverTheySit()
+    public void ASingleValueIsComparedByValueInACollection()
     {
         Json["arr"]!.ShouldContain((JToken)"x");
         Json["arr"]!.ShouldNotContain((JToken)"WRONG");
+        Json["arr"]!.ShouldBe(new List<JToken> { "x" });
         new List<JToken> { "a", 1 }.ShouldBe(["a", 1]);
-        new Dictionary<string, JToken> { ["k"] = "a" }.ShouldContainKeyAndValue("k", "a");
-        ((JToken)"a").ShouldBeOneOf(new JToken[] { "b", "a" });
-        (1, (JToken)"a").ShouldBe((1, (JToken)"a"));
 
         Should.Throw<ShouldAssertException>(() => Json["arr"]!.ShouldContain((JToken)"WRONG"));
-        Should.Throw<ShouldAssertException>(() => Json["arr"]!.ShouldNotContain((JToken)"x"));
+        Should.Throw<ShouldAssertException>(() => Json["arr"]!.ShouldBe(new List<JToken> { "WRONG" }));
         Should.Throw<ShouldAssertException>(() => new List<JToken> { "a", 1 }.ShouldBe(["a", 2]));
-        Should.Throw<ShouldAssertException>(() => new Dictionary<string, JToken> { ["k"] = "a" }.ShouldContainKeyAndValue("k", "b"));
-        Should.Throw<ShouldAssertException>(() => ((JToken)"a").ShouldBeOneOf(new JToken[] { "b", "c" }));
-        Should.Throw<ShouldAssertException>(() => (1, (JToken)"a").ShouldBe((1, (JToken)"b")));
     }
 
-    // A single value enumerates as empty, which doesn't make it an empty list, nor equal to every other value when the
-    // order of the items is ignored.
+    // JObject, JArray and JProperty define no equality of their own.
     [Fact]
-    public void ASingleValueIsNotACollection()
+    public void ObjectsAndArraysAreComparedByReference()
     {
-        Json["n"]!.ShouldNotBe(new List<JToken>());
-        ((object)Json["n"]!).ShouldNotBe(Array.Empty<int>());
-        ((object)Array.Empty<int>()).ShouldNotBe(Json["n"]!);
-        Json["n"]!.ShouldNotBe(Json["Type"]!, ignoreOrder: true);
-        Json["n"]!.ShouldNotBe(new List<JToken>(), ignoreOrder: true);
-        Json["n"]!.ShouldBe(new JValue(1), ignoreOrder: true);
-        ((IEnumerable<JToken>)new JObject()).ShouldNotBe(new JArray(), ignoreOrder: true);
-
-        Should.Throw<ShouldAssertException>(() => Json["n"]!.ShouldBe(new List<JToken>()));
-        Should.Throw<ShouldAssertException>(() => Json["n"]!.ShouldBe(Json["Type"]!, ignoreOrder: true));
-    }
-
-    // An array or an object is a collection of tokens, and can be compared with another.
-    [Fact]
-    public void AnArrayCanBeComparedWithACollectionOfTokens()
-    {
-        Json["arr"]!.ShouldBe(new List<JToken> { "x" });
-        Json["arr"]!.ShouldNotBe(new List<JToken> { "y" });
-        JArray.Parse("[1,2]").ShouldBe(new JToken[] { 2, 1 }, ignoreOrder: true);
+        Json.ShouldBe(Json);
+        JObject.Parse("""{"a":1}""").ShouldNotBe(JObject.Parse("""{"b":2}"""));
+        JArray.Parse("[1]").ShouldNotBe(JArray.Parse("[2]"));
+        new JProperty("a", 1).ShouldNotBe(new JProperty("b", 1));
         JArray.Parse("[1,2]").ShouldBe(JArray.Parse("[2,1]"), ignoreOrder: true);
-        JArray.Parse("[1,2]").ShouldNotBe(JArray.Parse("[2,2]"), ignoreOrder: true);
+        JArray.Parse("[1,2]").ShouldBe(JArray.Parse("[1,2]"), JToken.EqualityComparer);
+
+        Should.Throw<ShouldAssertException>(() => JObject.Parse("""{"a":1}""").ShouldBe(JObject.Parse("""{"b":2}""")));
+        Should.Throw<ShouldAssertException>(() => JArray.Parse("[1]").ShouldBe(JArray.Parse("[2]")));
     }
 
     [Fact]
@@ -95,16 +61,11 @@ public class NewtonsoftJsonScenarios
         Verify.ShouldFail(() =>
             Json["Type"].ShouldBe("WRONG", "Some additional context"));
 
+    // The message says what to register.
     [Fact]
     public void ObjectsShouldFail() =>
         Verify.ShouldFail(() =>
-            JObject.Parse("""{"name":"Alice","roles":["admin"]}""").ShouldBe(JObject.Parse("""{"roles":["guest"],"name":"Alice"}"""), "Some additional context"));
-
-    // JObject.Parse reads a date as one, and a string isn't one however alike they read.
-    [Fact]
-    public void ADateAndAStringShouldFail() =>
-        Verify.ShouldFail(() =>
-            JObject.Parse("""{"at":"2020-01-02T03:04:05"}""")["at"].ShouldBe("2020-01-02T03:04:05", "Some additional context"));
+            JObject.Parse("""{"name":"Alice"}""").ShouldBe(JObject.Parse("""{"name":"Alice"}"""), "Some additional context"));
 
     [Fact]
     public void ContainsShouldFail() =>

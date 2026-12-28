@@ -4,9 +4,8 @@ namespace Shouldly.Tests.TestHelpers;
 
 /// <summary>
 /// Emulates Newtonsoft.Json's <c>JToken</c>: an abstract base whose subtypes enumerate their children and compare by
-/// reference, with a static <see cref="DeepEquals"/> that compares them structurally. Walked as a sequence, a
-/// <see cref="Leaf"/> has no children, so any two leaves look alike; that is why <see cref="ModuleInitializer"/>
-/// registers <see cref="DeepEquals"/> as the equality rule for <see cref="Node"/>.
+/// reference, with a static <see cref="DeepEquals"/> that compares them structurally, which
+/// <see cref="ModuleInitializer"/> registers as the equality rule for <see cref="Node"/>.
 /// </summary>
 public abstract class Node : IEnumerable<Node>
 {

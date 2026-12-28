@@ -1,0 +1,12 @@
+Comparing object equivalence, at path:
+new { Root = new Folder("a") } [<anonymous type>]
+    Root [Shouldly.Tests.TestHelpers.Folder]
+
+    Expected value to be
+[]
+    but was
+[]
+    and they are different instances, and Folder compares by reference; to compare what they hold, register an equality rule with ShouldlyConfiguration.UseEquality<Folder>
+
+Additional Info:
+    Some additional context

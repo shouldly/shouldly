@@ -43,8 +43,9 @@ static class StringHelpers
             return json;
 #endif
 
-        if (NewtonsoftJson.TextOf(CapturedSequence.Original(value)) is { } token)
-            return token;
+        // The items of a tree node say only how many children it has, and a leaf's say nothing.
+        if (SelfEnumerating.TextOf(value) is { } ownText)
+            return ownText;
 
         if (value.TryGetEnumerable(out var enumerable))
         {

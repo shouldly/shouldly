@@ -36,7 +36,8 @@ readonly struct EqualityStep
 
     /// <summary>
     /// The step that compares two values that are neither null nor the same instance, in the order Shouldly takes
-    /// them: an equality rule, then JSON, a string, a number, a collection, a tuple, and last the type's own equality.
+    /// them: an equality rule, then JSON, a string, a number, a collection, a tuple, and last the type's own equality. Two
+    /// collections that enumerate only their own kind go straight to that last step (see <see cref="SelfEnumerating"/>).
     /// </summary>
     public static EqualityStep For(object expected, object actual) =>
         // A registered equality rule decides before anything else, so a value it covers is never walked.
@@ -55,32 +56,34 @@ readonly struct EqualityStep
     /// Whether only one of the two is a string, or only one is a <c>System.Text.Json</c> value. Each is a single
     /// value, though it can be enumerated, so it is never walked against a collection of another kind: a string isn't
     /// a <c>char[]</c> or an empty dictionary, and an empty <c>JsonArray</c> and an empty <c>JsonObject</c>, which
-    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees. A Newtonsoft.Json token that holds
-    /// a single value is never walked at all, even against another, as it has no items to tell it apart by (see
-    /// <see cref="NewtonsoftJson.AreNeverWalked"/>).
+    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees.
     /// </summary>
     public static bool AreDifferentKindsOfValue(object expected, object actual)
     {
         if (expected is string != actual is string)
             return true;
 
-        expected = CapturedSequence.Original(expected);
-        actual = CapturedSequence.Original(actual);
-
 #if NET8_0_OR_GREATER
-        if (JsonValues.IsJson(expected) != JsonValues.IsJson(actual))
-            return true;
+        return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
+#else
+        return false;
 #endif
-
-        return NewtonsoftJson.AreNeverWalked(expected, actual);
     }
 
     /// <summary>
     /// The step <see cref="For"/> takes once rules and JSON have had their say: what the two values are shaped as.
     /// </summary>
-    public static EqualityStep Structural(object expected, object actual)
+    /// <param name="expected">The value the actual value is compared against.</param>
+    /// <param name="actual">The value under test.</param>
+    /// <param name="itemsAskedFor">Whether the caller asked for the items of the two to be compared (see
+    /// <see cref="Equality.AskedToCompareItems"/>), so two that enumerate their own kind are walked too.</param>
+    public static EqualityStep Structural(object expected, object actual, bool itemsAskedFor = false)
     {
         if (AreDifferentKindsOfValue(expected, actual))
+            return new(EqualityStepKind.OwnEquality);
+
+        // Two tree nodes, or two JTokens, enumerate only more of the same, and never a value to compare (#1533).
+        if (!itemsAskedFor && SelfEnumerating.Are(expected, actual))
             return new(EqualityStepKind.OwnEquality);
 
         if (expected is string && actual is string)
@@ -145,7 +148,7 @@ enum EqualityStepKind
     /// <summary>An equality rule registered with <see cref="ShouldlyConfiguration.UseEquality{T}(Func{T, T, bool})"/>.</summary>
     Rule,
 
-    /// <summary>Two System.Text.Json or two Newtonsoft.Json values, compared as JSON.</summary>
+    /// <summary>Two System.Text.Json values, compared as JSON.</summary>
     Json,
 
     /// <summary>Two strings, compared ordinally.</summary>

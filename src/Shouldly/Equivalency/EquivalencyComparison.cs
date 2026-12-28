@@ -125,6 +125,24 @@ internal sealed class EquivalencyComparison
             return;
         }
 
+        // Two values that enumerate only their own kind have no items to tell them apart by, so they are compared whole,
+        // by their type's own equality, as ShouldBe compares them. This needs no shape either.
+        if (SelfEnumerating.Are(expected, actual) &&
+            !(SelfEnumerating.HasMoreThanItems(expected) && SelfEnumerating.HasMoreThanItems(actual)))
+        {
+            if (!LeafEquals(actual, expected))
+            {
+                AddDifference(
+                    EquivalencyDifferenceKind.ValueMismatch,
+                    AnnotateWithType(path, TypeToName(expected.GetType(), declared.Expected)),
+                    expected,
+                    actual,
+                    ExplanationWording.ExplainLeafOrNull(actual, expected));
+            }
+
+            return;
+        }
+
         // The expected value's own type decides how the node is compared and which members are selected, so a
         // member or element declared as a base type or an interface is compared by all that the value has.
         var shape = ShapeOf(expected, declared.Expected, path);

@@ -5,9 +5,9 @@ subject [Shouldly.Tests.ShouldBeEquivalentTo.EqualityRuleScenario+Envelope]
     Payload [Shouldly.Tests.TestHelpers.Leaf]
 
     Expected value to be
-[] (Leaf(b))
+Leaf(b)
     but was
-[] (Leaf(a))
+Leaf(a)
     and the equality rule for Node says they are not equal
 
 at path:
@@ -16,9 +16,9 @@ subject [Shouldly.Tests.ShouldBeEquivalentTo.EqualityRuleScenario+Envelope]
         Element [1] [Shouldly.Tests.TestHelpers.Leaf]
 
     Expected value to be
-[] (Leaf(z))
+Leaf(z)
     but was
-[] (Leaf(y))
+Leaf(y)
     and the equality rule for Node says they are not equal
 
 Additional Info:

@@ -1,11 +1,13 @@
-JObject.Parse("""{"name":"Alice","roles":["admin"]}""")
+JObject.Parse("""{"name":"Alice"}""")
     should be
-{"roles":["guest"],"name":"Alice"}
+{
+  "name": "Alice"
+}
     but was
-{"name":"Alice","roles":["admin"]}
-    difference
-"roles":["guest"] is missing
-"roles":["admin"] is not expected
+{
+  "name": "Alice"
+}
+    but they are different instances, and JObject compares by reference; to compare what they hold, register an equality rule with ShouldlyConfiguration.UseEquality<JToken>
 
 Additional Info:
     Some additional context

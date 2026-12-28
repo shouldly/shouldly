@@ -1,8 +1,10 @@
 Json["arr"]
     should contain
-"WRONG"
+WRONG
     but was actually
-["x"]
+[
+  "x"
+]
 
 Additional Info:
     Some additional context

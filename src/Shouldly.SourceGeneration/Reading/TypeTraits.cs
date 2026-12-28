@@ -54,13 +54,7 @@ internal static class TypeTraits
             or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64
             or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_IntPtr or SpecialType.System_UIntPtr ||
         BasesOf(type).Any(current => current.MetadataFullName() is "System.Delegate" or "System.Reflection.MemberInfo"
-            or "System.Text.Json.JsonElement" or "System.Text.Json.JsonDocument" or "System.Text.Json.Nodes.JsonNode") ||
-        IsNewtonsoftValue(type);
-
-    // A JArray and a JObject are collections. Any other token holds a single value.
-    private static bool IsNewtonsoftValue(ITypeSymbol type) =>
-        BasesOf(type).Any(current => current.MetadataFullName() == "Newtonsoft.Json.Linq.JToken") &&
-        !BasesOf(type).Any(current => current.MetadataFullName() is "Newtonsoft.Json.Linq.JArray" or "Newtonsoft.Json.Linq.JObject");
+            or "System.Text.Json.JsonElement" or "System.Text.Json.JsonDocument" or "System.Text.Json.Nodes.JsonNode");
 
     public static NodeKind KindOf(ITypeSymbol type, bool definesEquality)
     {

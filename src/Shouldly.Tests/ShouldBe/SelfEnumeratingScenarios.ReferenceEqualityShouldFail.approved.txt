@@ -1,0 +1,9 @@
+new Folder("a")
+    should be
+[]
+    but was
+[]
+    but they are different instances, and Folder compares by reference; to compare what they hold, register an equality rule with ShouldlyConfiguration.UseEquality<Folder>
+
+Additional Info:
+    Some additional context

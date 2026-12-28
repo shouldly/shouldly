@@ -77,15 +77,16 @@ sealed class Differences
         var step = usesOwnRules ? EqualityStep.ByRule(Expected, Actual) : null;
         return step is { Kind: not EqualityStepKind.Json }
             ? step
-            : EqualityStep.Structural(Expected, Actual);
+            : EqualityStep.Structural(Expected, Actual, Equality.AskedToCompareItems);
     }
 
     // Whether the check could have walked the two: a string or a JSON value is never walked against a collection
-    // of another kind.
+    // of another kind, nor two values that enumerate their own kind, unless asked to.
     private bool CouldBeWalked =>
         Actual is not null && Expected is not null &&
         !(Actual is string && Expected is string) &&
-        !EqualityStep.AreDifferentKindsOfValue(Expected, Actual);
+        !EqualityStep.AreDifferentKindsOfValue(Expected, Actual) &&
+        (Equality.AskedToCompareItems || !SelfEnumerating.Are(Expected, Actual));
 
     private SequenceDifference? FindInOrder()
     {
@@ -158,6 +159,7 @@ sealed class Differences
             && actual is not null
             && expected is not null
             && !EqualityStep.AreDifferentKindsOfValue(expected, actual)
+            && !SelfEnumerating.Are(expected, actual)
             && !UnorderedCollection.IgnoresOrder(actual, expected)
             && actual is IEnumerable actualItems and not string
             && expected is IEnumerable expectedItems and not string

@@ -1,0 +1,14 @@
+new Section("a", new Section("b"), new Section("c"))
+    should be (ignoring order)
+[c, d]
+    but
+new Section("a", new Section("b"), new Section("c"))
+    is missing
+[d]
+    and
+[c, d]
+    is missing
+[b]
+
+Additional Info:
+    Some additional context

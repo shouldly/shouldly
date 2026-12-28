@@ -254,7 +254,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     private static IReadOnlyList<EquivalencyMemberShape> CreateCollectionMembers(Type type, IReadOnlyList<EquivalencyMemberShape> allMembers)
     {
         var isGrouping = FindGenericInterface(type, typeof(IGrouping<,>)) != null;
-        var addsToFrameworkCollection = DerivesFromFrameworkCollection(type);
+        var addsToFrameworkCollection = FrameworkTypes.DerivesFromFrameworkCollection(type);
         if (!isGrouping && !addsToFrameworkCollection)
             return [];
 
@@ -270,17 +270,6 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
                 isGrouping && member.Name == nameof(IGrouping<int, int>.Key) ||
                 addsToFrameworkCollection && !member.IsDeclaredByFrameworkType && !interfaceMemberNames.Contains(member.Name))
             .ToList<EquivalencyMemberShape>();
-    }
-
-    private static bool DerivesFromFrameworkCollection(Type type)
-    {
-        for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
-        {
-            if (FrameworkTypes.ShipsWithDotNet(baseType) && typeof(IEnumerable).IsAssignableFrom(baseType))
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>
