@@ -1,3 +1,5 @@
+using Shouldly.Internals.Failures;
+
 namespace Shouldly.Equivalency;
 
 internal enum EquivalencyDifferenceKind
@@ -36,6 +38,9 @@ internal enum EquivalencyDifferenceKind
 internal sealed class EquivalencyDifference
 {
     private readonly EquivalencyPath _path;
+    private readonly string? _detail;
+    private readonly bool _explainsValues;
+    private readonly Func<object?, object?>? _show;
 
     public EquivalencyDifference(
         EquivalencyDifferenceKind kind,
@@ -44,28 +49,43 @@ internal sealed class EquivalencyDifference
         object? actual,
         string? detail = null,
         Exception? expectedException = null,
-        Exception? actualException = null)
+        Exception? actualException = null,
+        bool explainsValues = false,
+        Func<object?, object?>? show = null)
     {
         Kind = kind;
         _path = path;
         Expected = expected;
         Actual = actual;
-        Detail = detail;
+        _detail = detail;
+        _explainsValues = explainsValues;
+        _show = show;
         ExpectedException = expectedException;
         ActualException = actualException;
+    }
+
+    /// <summary>
+    /// The same difference, with what <paramref name="show"/> makes of each value in its place: the two that differ, and
+    /// the dictionary keys on the path. Values that are replaced are not explained.
+    /// </summary>
+    public EquivalencyDifference ShowingValuesAs(Func<object?, object?> show)
+    {
+        var (expected, actual) = (show(Expected), show(Actual));
+        var unchanged = ReferenceEquals(expected, Expected) && ReferenceEquals(actual, Actual);
+        return new(Kind, _path, expected, actual, _detail, ExpectedException, ActualException, _explainsValues && unchanged, show);
     }
 
     public EquivalencyDifferenceKind Kind { get; }
 
     /// <summary>Path segments from the root, each annotated with the compared type where known.</summary>
-    public IReadOnlyList<string> PathSegments => _path.ToSegments();
+    public IReadOnlyList<string> PathSegments => _path.ToSegments(_show);
 
     public object? Expected { get; }
 
     public object? Actual { get; }
 
     /// <summary>Kind-specific detail, e.g. the type name a member was missing on.</summary>
-    public string? Detail { get; }
+    public string? Detail => _explainsValues ? ExplanationWording.ExplainLeafOrNull(Actual, Expected) : _detail;
 
     /// <summary>The exception thrown when reading the member on the expected object, if any.</summary>
     public Exception? ExpectedException { get; }

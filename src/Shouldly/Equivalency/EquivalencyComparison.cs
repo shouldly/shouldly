@@ -133,7 +133,7 @@ internal sealed class EquivalencyComparison
             // The path is deliberately left un-annotated with a type: with one side null there
             // is no single compared type to report.
             if (!(actual is null && expected is null))
-                AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
+                AddUnequal(path, expected, actual);
 
             return;
         }
@@ -207,7 +207,7 @@ internal sealed class EquivalencyComparison
             {
                 case EquivalencyNodeKind.Leaf:
                     if (!LeafEquals(actual, expected))
-                        AddDifference(EquivalencyDifferenceKind.ValueMismatch, annotatedPath, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
+                        AddUnequal(annotatedPath, expected, actual);
                     break;
 
                 case EquivalencyNodeKind.Dictionary:
@@ -316,7 +316,21 @@ internal sealed class EquivalencyComparison
             expected: null,
             actual: null,
             TypeDisplayName.Full(stopped.Type)));
+
+        for (var i = 0; i < _differences.Count; i++)
+            _differences[i] = _differences[i].ShowingValuesAs(SafeToWrite);
     }
+
+    /// <summary>
+    /// What a failure shows of a value when the comparison was stopped: a leaf itself, and the type of anything else. A
+    /// value that nests without end can have a <c>ToString</c> that does too, as a record's writes its members.
+    /// </summary>
+    private object? SafeToWrite(object? value) => value switch
+    {
+        null => null,
+        List<object?> items => items.ConvertAll(item => item is List<object?> ? item.GetType() : SafeToWrite(item)),
+        _ => _shapes.GetShape(value.GetType())?.Kind == EquivalencyNodeKind.Leaf ? value : value.GetType()
+    };
 
     /// <summary>Ends a comparison that is running out of stack.</summary>
     private sealed class NestedTooDeeplyException(EquivalencyPath path, Type type) : Exception
@@ -410,7 +424,7 @@ internal sealed class EquivalencyComparison
         // them is a collection: an empty string is not an empty dictionary.
         if (actual is string || actualShape?.Kind == EquivalencyNodeKind.Leaf)
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
+            AddUnequal(path, expected, actual);
             return;
         }
 
@@ -450,7 +464,7 @@ internal sealed class EquivalencyComparison
     {
         if (!TryGetActualElements(actual, actualShape, out var actualElements))
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
+            AddUnequal(path, expected, actual);
             return;
         }
 
@@ -509,7 +523,7 @@ internal sealed class EquivalencyComparison
     {
         if (!TryGetActualElements(actual, actualShape, out var actualElements))
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, ExplanationWording.ExplainLeafOrNull(actual, expected));
+            AddUnequal(path, expected, actual);
             return;
         }
 
@@ -627,7 +641,7 @@ internal sealed class EquivalencyComparison
             }
 
             matchedActual[matchIndex] = true;
-            CompareNodes(actualEntries[matchIndex].Value, expectedEntries[i].Value, valueTypes, path.Append($"[{expectedEntries[i].Key.ToStringAwesomely()}]"));
+            CompareNodes(actualEntries[matchIndex].Value, expectedEntries[i].Value, valueTypes, path.AppendKey(expectedEntries[i].Key));
         }
 
         var unexpectedKeys = new List<object?>();
@@ -891,6 +905,14 @@ internal sealed class EquivalencyComparison
 
     private void AddDifference(EquivalencyDifferenceKind kind, EquivalencyPath path, object? expected, object? actual, string? detail = null) =>
         _differences.Add(new(kind, path, expected, actual, detail));
+
+    /// <summary>
+    /// Adds two values compared as leaves, or with one null, whose failure says why they are unequal when they read the
+    /// same. That is worked out for the failure, not here: it writes the values out, which may take more stack than
+    /// there is.
+    /// </summary>
+    private void AddUnequal(EquivalencyPath path, object? expected, object? actual) =>
+        _differences.Add(new(EquivalencyDifferenceKind.ValueMismatch, path, expected, actual, explainsValues: true));
 
     /// <summary>
     /// The type a path names a node by: the type it was compared as, unless that is one of .NET's own internal

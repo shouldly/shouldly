@@ -94,6 +94,37 @@ public class DeepNestingScenario
         ShouldSayItStopped(message, nameof(EndlessRecord));
     }
 
+    [Fact]
+    public void DictionaryKeyThatCannotBeWrittenOutIsCompared() =>
+        new Dictionary<EndlessRecord, int> { [new(1)] = 1 }.ShouldBeEquivalentTo(new Dictionary<EndlessRecord, int> { [new(1)] = 1 });
+
+    // Nor can it show such a value in a difference found before the comparison was stopped.
+    [Fact]
+    public void DifferencesFoundBeforeStoppingDoNotWriteTheirValuesOut()
+    {
+        ShouldNameTheRecord(FailureOf(() => new Faulty(throws: true).ShouldBeEquivalentTo(new Faulty(throws: false))));
+        ShouldNameTheRecord(FailureOf(() => new Faulty(throws: false).ShouldBeEquivalentTo(new Faulty(throws: true))));
+        ShouldNameTheRecord(FailureOf(() =>
+            new Holder { Record = null }.ShouldBeEquivalentTo(new Holder { Record = new(1) })));
+        ShouldNameTheRecord(FailureOf(() =>
+            new Holder { Keys = { [new EndlessRecord(1)] = 1 } }.ShouldBeEquivalentTo(
+                new Holder(),
+                new EquivalencyOptions().UseOwnEquality<EndlessRecord>())));
+
+        ShouldNameTheRecord(FailureOf(() =>
+            new Holder { Keys = { [new EndlessRecord(1)] = 1 } }.ShouldBeEquivalentTo(
+                new Holder { Keys = { [new EndlessRecord(1)] = 2 } })));
+
+        // A leaf is still shown.
+        FailureOf(() => new Holder { Name = "one" }.ShouldBeEquivalentTo(new Holder { Name = "two" })).ShouldContain("\"two\"");
+
+        static void ShouldNameTheRecord(string message)
+        {
+            message.ShouldContain("found 2 differences");
+            ShouldSayItStopped(message, nameof(EndlessRecord));
+        }
+    }
+
     // An element of a set or a dictionary is tried against the others by a comparison of its own.
     [Fact]
     public void ReachingTheEndOfTheStackInsideAnUnorderedCollectionFails()
@@ -238,6 +269,20 @@ public class DeepNestingScenario
     public readonly record struct EndlessRecord(int N)
     {
         public EndlessRecord Next => new(N + 1);
+    }
+
+    public class Faulty(bool throws)
+    {
+        public EndlessRecord Record => throws ? throw new InvalidOperationException("no record") : new(1);
+        public Endless Next => new(1);
+    }
+
+    public class Holder
+    {
+        public string? Name { get; set; }
+        public EndlessRecord? Record { get; set; }
+        public Dictionary<object, int> Keys { get; } = [];
+        public Endless Next => new(1);
     }
 
     public class LinkedNode
