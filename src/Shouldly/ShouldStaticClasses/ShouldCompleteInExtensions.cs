@@ -57,7 +57,8 @@ public static partial class Should
         // Drop the sync context so continuations will not post to it, causing a deadlock
         using (Utils.WithSynchronizationContext(null))
         {
-            CompleteInInternal(actual(), timeout, customMessage, "Task", actualExpression);
+            var task = actual() ?? throw Fail.CompleteIn.WithNullTaskFromDelegate(timeout).ForDelegate(customMessage, actualExpression.NormalizeDelegateExpression());
+            CompleteInInternal(task, timeout, customMessage, "Task", actualExpression);
         }
     }
 
@@ -77,7 +78,7 @@ public static partial class Should
         // Drop the sync context so continuations will not post to it, causing a deadlock
         using (Utils.WithSynchronizationContext(null))
         {
-            var task = actual();
+            var task = actual() ?? throw Fail.CompleteIn.WithNullTaskFromDelegate(timeout).ForDelegate(customMessage, actualExpression.NormalizeDelegateExpression());
             CompleteInInternal(task, timeout, customMessage, "Task", actualExpression);
             return task.Result;
         }
@@ -114,9 +115,12 @@ public static partial class Should
         return actual.Result;
     }
 
-    private static void CompleteInInternal(Task actual, TimeSpan timeout, string? customMessage, string what, string? actualExpression = null)
+    private static void CompleteInInternal(Task? actual, TimeSpan timeout, string? customMessage, string what, string? actualExpression = null)
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
+        if (actual is null)
+            throw Fail.CompleteIn.WithNoTask(timeout).ForDelegate(customMessage, actualExpression);
+
         try
         {
             actual.TimeoutAfter(timeout).Wait();
