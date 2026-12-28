@@ -322,7 +322,7 @@ internal sealed class EquivalencyComparison
     }
 
     /// <summary>
-    /// What a failure shows of a value when the comparison was stopped: a leaf itself, and the type of anything else. A
+    /// What is shown of a value when a comparison was stopped, or has no shape: a leaf itself, or else its type. A
     /// value that nests without end can have a <c>ToString</c> that does too, as a record's writes its members.
     /// </summary>
     private object? SafeToWrite(object? value) => value switch
@@ -901,7 +901,7 @@ internal sealed class EquivalencyComparison
         _shapes.GetShape(value.GetType(), declaredType)
         ?? throw EquivalencyShapes.NoShapeFor(
             value.GetType(),
-            path.Length == 0 ? "" : $" (at {string.Join(" > ", path.ToSegments()).Trim()})");
+            path.Length == 0 ? "" : $" (at {string.Join(" > ", path.ToSegments(SafeToWrite)).Trim()})");
 
     private void AddDifference(EquivalencyDifferenceKind kind, EquivalencyPath path, object? expected, object? actual, string? detail = null) =>
         _differences.Add(new(kind, path, expected, actual, detail));
