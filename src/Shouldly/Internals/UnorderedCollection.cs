@@ -387,6 +387,11 @@ static class UnorderedCollection
     /// </summary>
     public static Kind KindOf(object value) => TraitsOf(value).Kind;
 
+    /// <summary>Whether both values are dictionaries. A captured sequence is judged by the sequence it captured.</summary>
+    public static bool AreBothDictionaries(object one, object other) =>
+        KindOf(CapturedSequence.Original(one)) == Kind.Dictionary &&
+        KindOf(CapturedSequence.Original(other)) == Kind.Dictionary;
+
     private static Traits TraitsOf(object value) =>
         value is string ? default : TraitsByType.GetOrAdd(value.GetType(), static type => TraitsOfType(type));
 

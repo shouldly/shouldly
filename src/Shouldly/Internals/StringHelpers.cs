@@ -55,7 +55,7 @@ static class StringHelpers
             (_collectionsBeingFormatted ??= []).Add(original);
             try
             {
-                inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
+                inspect = "[" + string.Join(", ", FormatItemsCapped(DictionaryEntries.Of(enumerable))) + "]";
             }
             finally
             {

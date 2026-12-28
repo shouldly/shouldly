@@ -72,13 +72,14 @@ abstract class Equality
             : Equality<object?>.Default.Equal(actual, expected);
 
     /// <summary>
-    /// The items of <paramref name="value"/> as this compares them, or null when it isn't a sequence: read through the
-    /// <see cref="IEnumerable{T}"/> of the elements it compares, when it compares sequences. A collection can implement
+    /// The items of <paramref name="value"/> as this compares them with those of <paramref name="other"/>, or null when it
+    /// isn't a sequence: read through the <see cref="IEnumerable{T}"/> of the elements it compares, when it compares
+    /// sequences, and otherwise as Shouldly's own rules read them (see <see cref="EqualityStep.ItemsOf"/>). A collection can implement
     /// more than one, and its non-generic <see cref="IEnumerable"/> may enumerate another, as a dictionary that
     /// enumerates its values does (issue #1537).
     /// </summary>
-    public IEnumerable? ItemsOf(object value) =>
-        Elements?.TypedItemsOf(value) ?? (value.TryGetEnumerable(out var items) ? items : null);
+    public IEnumerable? ItemsOf(object value, object other) =>
+        Elements?.TypedItemsOf(value) ?? EqualityStep.ItemsOf(value, other);
 
     /// <summary>
     /// The items of <paramref name="value"/> when it is a sequence of the type this compares, and otherwise null.

@@ -52,6 +52,105 @@ public class MultipleEnumerableScenario
             .ShouldBe(["2 is missing", "1 is not expected"]);
     }
 
+    // Compared as the type itself, as an object or inside another collection, so no IEnumerable<T> was chosen.
+    [Fact]
+    public void DictionariesThatEnumerateTheirValuesAreComparedByKey()
+    {
+        var actual = new ValueEnumeratingDictionary<int> { ["a"] = 1, ["b"] = 2 };
+        var same = new ValueEnumeratingDictionary<int> { ["b"] = 2, ["a"] = 1 };
+        var otherKeys = new ValueEnumeratingDictionary<int> { ["a"] = 1, ["c"] = 2 };
+
+        actual.ShouldBe(same);
+        actual.ShouldNotBe(otherKeys);
+        ((object)actual).ShouldBe(same);
+        ((object)actual).ShouldNotBe(otherKeys);
+        new[] { actual }.ShouldBe([same]);
+        new[] { actual }.ShouldNotBe([otherKeys]);
+    }
+
+    [Fact]
+    public void ADictionaryThatEnumeratesItsValuesEqualsAnyOtherKindOfDictionaryWithItsEntries()
+    {
+        object actual = new ValueEnumeratingDictionary<int> { ["a"] = 1, ["b"] = 2 };
+
+        actual.ShouldBe(new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 }.ShouldBe<object>(actual);
+        actual.ShouldBe(new Hashtable { ["b"] = 2, ["a"] = 1 });
+        actual.ShouldNotBe(new Dictionary<string, int> { ["b"] = 2, ["c"] = 1 });
+    }
+
+    [Fact]
+    public void ADictionaryThatEnumeratesItsValuesAndKeepsAnOrderIsComparedByKeyInOrder()
+    {
+        var actual = new OrderedValueEnumeratingDictionary { ["a"] = 1, ["b"] = 1 };
+
+        actual.ShouldBe(new OrderedValueEnumeratingDictionary { ["a"] = 1, ["b"] = 1 });
+        actual.ShouldNotBe(new OrderedValueEnumeratingDictionary { ["b"] = 1, ["a"] = 1 });
+
+        DifferenceIn(() => actual.ShouldBe(new OrderedValueEnumeratingDictionary { ["a"] = 1, ["c"] = 1 }))
+            .ShouldBe(["""[["a" => 1], *["b" => 1]*]"""]);
+    }
+
+    [Fact]
+    public void ADictionaryThatEnumeratesItsValuesIsShownByItsEntries()
+    {
+        var actual = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+        var expected = new ValueEnumeratingDictionary<int> { ["b"] = 1 };
+
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected))
+            .Message.ShouldBe(
+                """
+                actual
+                    should be
+                [["b" => 1]]
+                    but was
+                [["a" => 1]]
+                    difference
+                ["b"] is missing
+                ["a"] is not expected
+                """,
+                StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
+    public void ADictionaryThatEnumeratesItsValuesNestedInAListIsShownByItsEntries()
+    {
+        var actual = new[] { new ValueEnumeratingDictionary<int> { ["a"] = 1 } };
+
+        DifferenceIn(() => actual.ShouldBe([new() { ["b"] = 1 }]))
+            .ShouldBe(["""[*[["a" => 1]]*]"""]);
+    }
+
+    [Fact]
+    public void ACustomAssertionShowsADictionaryThatEnumeratesItsValuesByItsEntries()
+    {
+        var actual = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+        var expected = new ValueEnumeratingDictionary<int> { ["b"] = 1 };
+
+        var message = ShouldAssertException.For(actual, null, "actual", "ShouldMatchStock").Expected(expected).Message;
+
+        message.ShouldContain("""[["a" => 1]]""");
+        message.ShouldContain("""[["b" => 1]]""");
+    }
+
+    // As in ShouldBeEquivalentTo, a dictionary is read as it enumerates itself against anything but a dictionary.
+    [Fact]
+    public void ADictionaryThatEnumeratesItsValuesEqualsAListOfThem()
+    {
+        var actual = new ValueEnumeratingDictionary<int> { ["a"] = 1, ["b"] = 2 };
+
+        actual.ShouldBe([2, 1]);
+        ((object)actual).ShouldBe(new[] { 2, 1 });
+        actual.ShouldBeEquivalentTo(new[] { 2, 1 });
+    }
+
+    [Fact]
+    public void ADictionaryDerivedFromOneThatEnumeratesItsEntriesIsComparedByKey()
+    {
+        new ValueEnumeratingSubclass { ["a"] = 1 }.ShouldBe(new ValueEnumeratingSubclass { ["a"] = 1 });
+        new ValueEnumeratingSubclass { ["a"] = 1 }.ShouldNotBe(new ValueEnumeratingSubclass { ["b"] = 1 });
+    }
+
     [Fact]
     public void ASequenceOfTwoTypesFailsInOrder()
     {
@@ -100,5 +199,34 @@ public class MultipleEnumerableScenario
         IEnumerator<string> IEnumerable<string>.GetEnumerator() => Names.GetEnumerator();
         IEnumerator<int> IEnumerable<int>.GetEnumerator() => numbers.AsEnumerable().GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => numbers.GetEnumerator();
+    }
+
+    /// <summary>A dictionary of .NET's own given another enumerator, which its non-generic one agrees with.</summary>
+    private sealed class ValueEnumeratingSubclass : Dictionary<string, int>, IEnumerable<int>
+    {
+        IEnumerator<int> IEnumerable<int>.GetEnumerator() => Values.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => Values.GetEnumerator();
+    }
+
+    /// <summary>A dictionary that keeps an order, as an <c>IReadOnlyList&lt;T&gt;</c> of its values.</summary>
+    private sealed class OrderedValueEnumeratingDictionary : IReadOnlyDictionary<string, int>, IReadOnlyList<int>
+    {
+        private readonly List<KeyValuePair<string, int>> _entries = [];
+
+        public int this[string key]
+        {
+            get => _entries.Single(entry => entry.Key == key).Value;
+            set => _entries.Add(new(key, value));
+        }
+
+        public int this[int index] => _entries[index].Value;
+        public IEnumerable<string> Keys => _entries.Select(entry => entry.Key);
+        public IEnumerable<int> Values => _entries.Select(entry => entry.Value);
+        public int Count => _entries.Count;
+        public bool ContainsKey(string key) => Keys.Contains(key);
+        public bool TryGetValue(string key, out int value) => throw new NotSupportedException();
+        public IEnumerator<int> GetEnumerator() => Values.GetEnumerator();
+        IEnumerator<KeyValuePair<string, int>> IEnumerable<KeyValuePair<string, int>>.GetEnumerator() => _entries.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

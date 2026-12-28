@@ -62,7 +62,7 @@ static class CapturedSequence
     /// </summary>
     public static object? Lazily(object? value) =>
         value is IEnumerable sequence and not (string or ICollection or ICapturedSequence) && !NullEquivalence.IsNull(value)
-            ? new LazyCapture<object?>(sequence.Cast<object?>(), value)
+            ? new LazyCapture<object?>(DictionaryEntries.Of(sequence).Cast<object?>(), value)
             : value;
 
     /// <summary>
@@ -144,7 +144,7 @@ static class CapturedSequence
             Original = CapturedSequence.Original(sequence);
 
             // One item more than a message shows is read, which is how the message knows to end with the "..." marker.
-            _items = sequence.ReadForMessage(out _);
+            _items = DictionaryEntries.Of(sequence).ReadForMessage(out _);
         }
 
         public object Original { get; }
