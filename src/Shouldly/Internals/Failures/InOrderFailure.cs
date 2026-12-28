@@ -22,6 +22,6 @@ sealed class InOrderFailure([CallerMemberName] string name = "") : Failure(name,
                {sentence.Subject}
                    should be in {direction.ToString().ToLower()} order but was not.
                    The first out-of-order item was found at index {outOfOrderIndex}:
-               {outOfOrderItem}
+               {outOfOrderItem.ToStringAwesomely()}
                """;
 }

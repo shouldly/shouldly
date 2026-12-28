@@ -65,6 +65,20 @@ public class NumbersInMessagesScenarios
     }
 
     [Fact]
+    [UseCulture("de-DE")]
+    public void TheEndsOfARangeReadAsInCSharp() =>
+        MessageOf(() => 1.5d.ShouldBeInRange(1.6d, 1.7d)).ShouldContain("{ from = 1.6d, to = 1.7d }");
+
+    [Fact]
+    [UseCulture("de-DE")]
+    public void AnOutOfOrderItemReadsAsInCSharp()
+    {
+        var numbers = new[] { 1.5d, 1.4d };
+
+        MessageOf(() => numbers.ShouldBeInOrder()).ShouldEndWith("1.4d");
+    }
+
+    [Fact]
     [UseCulture("sv-SE")]
     public void NumbersThatReadTheSameAreStillExplained()
     {

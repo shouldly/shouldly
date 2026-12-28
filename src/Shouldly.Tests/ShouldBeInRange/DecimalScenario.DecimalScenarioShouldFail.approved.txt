@@ -1,6 +1,6 @@
 val
     should be in range
-{ from = 1.6, to = 1.7 }
+{ from = 1.6m, to = 1.7m }
     but was
 1.5m
 
