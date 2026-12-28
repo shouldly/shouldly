@@ -19,6 +19,7 @@ public class ClosedShapeProviderTests
         new ComplexShape<MeasuredLength>(
             new Member<MeasuredLength, double>("Value", length => length.Value),
             new Member<MeasuredLength, string>("Unit", length => length.Unit)),
+        new ComplexShape<NothingToCompare>(),
         new ComplexShape<Shape>(new Member<Shape, string?>("Label", shape => shape.Label)),
         new ComplexShape<Circle>(
             new Member<Circle, string?>("Label", circle => circle.Label),
@@ -104,6 +105,71 @@ public class ClosedShapeProviderTests
         exception.Message.ShouldContain("Main");
     }
 
+    // A mock's type is made at run time, so it can never have a shape, but a test often has the same mock on both
+    // sides (#1539). Nothing in the closed provider knows a Square.
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void ComparesAnObjectWithItselfWithoutAShape(string provider)
+    {
+        var square = new Square { Label = "s", Side = 1 };
+        var other = new Square { Label = "o", Side = 2 };
+
+        Compare(provider, square, square);
+        Compare(provider, new Drawing { Main = square }, new Drawing { Main = square });
+        Compare(provider, new Drawing { Shapes = new List<Shape> { square, other } }, new Drawing { Shapes = new List<Shape> { square, other } });
+    }
+
+    // Finding each item's partner mustn't need a shape either, whatever order the items are in.
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void PairsTheSameInstancesInAnyOrderWithoutAShape(string provider)
+    {
+        var square = new Square { Label = "s", Side = 1 };
+        var other = new Square { Label = "o", Side = 2 };
+        var ignoreOrder = new EquivalencyOptions { IgnoreOrder = true };
+
+        Compare(provider,
+            new Drawing { Shapes = new List<Shape> { square, other, square } },
+            new Drawing { Shapes = new List<Shape> { other, square, square } },
+            ignoreOrder);
+
+        // Items that do have a shape are still matched by it, among those that are left.
+        Compare(provider,
+            new Drawing { Shapes = new List<Shape> { square, new Circle { Label = "c", Radius = 1 }, other } },
+            new Drawing { Shapes = new List<Shape> { new Circle { Label = "c", Radius = 1 }, other, square } },
+            ignoreOrder);
+    }
+
+    // An equality rule decides before anything else does, even for one object.
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void AsksAnEqualityRuleAboutAnObjectComparedWithItself(string provider)
+    {
+        var square = new Square { Label = "s", Side = 1 };
+        var neverEqual = new EquivalencyOptions { IgnoreOrder = true }.UseEquality<Square>((_, _) => false);
+
+        Should.Throw<ShouldAssertException>(() => Compare(provider, square, square, neverEqual))
+            .Message.ShouldContain("the equality rule for Square says they are not equal");
+        Should.Throw<ShouldAssertException>(() => Compare(provider,
+            new Drawing { Shapes = new List<Shape> { square } },
+            new Drawing { Shapes = new List<Shape> { square } },
+            neverEqual));
+    }
+
+    // Whether two values share a box is an accident of how they got here, so it mustn't change the outcome.
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void ComparesABoxedValueWithItselfAsItWouldACopy(string provider)
+    {
+        object nothingToCompare = new NothingToCompare();
+        Should.Throw<ShouldAssertException>(() => Compare(provider, nothingToCompare, new NothingToCompare()));
+        Should.Throw<ShouldAssertException>(() => Compare(provider, nothingToCompare, nothingToCompare));
+
+        object nan = double.NaN;
+        Compare(provider, nan, double.NaN);
+        Compare(provider, nan, nan);
+    }
+
     // An equality rule is a delegate looked up by the values' types, so it needs no shape: not for the type it
     // covers (Node's, registered in ModuleInitializer), which the closed provider has never heard of.
     [Theory]
@@ -184,6 +250,8 @@ public class ClosedShapeProviderTests
     {
         public double Side { get; set; }
     }
+
+    private struct NothingToCompare;
 
     private class Drawing
     {

@@ -125,12 +125,17 @@ internal sealed class EquivalencyComparison
             return;
         }
 
+        // An object is equivalent to itself, which needs no shape to know: a mock's type, made at run time, can't have
+        // one. A boxed value is still compared, as whether two values share a box shouldn't change the outcome.
+        if (ReferenceEquals(actual, expected) && actual is not ValueType)
+            return;
+
         // The expected value's own type decides how the node is compared and which members are selected, so a
         // member or element declared as a base type or an interface is compared by all that the value has.
         var shape = ShapeOf(expected, declared.Expected, path);
         var annotatedPath = AnnotateWithType(path, TypeToName(shape.Type, declared.Expected));
 
-        // Cycle / identity guard for composite reference nodes. Leaves compare by value and cannot
+        // Cycle guard for composite reference nodes. Leaves compare by value and cannot
         // form cycles; value types are copied and cannot participate in reference-identity cycles.
         // Tracking every composite kind here means a cycle that closes through a
         // collection, dictionary or set terminates instead of recursing until StackOverflow.
@@ -138,9 +143,6 @@ internal sealed class EquivalencyComparison
         VisitedPair pair = default;
         if (tracked)
         {
-            if (ReferenceEquals(actual, expected))
-                return;
-
             pair = new(actual, expected);
 
             // An in-progress ancestor pair reappearing is a cycle: treat it as equivalent (already
@@ -380,8 +382,8 @@ internal sealed class EquivalencyComparison
         // matching, so a complete pairing is found whenever one exists. A greedy first-match can
         // otherwise orphan an expected element whose only equivalent partner was already claimed.
         var matchOfExpected = MatchByEquivalence(
-            expectedList.Count,
-            actualList.Count,
+            expectedList,
+            actualList,
             (e, a) => IsEquivalent(actualList[a], expectedList[e], elementType));
 
         for (var i = 0; i < expectedList.Count; i++)
@@ -444,8 +446,8 @@ internal sealed class EquivalencyComparison
         bool KeysMatch(int e, int a) => IsEquivalent(actualEntries[a].Key, expectedEntries[e].Key, keyTypes);
 
         var matchOfExpected = MatchByEquivalence(
-            expectedEntries.Count,
-            actualEntries.Count,
+            expectedEntries.Select(entry => entry.Key).ToList(),
+            actualEntries.Select(entry => entry.Key).ToList(),
             (e, a) => KeysMatch(e, a) && IsEquivalent(actualEntries[a].Value, expectedEntries[e].Value, valueTypes));
 
         var matchedActual = new bool[actualEntries.Count];
@@ -460,8 +462,8 @@ internal sealed class EquivalencyComparison
         {
             var unmatchedActual = Enumerable.Range(0, actualEntries.Count).Where(a => !matchedActual[a]).ToList();
             var keyOnlyMatch = MatchByEquivalence(
-                unmatchedExpected.Count,
-                unmatchedActual.Count,
+                unmatchedExpected.Select(e => expectedEntries[e].Key).ToList(),
+                unmatchedActual.Select(a => actualEntries[a].Key).ToList(),
                 (e, a) => KeysMatch(unmatchedExpected[e], unmatchedActual[a]));
 
             for (var i = 0; i < unmatchedExpected.Count; i++)
@@ -513,15 +515,20 @@ internal sealed class EquivalencyComparison
     /// actual element a. Returns an array indexed by expected element giving its matched actual
     /// index, or -1 when it cannot be matched.
     ///
-    /// A greedy first pass resolves the common case (everything matches, or a genuine mismatch)
+    /// An object found on both sides is paired with itself before anything else is compared, as comparing it with
+    /// another object may need a shape it doesn't have.
+    ///
+    /// A greedy pass over the rest resolves the common case (everything matches, or a genuine mismatch)
     /// without a full N*N equivalence matrix; only the expected elements it leaves unmatched fall
     /// back to augmenting-path search, which can reshuffle earlier assignments to free a partner.
     /// Equivalence results are memoized, so no element pair is ever compared twice. This keeps the
     /// order-insensitive path close to greedy cost on normal inputs while still finding a complete
     /// matching whenever one exists.
     /// </summary>
-    private static int[] MatchByEquivalence(int expectedCount, int actualCount, Func<int, int, bool> equivalent)
+    private static int[] MatchByEquivalence(List<object?> expected, List<object?> actual, Func<int, int, bool> equivalent)
     {
+        var expectedCount = expected.Count;
+        var actualCount = actual.Count;
         var cache = new Dictionary<long, bool>();
         bool CanMatch(int expectedIndex, int actualIndex)
         {
@@ -539,10 +546,31 @@ internal sealed class EquivalencyComparison
         for (var actualIndex = 0; actualIndex < actualCount; actualIndex++)
             matchOfActual[actualIndex] = -1;
 
-        // Greedy warm-start: each expected element claims the first still-free equivalent actual.
+        // An equality rule can say that an object isn't equal to itself, so the pair is still compared.
+        var matchedWithItself = new bool[expectedCount];
+        for (var expectedIndex = 0; expectedIndex < expectedCount; expectedIndex++)
+        {
+            if (expected[expectedIndex] is not { } item || item is ValueType)
+                continue;
+
+            for (var actualIndex = 0; actualIndex < actualCount; actualIndex++)
+            {
+                if (ReferenceEquals(item, actual[actualIndex]) && matchOfActual[actualIndex] < 0 && CanMatch(expectedIndex, actualIndex))
+                {
+                    matchOfActual[actualIndex] = expectedIndex;
+                    matchedWithItself[expectedIndex] = true;
+                    break;
+                }
+            }
+        }
+
+        // Greedy warm-start: each other expected element claims the first still-free equivalent actual.
         List<int>? unmatchedGreedily = null;
         for (var expectedIndex = 0; expectedIndex < expectedCount; expectedIndex++)
         {
+            if (matchedWithItself[expectedIndex])
+                continue;
+
             var matched = false;
             for (var actualIndex = 0; actualIndex < actualCount; actualIndex++)
             {
