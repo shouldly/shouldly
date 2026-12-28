@@ -160,6 +160,7 @@ public class ShapeReaderTests
     [InlineData("System.Int32")]
     [InlineData("System.DayOfWeek")]
     [InlineData("System.Text.StringBuilder")]
+    [InlineData("Microsoft.Win32.SafeHandles.SafeWaitHandle")]
     [InlineData("System.IDisposable")]
     public void NeedsNoShapeForWhatShouldlyKnowsOrNoValueIsOf(string type)
     {

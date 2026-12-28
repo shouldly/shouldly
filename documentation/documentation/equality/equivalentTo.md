@@ -97,7 +97,7 @@ A type with no public members that defines its own equality (`IEquatable<T>` or 
 
 ## Types to watch out for
 
-- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter` or `HttpContent` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
+- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter`, `HttpContent`, `SafeHandle` or `CriticalHandle` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
 - **Types that hide state behind methods:** only public properties and fields are compared, so any other type whose state is exposed through methods can pass with different values. Kafka's `Header` is one: its value comes from `GetValueBytes()`.
 - **Dates:** two `DateTimeOffset` values for the same instant with different offsets are equivalent, and `DateTime.Kind` is ignored, as in `ShouldBe`.
 - **Exceptions:** a thrown exception doesn't match a newly constructed one, because `TargetSite`, `Source` and `StackTrace` differ. Compare the members that matter, `exception.ShouldBeEquivalentTo(new { Message = "Not found" })`, or add those three to `MembersToIgnore`.

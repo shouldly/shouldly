@@ -32,7 +32,7 @@ internal static class FrameworkTypes
 
     /// <summary>
     /// Framework types whose primary state is held behind indexers or methods rather than public properties, so
-    /// member-wise comparison would compare only metadata (Capacity, Length, Options, Headers) and silently pass
+    /// member-wise comparison would compare only metadata (Capacity, Length, Options, Headers, IsClosed) and silently pass
     /// on differing contents, or throw on unsupported properties (such as Stream timeouts).
     /// </summary>
     public static bool IsOpaque(Type type)
@@ -41,7 +41,9 @@ internal static class FrameworkTypes
             || typeof(Regex).IsAssignableFrom(type)
             || typeof(TextWriter).IsAssignableFrom(type)
             || typeof(TextReader).IsAssignableFrom(type)
-            || typeof(Stream).IsAssignableFrom(type))
+            || typeof(Stream).IsAssignableFrom(type)
+            || typeof(SafeHandle).IsAssignableFrom(type)
+            || typeof(CriticalHandle).IsAssignableFrom(type))
             return true;
 
         // Matched by base-type name so Shouldly doesn't pull in System.Net.Http when the caller doesn't use it.
