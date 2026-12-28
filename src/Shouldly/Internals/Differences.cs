@@ -92,7 +92,7 @@ sealed class Differences
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) ||
             !CouldBeWalked ||
             !EqualityStep.HaveSameArrayShape(Expected, Actual) ||
-            !Actual.TryGetEnumerable(out var actualItems) || !Expected.TryGetEnumerable(out var expectedItems) ||
+            Equality.ItemsOf(Actual) is not { } actualItems || Equality.ItemsOf(Expected) is not { } expectedItems ||
             UnorderedCollection.IgnoresOrder(Actual, Expected))
             return null;
 
@@ -223,16 +223,16 @@ sealed class Differences
     // from the sequence behind it, which may be readable only once and was read by the assertion already. It is read
     // no further than a message shows, as it may never end. False when that isn't all of it, so that what the two
     // sides don't share can't be told.
-    private static bool TryReadWhole(object value, out List<object?> items)
+    private bool TryReadWhole(object value, out List<object?> items)
     {
         var original = CapturedSequence.Original(value);
         if (original is ICollection || UnorderedCollection.KindOf(original) != UnorderedCollection.Kind.None)
         {
-            items = [.. ((IEnumerable)original).Cast<object?>()];
+            items = [.. Equality.ItemsOf(original)!.Cast<object?>()];
             return true;
         }
 
-        items = ((IEnumerable)value).ReadForMessage(out var cutShort);
+        items = Equality.ItemsOf(value)!.ReadForMessage(out var cutShort);
         return !cutShort;
     }
 
@@ -247,13 +247,13 @@ sealed class Differences
 
     private UnpairedItems? FindUnpaired()
     {
-        if (Expected is not IEnumerable expectedEnumerable || Actual is not IEnumerable actualEnumerable)
+        if (Expected is not IEnumerable || Actual is not IEnumerable)
             return null;
 
         // Read only as far as a message can show, so an infinite sequence can't hang it. A side that was cut short
         // may still hold matches for the other side's items further on.
-        var expected = expectedEnumerable.ReadForMessage(out var expectedCutShort);
-        var actual = actualEnumerable.ReadForMessage(out var actualCutShort);
+        var expected = Equality.ItemsOf(Expected)!.ReadForMessage(out var expectedCutShort);
+        var actual = Equality.ItemsOf(Actual)!.ReadForMessage(out var actualCutShort);
 
         // Occurrences are matched one for one, as the check matches them, so a difference in how many times an item
         // occurs is reported rather than hidden by an earlier match.

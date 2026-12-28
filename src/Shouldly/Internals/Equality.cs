@@ -72,6 +72,20 @@ abstract class Equality
             : Equality<object?>.Default.Equal(actual, expected);
 
     /// <summary>
+    /// The items of <paramref name="value"/> as this compares them, or null when it isn't a sequence: read through the
+    /// <see cref="IEnumerable{T}"/> of the elements it compares, when it compares sequences. A collection can implement
+    /// more than one, and its non-generic <see cref="IEnumerable"/> may enumerate another, as a dictionary that
+    /// enumerates its values does (issue #1537).
+    /// </summary>
+    public IEnumerable? ItemsOf(object value) =>
+        Elements?.TypedItemsOf(value) ?? (value.TryGetEnumerable(out var items) ? items : null);
+
+    /// <summary>
+    /// The items of <paramref name="value"/> when it is a sequence of the type this compares, and otherwise null.
+    /// </summary>
+    private protected abstract IEnumerable? TypedItemsOf(object value);
+
+    /// <summary>
     /// What tells <paramref name="actual"/> apart from <paramref name="expected"/> as this compares them, for the
     /// failure message of a check that found them unequal, or equal when they shouldn't have been.
     /// </summary>
@@ -433,4 +447,8 @@ sealed class Equality<T> : Equality
     }
 
     public override bool EqualObjects(object? actual, object? expected) => Equal((T?)actual, (T?)expected);
+
+    // Boxed by an iterator of its own: the sequence's own non-generic enumerator may yield other items.
+    private protected override IEnumerable? TypedItemsOf(object value) =>
+        value is IEnumerable<T> items ? items.Select(static item => (object?)item) : null;
 }
