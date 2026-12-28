@@ -132,9 +132,10 @@ public class DeepNestingScenario
         ShouldSayItStopped(
             FailureOf(() => new HashSet<Endless> { new(1) }.ShouldBeEquivalentTo(new HashSet<Endless> { new(1) })),
             nameof(Endless));
-        ShouldSayItStopped(
-            FailureOf(() => new Dictionary<string, Endless> { ["a"] = new(1) }.ShouldBeEquivalentTo(new Dictionary<string, Endless> { ["a"] = new(1) })),
-            nameof(Endless));
+
+        var message = FailureOf(() => new Dictionary<string, Endless> { ["a"] = new(1) }.ShouldBeEquivalentTo(new Dictionary<string, Endless> { ["a"] = new(1) }));
+        ShouldSayItStopped(message, nameof(Endless));
+        message.ShouldContain("[\"a\"]");
     }
 
     [Fact]
