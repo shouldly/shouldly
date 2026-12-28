@@ -494,12 +494,13 @@ internal sealed class EquivalencyComparison
         if (unmatchedExpected.Count > 0)
         {
             var unmatchedActual = Enumerable.Range(0, actualEntries.Count).Where(a => !matchedActual[a]).ToList();
+
+            // The dictionaries are known to differ by now, so keys that can't be compared are only left unpaired, and
+            // never make this null.
             var keyOnlyMatch = MatchByEquivalence(
                 unmatchedExpected.Count,
                 unmatchedActual.Count,
-                (e, a) => KeysMatch(unmatchedExpected[e], unmatchedActual[a]));
-            if (keyOnlyMatch is null)
-                return;
+                (e, a) => KeysMatch(unmatchedExpected[e], unmatchedActual[a]) == true)!;
 
             for (var i = 0; i < unmatchedExpected.Count; i++)
             {

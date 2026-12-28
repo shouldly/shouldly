@@ -169,7 +169,12 @@ public class ClosedShapeProviderTests
         Should.Throw<ShouldAssertException>(() => Compare(provider,
                 new Dictionary<Shape, int> { [square] = 1, [other] = 2 },
                 new Dictionary<Shape, int> { [other] = 4, [square] = 3 }))
-            .Message.ShouldContain("Expected value to be\n4\n    but was\n2");
+            .Message.Replace("\r\n", "\n").ShouldContain("Expected value to be\n4\n    but was\n2");
+
+        // No two of the values are equal, so it doesn't matter whether any of the keys are.
+        Should.Throw<ShouldAssertException>(() => Compare(provider,
+            new Dictionary<Shape, int> { [square] = 1, [other] = 2 },
+            new Dictionary<Shape, int> { [new Square { Side = 3 }] = 3, [new Square { Side = 4 }] = 4 }));
 
         Should.Throw<ShouldAssertException>(() => Compare(provider,
             new Drawing { Shapes = new List<Shape> { square, new Circle { Radius = 1 } } },
