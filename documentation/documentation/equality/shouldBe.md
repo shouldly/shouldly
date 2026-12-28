@@ -446,7 +446,7 @@ To compare a type differently in one assertion, give it a rule of its own with [
 
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Compared element by element, two tokens are equal whenever they have the same shape, so `{"a":1}` equals `{"b":2}`. Register `JToken.DeepEquals` to compare them as JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Without an equality rule, tokens are compared by shape and can pass even when their values differ — both whole objects (`{"a":1}` equals `{"b":2}`) and single values (such as `o["Type"].ShouldBe("x")`). Register `JToken.DeepEquals` to compare them as JSON:
 
 ```csharp
 [ModuleInitializer]
@@ -454,7 +454,7 @@ internal static void Initialize() =>
     ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 ```
 
-[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph. Without the rule it can't compare a `JToken`.
+[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph; without the rule, `JToken` comparisons can likewise pass with different values.
 
 #### System.Text.Json
 
