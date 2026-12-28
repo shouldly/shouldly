@@ -99,6 +99,24 @@ public class ScopedEqualityRuleScenarios
         System.Text.Json.Nodes.JsonNode.Parse("""{"a":1}""")!.ShouldNotBe(System.Text.Json.Nodes.JsonNode.Parse("[1]")!);
     }
 
+    // Nor do Newtonsoft.Json's need one, and one registered for them decides here too.
+    [Fact]
+    public void ARuleForNewtonsoftTokensDecidesBeforeShouldlyComparesThemAsJson()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<Newtonsoft.Json.Linq.JToken>((expected, actual) => expected.Type == actual.Type);
+
+        var actual = Newtonsoft.Json.Linq.JToken.Parse("""{"text":"a","number":1,"list":["a"]}""");
+
+        actual["text"].ShouldBe("b");
+        actual["text"].ShouldNotBe(1);
+        actual["list"]!.ShouldContain((Newtonsoft.Json.Linq.JToken)"b");
+        actual["text"].ShouldBeEquivalentTo((Newtonsoft.Json.Linq.JToken)"b");
+        new { Token = actual["text"] }.ShouldBeEquivalentTo(new { Token = (Newtonsoft.Json.Linq.JToken)"b" });
+        Should.Throw<ShouldAssertException>(() => actual["text"].ShouldBe(1));
+        Should.Throw<ShouldAssertException>(() => actual["text"].ShouldBeEquivalentTo((Newtonsoft.Json.Linq.JToken)1));
+    }
+
     [Fact]
     public void KeyValuePairNeverHandsARuleANullEquivalentValue()
     {

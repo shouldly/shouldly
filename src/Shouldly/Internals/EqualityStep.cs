@@ -55,18 +55,24 @@ readonly struct EqualityStep
     /// Whether only one of the two is a string, or only one is a <c>System.Text.Json</c> value. Each is a single
     /// value, though it can be enumerated, so it is never walked against a collection of another kind: a string isn't
     /// a <c>char[]</c> or an empty dictionary, and an empty <c>JsonArray</c> and an empty <c>JsonObject</c>, which
-    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees.
+    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees. A Newtonsoft.Json token that holds
+    /// a single value is never walked at all, even against another, as it has no items to tell it apart by (see
+    /// <see cref="NewtonsoftJson.AreNeverWalked"/>).
     /// </summary>
     public static bool AreDifferentKindsOfValue(object expected, object actual)
     {
         if (expected is string != actual is string)
             return true;
 
+        expected = CapturedSequence.Original(expected);
+        actual = CapturedSequence.Original(actual);
+
 #if NET8_0_OR_GREATER
-        return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
-#else
-        return false;
+        if (JsonValues.IsJson(expected) != JsonValues.IsJson(actual))
+            return true;
 #endif
+
+        return NewtonsoftJson.AreNeverWalked(expected, actual);
     }
 
     /// <summary>
@@ -139,7 +145,7 @@ enum EqualityStepKind
     /// <summary>An equality rule registered with <see cref="ShouldlyConfiguration.UseEquality{T}(Func{T, T, bool})"/>.</summary>
     Rule,
 
-    /// <summary>Two System.Text.Json values, compared as JSON.</summary>
+    /// <summary>Two System.Text.Json or two Newtonsoft.Json values, compared as JSON.</summary>
     Json,
 
     /// <summary>Two strings, compared ordinally.</summary>

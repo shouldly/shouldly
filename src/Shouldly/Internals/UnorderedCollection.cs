@@ -90,6 +90,11 @@ static class UnorderedCollection
             !EqualityStep.HaveSameArrayShape(originalExpected, originalActual))
             return Kind.None;
 
+        // A JObject can be indexed by position, but its properties have no order. It enumerates them as tokens, not as
+        // key/value pairs, so two of them are matched as items.
+        if (NewtonsoftJson.AreObjects(originalExpected, originalActual))
+            return Kind.Set;
+
         var actualTraits = TraitsOf(originalActual);
         var expectedTraits = TraitsOf(originalExpected);
         var ignoresOrder = (actualTraits.Kind != Kind.None && !actualTraits.KeepsAnOrder) ||

@@ -1,0 +1,11 @@
+JObject.Parse("""{"name":"Alice","roles":["admin"]}""")
+    should be
+{"roles":["guest"],"name":"Alice"}
+    but was
+{"name":"Alice","roles":["admin"]}
+    difference
+"roles":["guest"] is missing
+"roles":["admin"] is not expected
+
+Additional Info:
+    Some additional context

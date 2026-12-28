@@ -1,7 +1,7 @@
 namespace Shouldly.Equivalency;
 
 /// <summary>
-/// What the shape providers know of .NET's own types without reflecting over their members, so that the reflection
+/// What the shape providers know of .NET's own types, and of Newtonsoft.Json's, without reflecting over their members, so that the reflection
 /// provider and the generated shapes agree on it.
 /// </summary>
 internal static class FrameworkTypes
@@ -19,6 +19,10 @@ internal static class FrameworkTypes
         if (Internals.JsonValues.IsJsonType(type))
             return true;
 #endif
+
+        // Nor do a Newtonsoft.Json value's items: it has none.
+        if (Internals.NewtonsoftJson.IsSingleValueType(type))
+            return true;
 
         // User-defined delegate types live in the user's assembly (not System.*), so ShipsWithDotNet doesn't cover them.
         // Walking Target and Method is never what the user wants.

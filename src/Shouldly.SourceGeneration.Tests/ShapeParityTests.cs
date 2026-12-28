@@ -52,7 +52,7 @@ namespace Shouldly.SourceGeneration.Tests
             object[] values =
             [
                 1, 1.5m, "a", 'a', DayOfWeek.Friday, Guid.Empty, DateTime.MinValue, DateOnly.MinValue, TimeSpan.Zero, new Uri("https://a.b"),
-                new Version(1, 2), typeof(int), new Action(() => { }), JsonNode.Parse("[1]")!, new object(), new StringBuilder(), Stream.Null,
+                new Version(1, 2), typeof(int), new Action(() => { }), JsonNode.Parse("[1]")!, new Newtonsoft.Json.Linq.JValue(1), new object(), new StringBuilder(), Stream.Null,
                 new long[1], new long[1, 1], new long[1][], new Queue<long>(), new Stack<long>(), new LinkedList<long>(), new ArrayList(),
                 new HashSet<long>(), new SortedSet<long>(), new Dictionary<long, long>(), new SortedDictionary<long, long>(), new SortedList<long, long>(),
                 new OrderedDictionary<long, long>(), new Hashtable(), new SortedList(), new OrderedDictionary(), new ConcurrentDictionary<long, long>(),

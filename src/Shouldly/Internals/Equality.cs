@@ -162,9 +162,10 @@ abstract class Equality
     /// </summary>
     /// <remarks>
     /// With Shouldly's own rules for the elements, an equality rule that applies to both sequences as whole values
-    /// decides instead, so a type such as <c>JToken</c>, which enumerates its children, isn't compared by shape alone.
+    /// decides instead, as does <c>JToken.DeepEquals</c> for two Newtonsoft.Json tokens, which enumerate their children,
+    /// so they aren't compared by shape alone.
     /// With <paramref name="ignoreOrder"/> the caller has asked for the elements to be matched in any order, which a
-    /// whole-value rule (such as the order-sensitive <c>JToken.DeepEquals</c>) can't honour, so the elements are
+    /// whole-value comparison (such as the order-sensitive <c>JToken.DeepEquals</c>) can't honour, so the elements are
     /// matched instead, each by its rules.
     /// </remarks>
     public static Equality<IEnumerable<T>> OfSequences<T>(Equality<T> elements, bool ignoreOrder = false) =>

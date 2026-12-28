@@ -12,8 +12,14 @@
     <NoWarn>$(NoWarn);CA1861</NoWarn>
     <!-- Every trimming warning on its own, rather than one for each assembly. -->
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- Except Newtonsoft.Json's, which has some of its own whatever uses it: they are made one, and ignored. -->
+    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <IlcArg Include="--singlewarnassembly:Newtonsoft.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="Shouldly" VersionOverride="$(Version)" />
     <PackageReference Include="Shouldly.SourceGeneration" VersionOverride="$(Version)" />
   </ItemGroup>

@@ -43,6 +43,9 @@ static class StringHelpers
             return json;
 #endif
 
+        if (NewtonsoftJson.TextOf(CapturedSequence.Original(value)) is { } token)
+            return token;
+
         if (value.TryGetEnumerable(out var enumerable))
         {
             // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise

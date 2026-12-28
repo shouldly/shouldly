@@ -446,17 +446,23 @@ To compare a type differently in one assertion, give it a rule of its own with [
 
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Without an equality rule, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register `JToken.DeepEquals` to compare them as JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) needs no rule. `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two tokens as JSON with `JToken.DeepEquals`, wherever they sit: on their own, as a member, in a collection. Property order doesn't count, and a failure message shows the JSON:
 
 ```csharp
-[ModuleInitializer]
-internal static void Initialize() =>
-    ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+var order = JObject.Parse("""{"id":1,"tags":["new"]}""");
+
+order["id"].ShouldBe(1);
+order["tags"].ShouldContain((JToken)"new");
+order.ShouldBe(JObject.Parse("""{ "tags": ["new"], "id": 1 }"""));
 ```
 
-[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph; without the rule, `JToken` comparisons can likewise pass with different values.
+`JToken.DeepEquals` compares the type of a value as well, so the number `1` isn't `1.0`, and a date that `JObject.Parse` recognized isn't the string it was read from. To compare the value alone, convert the token: `((string?)order["id"]).ShouldBe("1")`.
 
-To assert on a single value without a rule, convert the token rather than the expected value: `((string?)o["Type"]).ShouldBe("x")`.
+A `JArray` or a `JObject` is also a collection of tokens, and can be compared with another, such as a `List<JToken>`. Any other token is a single value, which never equals a collection.
+
+A rule registered for `JToken` decides instead. A rule for a subtype, such as `JValue`, decides for two values of that type, but not for the ones inside a `JObject` or `JArray`, which is compared whole.
+
+Shouldly doesn't depend on Newtonsoft.Json: it recognizes a token by the name of its type, and calls `DeepEquals` by reflection, which works in a trimmed or NativeAOT app too.
 
 #### System.Text.Json
 

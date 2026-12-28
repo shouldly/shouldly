@@ -1,0 +1,23 @@
+Comparing object equivalence, found 2 differences:
+
+at path:
+subject [Shouldly.Tests.ShouldBeEquivalentTo.NewtonsoftJsonScenario+Message]
+    Body [Newtonsoft.Json.Linq.JObject]
+
+    Expected value to be
+{"id":2}
+    but was
+{"id":1}
+
+at path:
+subject [Shouldly.Tests.ShouldBeEquivalentTo.NewtonsoftJsonScenario+Message]
+    Tags [System.Collections.Generic.List<Newtonsoft.Json.Linq.JToken>]
+        Element [0] [Newtonsoft.Json.Linq.JValue]
+
+    Expected value to be
+"b"
+    but was
+"a"
+
+Additional Info:
+    Some additional context
