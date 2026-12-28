@@ -1,3 +1,5 @@
+using System.Globalization;
+using Shouldly.Equivalency;
 using Shouldly.Internals;
 
 namespace Shouldly;
@@ -30,23 +32,8 @@ static class StringHelpers
         if (value is string)
             return "\"" + value + "\"";
 
-        if (value is decimal)
-            return value + "m";
-
-        if (value is double)
-            return value + "d";
-
-        if (value is float)
-            return value + "f";
-
-        if (value is long)
-            return value + "L";
-
-        if (value is uint)
-            return value + "u";
-
-        if (value is ulong)
-            return value + "uL";
+        if (Numbers.IsNumber(value))
+            return NumberAsInCSharp(value);
 
         var objectType = value.GetType();
 
@@ -129,12 +116,46 @@ static class StringHelpers
             return FormatKeyValuePair(objectType, value);
         }
 
-        var toString = value.ToString();
+        var toString = value.ToStringInvariant();
         if (toString == objectType.FullName)
             return WithHashCode(toString, value);
 
         return toString; // ToString() may return null.
     }
+
+    // A number reads as it would in source code, whatever the culture: "1,5d" is no literal, is hard to read in a list,
+    // and doesn't match the source text of an actual value written as 1.5d. A type C# has no suffix for gets none.
+    private static string? NumberAsInCSharp(object number) =>
+        number switch
+        {
+            double.NaN => "double.NaN",
+            double.PositiveInfinity => "double.PositiveInfinity",
+            double.NegativeInfinity => "double.NegativeInfinity",
+            float.NaN => "float.NaN",
+            float.PositiveInfinity => "float.PositiveInfinity",
+            float.NegativeInfinity => "float.NegativeInfinity",
+#if NET5_0_OR_GREATER
+            Half half when Half.IsNaN(half) => "Half.NaN",
+            Half half when Half.IsPositiveInfinity(half) => "Half.PositiveInfinity",
+            Half half when Half.IsNegativeInfinity(half) => "Half.NegativeInfinity",
+#endif
+            decimal => number.ToStringInvariant() + "m",
+            double => number.ToStringInvariant() + "d",
+            float => number.ToStringInvariant() + "f",
+            long => number.ToStringInvariant() + "L",
+            uint => number.ToStringInvariant() + "u",
+            ulong => number.ToStringInvariant() + "uL",
+            _ => number.ToStringInvariant()
+        };
+
+    /// <summary>
+    /// The value's own text, in the invariant culture when its type ships with .NET. How any other type reads in the
+    /// current culture is for that type to say.
+    /// </summary>
+    internal static string? ToStringInvariant(this object value) =>
+        value is IFormattable formattable && FrameworkTypes.ShipsWithDotNet(value.GetType())
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value.ToString();
 
     /// <summary>
     /// The text <see cref="ToStringAwesomely(object?)"/> gives a value, without what it adds only to tell the value
@@ -143,7 +164,7 @@ static class StringHelpers
     internal static string? ToStringUndecorated(this object? value)
     {
         if (Numbers.IsNumber(value))
-            return value.ToString();
+            return value.ToStringInvariant();
 
         var text = value.ToStringAwesomely();
         if (NullEquivalence.IsNull(value))
@@ -159,7 +180,7 @@ static class StringHelpers
     {
         try
         {
-            return $"{typeName} ({value.GetHashCode():D6})";
+            return $"{typeName} ({value.GetHashCode().ToString("D6", CultureInfo.InvariantCulture)})";
         }
         catch (Exception)
         {
