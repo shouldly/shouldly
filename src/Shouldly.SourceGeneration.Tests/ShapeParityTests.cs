@@ -60,7 +60,8 @@ namespace Shouldly.SourceGeneration.Tests
                 ImmutableArray<long>.Empty, ImmutableList<long>.Empty, ImmutableHashSet<long>.Empty, ImmutableSortedSet<long>.Empty,
                 ImmutableDictionary<long, long>.Empty, ImmutableSortedDictionary<long, long>.Empty,
                 new[] { 1L }.ToFrozenSet(), new Dictionary<long, long> { [1] = 1 }.ToFrozenDictionary(), new Dictionary<long, long>().Keys,
-                new Memory<long>(), new ReadOnlyMemory<long>(), new BitArray(1), new NameValueCollection(), new StringDictionary(),
+                new Memory<long>(), new ReadOnlyMemory<long>(), new BitArray(1), new NameValueCollection(), new System.Net.WebHeaderCollection(),
+                System.Web.HttpUtility.ParseQueryString(""), new StringDictionary(), new DictionaryEntry(),
                 Enumerable.Range(1, 3).Where(i => i > 1), Enumerable.Range(1, 3).Select(i => (long)i), Iterate(), CollectionExpression()
             ];
 

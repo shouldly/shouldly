@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
+using Shouldly.Internals;
 
 namespace Shouldly;
 
@@ -12,8 +14,18 @@ static class TypeExtensions
         type.GetGenericTypeDefinition() is var def &&
         (def == typeof(Memory<>) || def == typeof(ReadOnlyMemory<>) || def == typeof(ReadOnlySequence<>));
 
+    /// <summary>
+    /// The items a value is compared and shown by, when it is a collection: what it enumerates, except that a
+    /// <see cref="NameValueCollection"/>, which enumerates only its keys, gives its entries.
+    /// </summary>
     public static bool TryGetEnumerable(this object obj, [NotNullWhen(true)] out IEnumerable? enumerable)
     {
+        if (obj is NameValueCollection collection)
+        {
+            enumerable = NameValueEntries.Of(collection);
+            return true;
+        }
+
         if (obj is IEnumerable sequence)
         {
             enumerable = sequence;

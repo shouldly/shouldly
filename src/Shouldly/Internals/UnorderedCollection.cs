@@ -397,7 +397,7 @@ static class UnorderedCollection
         Justification = "Reads the interfaces of a type that has a live instance. If trimming removed one, the collection is compared in order, as any other sequence is.")]
     private static Kind KindOfType(Type type)
     {
-        if (typeof(IDictionary).IsAssignableFrom(type))
+        if (typeof(IDictionary).IsAssignableFrom(type) || typeof(NameValueCollection).IsAssignableFrom(type))
             return Kind.Dictionary;
 
         var isSet = IsOrDerivesFrom(type, KnownSets);

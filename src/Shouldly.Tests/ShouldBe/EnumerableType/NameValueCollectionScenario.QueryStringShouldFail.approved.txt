@@ -1,0 +1,10 @@
+query
+    should be
+[]
+    but was
+[[null => ["flag"]]]
+    difference
+[null] is not expected
+
+Additional Info:
+    Some additional context

@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Collections.Specialized;
+using System.Net;
 using System.Text;
 using Shouldly.Internals;
 
@@ -31,6 +33,34 @@ public class ScopedEqualityRuleScenarios
         ShouldlyConfiguration.UseEquality<string>(StringComparer.OrdinalIgnoreCase);
 
         Should.Throw<ShouldAssertException>(() => "a".ShouldBe("A", StringCompareShould.IgnoreLineEndings));
+    }
+
+    [Fact]
+    public void ARuleForNameValueCollectionDecidesWhole()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<NameValueCollection>((expected, actual) => expected["id"] == actual["id"]);
+
+        var actual = new NameValueCollection { { "id", "1" }, { "a", "x" } };
+        var same = new WebHeaderCollection { { "ID", "1" } };
+        var different = new NameValueCollection { { "id", "2" }, { "a", "x" } };
+
+        actual.ShouldBe(same);
+        actual.ShouldBeEquivalentTo(same);
+        new[] { actual }.ShouldBe([same]);
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBe(different));
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(different));
+    }
+
+    [Fact]
+    public void ARuleForStringComparesTheKeysAndValuesOfANameValueCollection()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<string>(StringComparer.OrdinalIgnoreCase);
+
+        new NameValueCollection { { "a", "x" } }.ShouldBe(new NameValueCollection { { "A", "X" } });
+        new NameValueCollection { { "a", "x" } }.ShouldBeEquivalentTo(new NameValueCollection { { "A", "X" } });
+        new NameValueCollection { { "a", "x" } }.ShouldNotBe(new NameValueCollection { { "A", "Y" } });
     }
 
     [Fact]

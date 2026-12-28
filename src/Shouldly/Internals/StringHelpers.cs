@@ -67,9 +67,11 @@ static class StringHelpers
                 value = CapturedSequence.Original(value);
                 objectType = value.GetType();
 
-                if (value.ToString() != objectType.FullName)
+                // An empty query string or set of headers writes itself as nothing, or as a blank line.
+                var text = value.ToString();
+                if (text != objectType.FullName && !string.IsNullOrWhiteSpace(text))
                 {
-                    inspect += " (" + value + ")";
+                    inspect += " (" + text + ")";
                 }
             }
 

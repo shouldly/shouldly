@@ -226,9 +226,10 @@ sealed class Differences
     private static bool TryReadWhole(object value, out List<object?> items)
     {
         var original = CapturedSequence.Original(value);
-        if (original is ICollection || UnorderedCollection.KindOf(original) != UnorderedCollection.Kind.None)
+        if ((original is ICollection || UnorderedCollection.KindOf(original) != UnorderedCollection.Kind.None) &&
+            original.TryGetEnumerable(out var all))
         {
-            items = [.. ((IEnumerable)original).Cast<object?>()];
+            items = [.. all.Cast<object?>()];
             return true;
         }
 

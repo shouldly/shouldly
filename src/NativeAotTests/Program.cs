@@ -1,4 +1,6 @@
+using System.Collections.Specialized;
 using System.Text.Json.Nodes;
+using System.Web;
 using Shouldly;
 
 var failures = 0;
@@ -12,6 +14,11 @@ Passes("a LINQ iterator", () => Enumerable.Range(1, 3).Select(i => i * 2).Should
 Passes("memory", () => new ReadOnlyMemory<int>([1, 2]).ShouldBeEquivalentTo(new[] { 1, 2 }));
 Fails("memory of a class", "Quantity", () => Lines(quantity: 1).ShouldBeEquivalentTo(Lines(quantity: 2)));
 Passes("JSON", () => JsonNode.Parse("""{"a":1}""")!.ShouldBeEquivalentTo(JsonNode.Parse("""{ "a": 1 }""")));
+Passes("a query string", () => HttpUtility.ParseQueryString("a=1&b=2").ShouldBeEquivalentTo(HttpUtility.ParseQueryString("b=2&a=1")));
+Fails("a query string", "[\"a\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBeEquivalentTo(HttpUtility.ParseQueryString("a=2")));
+Fails("a query string, with ShouldBe", "[\"a\"] should be [\"2\"] but was [\"1\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBe(HttpUtility.ParseQueryString("a=2")));
+Fails("a query string and a list", "Expected", () => HttpUtility.ParseQueryString("a=1").ShouldBeEquivalentTo(new[] { "a" }));
+Fails("a type of NameValueCollection", "[\"a\"]", () => new Headers { ["a"] = "1" }.ShouldBeEquivalentTo(new Headers { ["a"] = "2" }));
 Fails("a derived type", "Radius", () => new List<Shape> { new Circle { Radius = 1 } }.ShouldBeEquivalentTo(new List<Shape> { new Circle { Radius = 2 } }));
 Fails("an exception", "Message", () => new Result(new InvalidOperationException("a")).ShouldBeEquivalentTo(new Result(new InvalidOperationException("b"))));
 
@@ -112,6 +119,8 @@ internal class Page : List<int>
 {
     public int Total { get; set; }
 }
+
+internal class Headers : NameValueCollection;
 
 internal record Result(Exception? Error);
 
