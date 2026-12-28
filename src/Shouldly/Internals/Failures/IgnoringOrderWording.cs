@@ -26,7 +26,7 @@ static class IgnoringOrderWording
                 ? " (using a custom comparer)"
                 : actualFormatted == expectedFormatted
                     ? string.Empty
-                    : $"\r\n{actualFormatted}";
+                    : StringHelpers.LineBreak + actualFormatted;
             return $"""
                     {sentence.Subject}
                         {sentence.Phrase} (ignoring order{caseSensitivity})

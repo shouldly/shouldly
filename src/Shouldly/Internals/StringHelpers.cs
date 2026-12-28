@@ -6,6 +6,15 @@ namespace Shouldly;
 
 static class StringHelpers
 {
+    // One line break, as the raw string literals the rest of a message is built from have it.
+    internal const string LineBreak = """
+
+
+        """;
+
+    internal static void AppendMessageLine(this StringBuilder message, string? line = null) =>
+        message.Append(line).Append(LineBreak);
+
     // The collections whose items are being formatted, outermost first, on this thread.
     [ThreadStatic]
     private static List<object>? _collectionsBeingFormatted;

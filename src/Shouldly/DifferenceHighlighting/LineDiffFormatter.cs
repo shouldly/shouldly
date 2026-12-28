@@ -48,18 +48,18 @@ class LineDiffFormatter
         // Leading context
         var contextStart = Math.Max(0, commonPrefixLines - MaxContextLines);
         if (contextStart > 0)
-            sb.AppendLine($"{ContextPrefix}...");
+            sb.AppendMessageLine($"{ContextPrefix}...");
 
         for (var i = contextStart; i < commonPrefixLines; i++)
         {
-            sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+            sb.AppendMessageLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
         }
 
         // Down marker above expected line
         if (charDiffPos >= 0)
         {
             sb.Append(' ', charDiffPos + ExpectedPrefix.Length);
-            sb.AppendLine(downMarker.ToString());
+            sb.AppendMessageLine(downMarker.ToString());
         }
 
         // Expected lines (removed from expected)
@@ -72,22 +72,22 @@ class LineDiffFormatter
         if (charDiffPos >= 0)
         {
             sb.Append(' ', charDiffPos + ActualPrefix.Length);
-            sb.AppendLine(upMarker.ToString());
+            sb.AppendMessageLine(upMarker.ToString());
         }
 
         // Trailing context
         var contextEnd = Math.Min(expectedLines.Length, expectedChangeEnd + MaxContextLines);
         for (var i = expectedChangeEnd; i < contextEnd; i++)
         {
-            sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+            sb.AppendMessageLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
         }
 
         if (contextEnd < expectedLines.Length)
-            sb.AppendLine($"{ContextPrefix}...");
+            sb.AppendMessageLine($"{ContextPrefix}...");
 
         // Remove final newline
         if (sb.Length > 0 && sb[^1] == '\n')
-            sb.Length -= Environment.NewLine.Length;
+            sb.Length -= StringHelpers.LineBreak.Length;
 
         return sb.ToString();
     }
@@ -98,12 +98,12 @@ class LineDiffFormatter
 
         for (var i = start; i < start + shown; i++)
         {
-            sb.AppendLine($"{prefix}{DisplayLine(lines[i])}");
+            sb.AppendMessageLine($"{prefix}{DisplayLine(lines[i])}");
         }
 
         var hidden = end - start - shown;
         if (hidden > 0)
-            sb.AppendLine($"{prefix}... and {hidden} more line(s)");
+            sb.AppendMessageLine($"{prefix}... and {hidden} more line(s)");
     }
 
     private static string DisplayLine(string line)

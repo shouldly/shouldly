@@ -20,15 +20,16 @@ internal static class AssertionErrorFormatter
         var errorCount = 1;
         foreach (var message in errorMessages)
         {
-            sb.AppendLine(Divider($"Error {errorCount}"));
-            var lines = (message ?? string.Empty).Replace("\r\n", "\n").Split('\n');
-            var paddedLines = lines.Select(l => string.IsNullOrEmpty(l) ? l : "    " + l);
-            sb.AppendLine(string.Join(Environment.NewLine, [.. paddedLines]));
-            sb.AppendLine();
+            sb.AppendMessageLine(Divider($"Error {errorCount}"));
+            // Keep each message's own line endings. Splitting on LF leaves any preceding CR in place.
+            var lines = (message ?? string.Empty).Split('\n');
+            var paddedLines = lines.Select(line => line is "" or "\r" ? line : "    " + line);
+            sb.AppendMessageLine(string.Join("\n", [.. paddedLines]));
+            sb.AppendMessageLine();
             errorCount++;
         }
 
-        sb.AppendLine(Divider());
+        sb.AppendMessageLine(Divider());
 
         return sb.ToString().TrimEnd();
     }

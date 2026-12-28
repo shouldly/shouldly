@@ -46,6 +46,6 @@ sealed class CompletedSuccessfullyFailure([CallerMemberName] string name = "") :
         var inner = exception.InnerExceptions;
         return inner.Count == 1
             ? inner[0].ToString()
-            : string.Join(Environment.NewLine, inner.Select((e, i) => $"[{i}] {e}"));
+            : string.Join(StringHelpers.LineBreak, inner.Select((e, i) => $"[{i}] {e}"));
     }
 }

@@ -1,0 +1,63 @@
+namespace Shouldly.Tests.InternalTests;
+
+public class FailureMessageTests
+{
+    [Fact]
+    public void ActualValuesUseTheSameLineEndingsAsTheRestOfTheMessage()
+    {
+        var number = 5;
+        var instance = new object();
+
+        CheckLineEndings(() => number.ShouldBe(6));
+        CheckLineEndings(() => instance.ShouldBeSameAs(new object()));
+        CheckLineEndings(() => new[] { "a" }.ShouldBe(["b"]));
+        CheckLineEndings(() => new[] { 1, 2 }.ShouldNotBe([2, 1], ignoreOrder: true));
+        CheckLineEndings(() => new IdBag(1, 2).ShouldNotBe<IdBag>(new IdBag(1, 3)));
+    }
+
+    [Fact]
+    public void DifferenceLinesUseTheSameLineEndingsAsTheRestOfTheMessage()
+    {
+        CheckLineEndings(() => "cat".ShouldBe("dog"));
+        CheckLineEndings(() => new HashSet<int> { 1, 2 }.ShouldBe(new HashSet<int> { 3, 4 }));
+        CheckLineEndings(() => new[] { 1.0, 2.0 }.ShouldBe([3.5, 4.0], 0.1, ignoreOrder: true));
+    }
+
+    [Fact]
+    public void MultipleFailuresUseTheSameLineEndingsAsTheRestOfTheMessage()
+    {
+        var number = 5;
+        var task = new TaskCompletionSource<int>();
+        task.SetException([new Exception("first"), new Exception("second")]);
+
+        CheckLineEndings(() => number.ShouldSatisfy([n => n.ShouldBe(1), n => n.ShouldBe(2)]));
+        CheckLineEndings(() => new { A = 1, B = 2 }.ShouldBeEquivalentTo(new { A = 2, B = 3 }));
+        CheckLineEndings(() => task.Task.ShouldBeCompletedSuccessfully());
+    }
+
+    [Fact]
+    public void CustomMessagesKeepTheirOwnLineEndings()
+    {
+        const string details = "first\r\nsecond\nthird";
+        var number = 5;
+        var message = Should.Throw<ShouldAssertException>(() => number.ShouldBe(6, details)).Message;
+
+        message.ShouldEndWith(details);
+    }
+
+    [Fact]
+    public void IndentingAnExceptionKeepsItsLineEndingsAndBlankLines()
+    {
+        var message = Should.Throw<ShouldAssertException>(() =>
+            Should.Satisfy([() => throw new Exception("first\r\n\r\nsecond\nthird")])).Message;
+
+        message.ShouldContain("    first\r\n\r\n    second\n    third");
+    }
+
+    private static void CheckLineEndings(Action assertion)
+    {
+        var message = Should.Throw<ShouldAssertException>(assertion).Message;
+        var lf = message.Replace("\r\n", "\n");
+        message.ShouldBeOneOf([lf, lf.Replace("\n", "\r\n")]);
+    }
+}

@@ -126,18 +126,12 @@ public sealed class ShouldlyFailure : ShouldAssertException
             var builder = new StringBuilder(message);
             foreach (var block in _context)
             {
-                builder.Append(LineBreak).Append(LineBreak).Append(block.Key).Append(':');
+                builder.Append(StringHelpers.LineBreak).Append(StringHelpers.LineBreak).Append(block.Key).Append(':');
                 foreach (var line in block.Value.Split('\n'))
-                    builder.Append(LineBreak).Append("    ").Append(line.TrimEnd('\r'));
+                    builder.Append(StringHelpers.LineBreak).Append("    ").Append(line.TrimEnd('\r'));
             }
 
             return builder.ToString();
         }
     }
-
-    // One line break, as the raw string literals the rest of a message is built from have it.
-    private const string LineBreak = """
-
-
-        """;
 }
