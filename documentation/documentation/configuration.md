@@ -62,7 +62,7 @@ ShouldlyConfiguration.UseOwnEquality(t => t.Namespace == "NodaTime");
 
 Keep a global predicate rule scoped to a dedicated value-object library, namespace, or marker attribute (such as `NodaTime`, `UnitsNet`, or `[ValueObject]`) rather than a broad application namespace that mixes DTOs, records, and custom collections — the rule applies globally to both `ShouldBe` (stopping collection walking) and `ShouldBeEquivalentTo` (stopping member-wise comparison). Note also that `UseOwnEquality` delegates to the type's own `Equals`, so wrapped values inside a generic union such as `Result<List<int>, Error>` are compared the way that `Equals` compares them rather than structurally.
 
-`System.Text.Json`'s `JsonNode` and `JsonElement` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson).
+`System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson).
 
 See [Types with their own equality](equality/shouldBe.md#types-with-their-own-equality) for details.
 

@@ -419,7 +419,8 @@ order.ShouldBeEquivalentTo(expectedOrder, new EquivalencyOptions()
   compared fails in Shouldly. To compare less, expect an anonymous type or an instance of the base
   type.
 - **Different enum types are not equivalent**, even when their underlying values are equal.
-- **Cyclic graphs are compared without configuration, and recursion depth is unbounded.**
+- **Cyclic graphs are compared without configuration, and there is no depth limit to set.** Only the
+  thread's stack limits it, which a linked list of a thousand or more nodes can overflow.
 - **Comparers and tolerances are chosen by type, not by member.** `UseEquality<T>` applies to every
   value of its type in the graph. There is no counterpart to FA's `.When(info => info.Path == ...)`,
   which applies a comparison to one member only. There is no `.WithAutoConversion()` switch either:
