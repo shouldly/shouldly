@@ -30,6 +30,9 @@ public class ClosedShapeProviderTests
             new Member<Drawing, IEnumerable<string>?>("Tags", drawing => drawing.Tags)),
         new SequenceShape<IEnumerable<Shape>, Shape>(),
         new SequenceShape<List<Shape>, Shape>(),
+        new SequenceShape<List<List<Shape>>, List<Shape>>(),
+        new DictionaryShape<Shape, int>(),
+        new DictionaryShape<Shape, List<Shape>>(),
         new SequenceShape<IEnumerable<string>, string>(),
         new SequenceShape<Node[], Node>(),
         new SequenceShape<int[], int>(),
@@ -138,6 +141,66 @@ public class ClosedShapeProviderTests
             new Drawing { Shapes = new List<Shape> { square, new Circle { Label = "c", Radius = 1 }, other } },
             new Drawing { Shapes = new List<Shape> { new Circle { Label = "c", Radius = 1 }, other, square } },
             ignoreOrder);
+    }
+
+    // A pair that can't be compared mustn't stop the search for pairs that can. The circles are equivalent keys, and
+    // only pairing each with the other's entry works.
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void TriesOtherPairingsWhenOneNeedsAMissingShape(string provider)
+    {
+        Circle first = new() { Label = "c", Radius = 1 }, second = new() { Label = "c", Radius = 1 };
+        var squares = new List<Shape> { new Square { Label = "s", Side = 1 } };
+        var others = new List<Shape> { new Square { Label = "o", Side = 2 } };
+        var expected = new Dictionary<Shape, List<Shape>> { [first] = squares, [second] = others };
+
+        Compare(provider, new Dictionary<Shape, List<Shape>> { [second] = squares, [first] = others }, expected);
+        Compare(provider, new Dictionary<Shape, List<Shape>> { [first] = others, [second] = squares }, expected);
+    }
+
+    // What can be compared may be enough to know that the collections differ, and then the failure says how.
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public void ReportsADifferenceThatNoMissingShapeCouldExplain(string provider)
+    {
+        var square = new Square { Label = "s", Side = 1 };
+        var other = new Square { Label = "o", Side = 2 };
+
+        Should.Throw<ShouldAssertException>(() => Compare(provider,
+                new Dictionary<Shape, int> { [square] = 1, [other] = 2 },
+                new Dictionary<Shape, int> { [other] = 4, [square] = 3 }))
+            .Message.ShouldContain("Expected value to be\n4\n    but was\n2");
+
+        Should.Throw<ShouldAssertException>(() => Compare(provider,
+            new Drawing { Shapes = new List<Shape> { square, new Circle { Radius = 1 } } },
+            new Drawing { Shapes = new List<Shape> { new Circle { Radius = 2 }, new Circle { Radius = 3 } } },
+            new EquivalencyOptions { IgnoreOrder = true }));
+    }
+
+    // When the answer depends on a pair that can't be compared, there is none to give.
+    [Fact]
+    public void ThrowsWhenAnUnorderedComparisonDependsOnAMissingShape()
+    {
+        var square = new Square { Label = "s", Side = 1 };
+        var ignoreOrder = new EquivalencyOptions { IgnoreOrder = true };
+
+        Should.Throw<NotSupportedException>(() => Compare("closed",
+                new Drawing { Shapes = new List<Shape> { square, new Square { Side = 2 } } },
+                new Drawing { Shapes = new List<Shape> { new Square { Side = 2 }, square } },
+                ignoreOrder))
+            .Message.ShouldContain("ClosedShapeProviderTests+Square");
+
+        // The same one level down, where the lists are themselves candidates for a pair.
+        Should.Throw<NotSupportedException>(() => Compare("closed",
+            new List<List<Shape>> { new() { new Square { Side = 2 } } },
+            new List<List<Shape>> { new() { new Square { Side = 2 } } },
+            ignoreOrder));
+
+        // Two mocks as keys, with their values swapped: equivalent only if the mocks are.
+        var other = new Square { Label = "s", Side = 1 };
+        Should.Throw<NotSupportedException>(() => Compare("closed",
+            new Dictionary<Shape, int> { [square] = 1, [other] = 2 },
+            new Dictionary<Shape, int> { [square] = 2, [other] = 1 }));
     }
 
     // An equality rule decides before anything else does, even for one object.
@@ -340,6 +403,15 @@ public class ClosedShapeProviderTests
     {
         public override bool KeepsAnOrder => keepsAnOrder;
         public override Type? ElementType => typeof(TElement);
+    }
+
+    private sealed class DictionaryShape<TKey, TValue>() : ShapeOf<Dictionary<TKey, TValue>>(EquivalencyNodeKind.Dictionary)
+        where TKey : notnull
+    {
+        public override Type? KeyType => typeof(TKey);
+        public override Type? ValueType => typeof(TValue);
+        public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance) =>
+            ((Dictionary<TKey, TValue>)instance).Select(entry => new KeyValuePair<object?, object?>(entry.Key, entry.Value));
     }
 
     private sealed class ComplexShape<T>(params EquivalencyMemberShape[] members) : ShapeOf<T>(EquivalencyNodeKind.Complex)
