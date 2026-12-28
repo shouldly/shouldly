@@ -88,6 +88,9 @@ internal sealed class EquivalencyComparison
         catch (NestedTooDeeplyException stopped)
         {
             comparison.AddStop(stopped);
+
+            // Without its expression, the failure names the actual value by writing it out, which may not end either.
+            actual = actual?.GetType();
         }
 
         if (comparison._differences.Count == 0)
@@ -239,8 +242,8 @@ internal sealed class EquivalencyComparison
     /// with the same bits have the same state, whereas their own <c>Equals</c> could ignore some of it.
     /// </summary>
     /// <remarks>
-    /// Only a value inside another of its own type is ever skipped, so every value outside a cycle is compared and
-    /// reported as if this weren't here.
+    /// Only a value inside another of its own type is ever skipped. One that is the same on both sides is skipped
+    /// without its members being read, as an object compared with itself is, so a getter that throws isn't reported.
     /// </remarks>
     /// <param name="pair">The two values.</param>
     /// <param name="memberOfAValue">Whether they were read from a member of a value.</param>
@@ -917,6 +920,32 @@ internal sealed class EquivalencyComparison
         public bool ByAValue { get; } = byAValue;
     }
 
+    /// <summary>
+    /// Whether two boxed values hold the same bits, as <see cref="RuntimeHelpers.Equals(object, object)"/> says without
+    /// calling their type's own <c>Equals</c>. Mono's calls the <c>Equals</c> of the objects they refer to, which can say
+    /// that two different ones are equal. No two values are the same there: a value that leads back to itself is compared
+    /// until the stack runs out, and the assertion fails, rather than passing on values that differ.
+    /// </summary>
+    private static class BoxedBits
+    {
+        private static readonly bool AreCompared = !RuntimeHelpers.Equals(new Holder(new()), new Holder(new()));
+
+        public static bool Same(object x, object y) =>
+            AreCompared && RuntimeHelpers.Equals(x, y);
+
+        private readonly struct Holder(EqualToAny held)
+        {
+            public EqualToAny Held { get; } = held;
+        }
+
+        private sealed class EqualToAny
+        {
+            public override bool Equals(object? obj) => obj is EqualToAny;
+
+            public override int GetHashCode() => 0;
+        }
+    }
+
     private readonly struct VisitedPair : IEquatable<VisitedPair>
     {
         private readonly object _actual;
@@ -931,11 +960,10 @@ internal sealed class EquivalencyComparison
         public bool HasSameTypesAs(VisitedPair other) =>
             _expected.GetType() == other._expected.GetType() && _actual.GetType() == other._actual.GetType();
 
-        // Two boxes hold the same bits when RuntimeHelpers.Equals says so. It doesn't call the type's own Equals.
         public bool HasSameBitsAs(VisitedPair other) =>
-            RuntimeHelpers.Equals(_expected, other._expected) && RuntimeHelpers.Equals(_actual, other._actual);
+            BoxedBits.Same(_expected, other._expected) && BoxedBits.Same(_actual, other._actual);
 
-        public bool IsOneValueTwice => RuntimeHelpers.Equals(_expected, _actual);
+        public bool IsOneValueTwice => BoxedBits.Same(_expected, _actual);
 
         public bool Equals(VisitedPair other) =>
             ReferenceEquals(_actual, other._actual) && ReferenceEquals(_expected, other._expected);

@@ -61,6 +61,13 @@ public class DeepNestingScenario
                 new Loose(1, "a", new Loose(1, "b", null)).ShouldBeEquivalentTo(new Loose(1, "a", new Loose(1, "c", null))))
             .Message.ShouldContain("Inner");
 
+    // As above, for what the struct holds. Mono's RuntimeHelpers.Equals would ask it.
+    [Fact]
+    public void StructHoldingAnObjectWithALooseEqualityIsStillCompared() =>
+        Should.Throw<ShouldAssertException>(() =>
+                new Cursor(new(0, new(1, null))).ShouldBeEquivalentTo(new Cursor(new(0, new(2, null)))))
+            .Message.ShouldContain("Next");
+
     [Fact]
     public void EveryOneOfTheSameStructsInACollectionIsReported()
     {
@@ -73,6 +80,19 @@ public class DeepNestingScenario
     [Fact]
     public void ClassWhoseMemberReturnsANewInstanceFails() =>
         ShouldSayItStopped(FailureOf(() => new Endless(1).ShouldBeEquivalentTo(new Endless(1))), nameof(Endless));
+
+    // The record struct's own ToString never ends, so the failure can't show the value in place of its expression.
+    [Fact]
+    public void FailureWithoutAnExpressionDoesNotWriteTheValueOut()
+    {
+        var message = FailureOf(() =>
+        {
+            using (ShouldlyConfiguration.AllowStackWalking())
+                new EndlessRecord(1).ShouldBeEquivalentTo(new EndlessRecord(2), customMessage: null, actualExpression: null);
+        });
+
+        ShouldSayItStopped(message, nameof(EndlessRecord));
+    }
 
     // An element of a set or a dictionary is tried against the others by a comparison of its own.
     [Fact]
@@ -187,6 +207,22 @@ public class DeepNestingScenario
         public override int GetHashCode() => Id;
     }
 
+    public readonly struct Cursor(LooseState state)
+    {
+        public int Value => state.Value;
+        public Cursor? Next => state.Next is { } next ? new Cursor(next) : null;
+    }
+
+    public sealed class LooseState(int value, LooseState? next)
+    {
+        public int Value => value;
+        public LooseState? Next => next;
+
+        public override bool Equals(object? obj) => obj is LooseState;
+
+        public override int GetHashCode() => 0;
+    }
+
     public readonly struct Tree(int value, List<Tree> children)
     {
         public int Value => value;
@@ -197,6 +233,11 @@ public class DeepNestingScenario
     {
         public int N => n;
         public Endless Next => new(n + 1);
+    }
+
+    public readonly record struct EndlessRecord(int N)
+    {
+        public EndlessRecord Next => new(N + 1);
     }
 
     public class LinkedNode
