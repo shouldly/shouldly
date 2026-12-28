@@ -25,6 +25,9 @@ internal enum EquivalencyDifferenceKind
 
     /// <summary>Reading a member on actual and/or expected threw an exception.</summary>
     MemberAccessFailed,
+
+    /// <summary>The comparison was stopped at this path, where the values nest too deeply for the stack.</summary>
+    NestedTooDeeply,
 }
 
 /// <summary>
@@ -32,9 +35,11 @@ internal enum EquivalencyDifferenceKind
 /// </summary>
 internal sealed class EquivalencyDifference
 {
+    private readonly EquivalencyPath _path;
+
     public EquivalencyDifference(
         EquivalencyDifferenceKind kind,
-        IReadOnlyList<string> pathSegments,
+        EquivalencyPath path,
         object? expected,
         object? actual,
         string? detail = null,
@@ -42,7 +47,7 @@ internal sealed class EquivalencyDifference
         Exception? actualException = null)
     {
         Kind = kind;
-        PathSegments = pathSegments;
+        _path = path;
         Expected = expected;
         Actual = actual;
         Detail = detail;
@@ -53,7 +58,7 @@ internal sealed class EquivalencyDifference
     public EquivalencyDifferenceKind Kind { get; }
 
     /// <summary>Path segments from the root, each annotated with the compared type where known.</summary>
-    public IReadOnlyList<string> PathSegments { get; }
+    public IReadOnlyList<string> PathSegments => _path.ToSegments();
 
     public object? Expected { get; }
 

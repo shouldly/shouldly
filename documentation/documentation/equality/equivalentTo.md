@@ -25,7 +25,7 @@ A comparison strategy is selected per node in the object graph:
 
 A type that derives from one of .NET's collection classes and adds members of its own, such as a `List<T>` subclass with a `TotalCount`, has those members compared as well as its items. So does a grouping's `Key`. Members that .NET's own collection types and interfaces declare (`Count`, `Capacity`, `Comparer`, `Keys`, an array's `Length`) are not compared. Neither are the members of a collection type that implements the collection interfaces itself, which is compared by its items alone: nothing tells its state apart from how it holds its items or from views of them, such as a buffer's `Capacity` or a linked list's `Head` and `Tail`.
 
-Cyclic graphs are compared without configuration. Very deep non-cyclic graphs are still bounded by the call stack: a linked list of a thousand or more nodes can overflow it, which ends the test run.
+Cyclic graphs are compared without configuration, and so are structs with a computed property of their own type, such as a vector's `Normalized`. How deep a graph can go is bounded by the call stack: a linked list of about two thousand nodes fits in a 1.5 MB one. The assertion fails where the stack would run out, saying where it stopped. If it stopped because a property returns a new object each time, without end, [ignore that property](#equivalencyoptions) or compare its type [by its own equality](#deciding-equality-for-one-comparison).
 
 ## The expected value decides which members are compared
 
