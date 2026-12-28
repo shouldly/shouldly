@@ -5,7 +5,7 @@
   <ItemGroup>
     <PackageVersion Include="DiffEngine" Version="21.2.4" />
     <PackageVersion Include="DotNet.ReproducibleBuilds" Version="2.0.5" />
-    <PackageVersion Include="EmptyFiles" Version="8.20.1" />
+    <PackageVersion Include="EmptyFiles" Version="8.20.2" />
     <PackageVersion Include="FluentAssertions" Version="8.11.0" />
     <PackageVersion Include="GitHubActionsTestLogger" Version="3.0.6" />
     <PackageVersion Include="MarkdownSnippets.MsBuild" Version="31.0.0" />
