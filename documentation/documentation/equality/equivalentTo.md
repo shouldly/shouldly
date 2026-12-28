@@ -93,7 +93,13 @@ System.Object
     which would make the assertion vacuously pass; assert on specific members instead
 ```
 
-A type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override) is compared by that equality instead. Otherwise, an [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) for the type says how to compare it.
+A type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override) is compared by that equality instead. Otherwise, an [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) for the type says how to compare it, or `MembersToIgnore` leaves out the member that holds it.
+
+## Entity Framework Core entities
+
+A member declared as EF Core's `ILazyLoader` is not compared. Lazy-loading proxies add one, `LazyLoader`, which loads an entity's data and is none of it. So two proxies are compared by their entities' members, and so are a proxy and a plain entity, whichever is expected.
+
+Comparing a proxy reads its navigation properties, which loads them. Those of the actual value are read only when the expected value has them.
 
 ## Types to watch out for
 

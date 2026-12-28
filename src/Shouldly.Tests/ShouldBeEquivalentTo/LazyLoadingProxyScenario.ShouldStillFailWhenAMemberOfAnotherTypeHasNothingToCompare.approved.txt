@@ -1,0 +1,10 @@
+Comparing object equivalence, at path:
+new Lookalike { Id = 1 } [Shouldly.Tests.ShouldBeEquivalentTo.LazyLoadingProxyScenario+Lookalike]
+    LazyLoader [Shouldly.Tests.ShouldBeEquivalentTo.LazyLoadingProxyScenario+Loader]
+
+    Found no public members to compare on
+Shouldly.Tests.ShouldBeEquivalentTo.LazyLoadingProxyScenario+Loader
+    which would make the assertion vacuously pass; register an equality rule for the type with UseEquality, or leave out the member that holds it with EquivalencyOptions.MembersToIgnore
+
+Additional Info:
+    Some additional context

@@ -196,7 +196,7 @@ internal sealed class EquivalencyComparison
 
     /// <summary>
     /// Compares the members of <paramref name="shape"/>: every member of a complex type, or the members a
-    /// collection type declares beyond its items. Returns whether any member was compared, rather than ignored, and
+    /// collection type declares beyond its items. Returns whether any member was compared, rather than left out, and
     /// adds the name of each member that differed to <paramref name="differingMembers"/> when given.
     /// </summary>
     private bool CompareMembers(object actual, object expected, EquivalencyTypeShape shape, Type? actualDeclaredType, List<string> path, List<string>? differingMembers = null)
@@ -210,7 +210,7 @@ internal sealed class EquivalencyComparison
         var comparedAny = false;
         foreach (var member in shape.Members)
         {
-            if (_options.MembersToIgnore.Contains(member.Name))
+            if (_options.MembersToIgnore.Contains(member.Name) || IsLazyLoader(member))
                 continue;
 
             comparedAny = true;
@@ -248,6 +248,17 @@ internal sealed class EquivalencyComparison
 
         return comparedAny;
     }
+
+    /// <summary>
+    /// Whether a member holds EF Core's lazy loader (#1540). A lazy-loading proxy has a public one that its entity
+    /// doesn't, and an entity can be given one in its constructor. It is a service that loads the entity's data and is
+    /// none of it, with no members to compare, so without this neither two proxies nor a proxy and the entity it stands
+    /// for could be equivalent. It is recognized by the full name of the type the member is declared as, which
+    /// needs no reference to EF Core and is the same for a generated shape; not by the member's name, which
+    /// an entity could use for data. A type with nothing else to compare still has nothing to compare.
+    /// </summary>
+    private static bool IsLazyLoader(EquivalencyMemberShape member) =>
+        member.DeclaredType is { IsInterface: true, FullName: "Microsoft.EntityFrameworkCore.Infrastructure.ILazyLoader" };
 
     /// <summary>
     /// Compares the items of two collections: two dictionaries by key, and any other two in order, unless order
