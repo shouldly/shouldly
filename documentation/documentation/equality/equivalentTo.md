@@ -25,7 +25,7 @@ A comparison strategy is selected per node in the object graph:
 
 A type that derives from one of .NET's collection classes and adds members of its own, such as a `List<T>` subclass with a `TotalCount`, has those members compared as well as its items. So does a grouping's `Key`. Members that .NET's own collection types and interfaces declare (`Count`, `Capacity`, `Comparer`, `Keys`, an array's `Length`) are not compared. Neither are the members of a collection type that implements the collection interfaces itself, which is compared by its items alone: nothing tells its state apart from how it holds its items or from views of them, such as a buffer's `Capacity` or a linked list's `Head` and `Tail`.
 
-Cyclic graphs are compared without configuration, and recursion depth is unbounded.
+Cyclic graphs are compared without configuration. Very deep non-cyclic graphs are still bounded by the call stack.
 
 ## The expected value decides which members are compared
 
@@ -94,6 +94,13 @@ System.Object
 ```
 
 A type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override) is compared by that equality instead. Otherwise, an [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) for the type says how to compare it.
+
+## Types to watch out for
+
+- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter`, or `HttpContent` always fail without an equality rule.
+- **Dates:** two `DateTimeOffset` values representing the same instant with different offsets are equivalent, and `DateTime.Kind` is ignored (matching v4). For stricter comparison, register `UseEquality<DateTimeOffset>((e, a) => e.EqualsExact(a))`.
+- **Exceptions:** a thrown exception never matches a newly constructed one, because `TargetSite`, `Source`, and `StackTrace` differ.
+- **Types that hide state behind methods:** only public properties and fields are compared, so types whose state is exposed via methods (such as Kafka's `Header`) can pass with different values unless an equality rule is registered.
 
 ## `EquivalencyOptions`
 
