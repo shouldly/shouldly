@@ -176,6 +176,12 @@ public class ClosedShapeProviderTests
             new Dictionary<Shape, int> { [square] = 1, [other] = 2 },
             new Dictionary<Shape, int> { [new Square { Side = 3 }] = 3, [new Square { Side = 4 }] = 4 }));
 
+        // Nor does it when one has more entries than the other.
+        var one = new Dictionary<Shape, int> { [new Square { Side = 3 }] = 1 };
+        var two = new Dictionary<Shape, int> { [square] = 1, [other] = 1 };
+        Should.Throw<ShouldAssertException>(() => Compare(provider, one, two));
+        Should.Throw<ShouldAssertException>(() => Compare(provider, two, one));
+
         Should.Throw<ShouldAssertException>(() => Compare(provider,
             new Drawing { Shapes = new List<Shape> { square, new Circle { Radius = 1 } } },
             new Drawing { Shapes = new List<Shape> { new Circle { Radius = 2 }, new Circle { Radius = 3 } } },

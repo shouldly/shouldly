@@ -558,7 +558,7 @@ internal sealed class EquivalencyComparison
     /// <summary>
     /// Matches expected with actual elements by <paramref name="equivalent"/>, which gives null for two that can't be
     /// compared for want of a shape. Those are left unpaired. That is right when every element finds a partner without
-    /// them, and also when some element would have none even if they were all equivalent. Otherwise the result depends
+    /// them, and also when some element, on either side, would have none even if they were all equivalent. Otherwise the result depends
     /// on the missing shape, so the assertion throws, or, in a trial, this returns null.
     /// </summary>
     private int[]? MatchByEquivalence(int expectedCount, int actualCount, Func<int, int, bool?> equivalent)
@@ -581,6 +581,7 @@ internal sealed class EquivalencyComparison
         var matchOfExpected = MaximumMatching(expectedCount, actualCount, (e, a) => Compare(e, a) == true);
         if (_missingShapeOfTrial is null ||
             !matchOfExpected.Contains(-1) ||
+            expectedCount != actualCount ||
             MaximumMatching(expectedCount, actualCount, (e, a) => Compare(e, a) != false).Contains(-1))
         {
             return matchOfExpected;
