@@ -293,22 +293,9 @@ static class ExplanationWording
     /// decoration alone, which doesn't tell a reader what is different: the suffix of a numeric type, or the hash
     /// code that stands in for a type with no text of its own.
     /// </summary>
-    private static bool ReadTheSame(object? actual, object? expected)
-    {
-        var actualText = actual.ToStringAwesomely();
-        var expectedText = expected.ToStringAwesomely();
-        if (actualText == expectedText)
-            return true;
-
-        if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected) || actualText is null || expectedText is null)
-            return false;
-
-        var undecorated = actual.ToString();
-        return !string.IsNullOrEmpty(undecorated) &&
-               undecorated == expected.ToString() &&
-               actualText.StartsWith(undecorated, StringComparison.Ordinal) &&
-               expectedText.StartsWith(undecorated, StringComparison.Ordinal);
-    }
+    private static bool ReadTheSame(object? actual, object? expected) =>
+        actual.ToStringAwesomely() == expected.ToStringAwesomely() ||
+        actual.ToStringUndecorated() == expected.ToStringUndecorated();
 
     private static Finding? NullMismatch(object? actual, object? expected)
     {

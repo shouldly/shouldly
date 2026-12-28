@@ -34,6 +34,25 @@ public class DateOnlyAndTimeOnlyScenario
         message.ShouldContain("09:15:10.0000000");
         message.ShouldContain("09:15:20.0000000");
     }
+
+    // In en-GB both times' own ToString is "14:30", which is also how each of them starts in the message.
+    [Fact]
+    [UseCulture("en-GB")]
+    public void TimesThatReadDifferentlyAreNotExplainedInACultureWithA24HourClock()
+    {
+        var time = new TimeOnly(14, 30, 45);
+
+        var message = Should.Throw<ShouldAssertException>(() => time.ShouldBe(new TimeOnly(14, 30, 46))).Message;
+
+        message.ShouldBe(
+            """
+            time
+                should be
+            14:30:46.0000000
+                but was
+            14:30:45.0000000
+            """, StringCompareShould.IgnoreLineEndings);
+    }
 }
 
 #endif

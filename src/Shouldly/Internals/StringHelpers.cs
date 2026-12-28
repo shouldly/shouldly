@@ -136,6 +136,23 @@ static class StringHelpers
         return toString; // ToString() may return null.
     }
 
+    /// <summary>
+    /// The text <see cref="ToStringAwesomely(object?)"/> gives a value, without what it adds only to tell the value
+    /// apart from others: the suffix of a numeric type, or the hash code of an object with no text of its own.
+    /// </summary>
+    internal static string? ToStringUndecorated(this object? value)
+    {
+        if (Numbers.IsNumber(value))
+            return value.ToString();
+
+        var text = value.ToStringAwesomely();
+        if (NullEquivalence.IsNull(value))
+            return text;
+
+        var typeName = value.GetType().FullName;
+        return typeName is not null && text == WithHashCode(typeName, value) ? typeName : text;
+    }
+
     // The hash code tells apart objects that don't override ToString. When GetHashCode throws, the type name has to
     // do: the exception would otherwise replace the assertion's own failure.
     private static string? WithHashCode(string? typeName, object value)
