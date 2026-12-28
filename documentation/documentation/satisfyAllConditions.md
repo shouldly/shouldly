@@ -7,7 +7,7 @@ Which form to use:
 - **All the assertions hang off a common subject** → use the `value.ShouldSatisfy([...])` extension method. The value under test is passed to each condition, and it appears as the subject in the failure message.
 - **A group of otherwise unrelated assertions** → use the static `Should.Satisfy([...])` method. There is no single subject to pass, so each condition is a self-contained assertion.
 
-> `ShouldSatisfyAllConditions` is the original name for this assertion. It still works but is now obsolete: it cannot capture the asserted expression via `CallerArgumentExpression` and falls back to stack-trace parsing, which is not trim- or AOT-safe. Prefer `ShouldSatisfy` / `Should.Satisfy`.
+> `ShouldSatisfyAllConditions` is the original name for this assertion. It still works but is now obsolete: it can't capture the asserted expression via `CallerArgumentExpression`, so on .NET 10 and later its failure message shows the value rather than the expression. On .NET Framework it falls back to parsing the stack trace. Prefer `ShouldSatisfy` / `Should.Satisfy`.
 
 ## A common subject — `ShouldSatisfy`
 

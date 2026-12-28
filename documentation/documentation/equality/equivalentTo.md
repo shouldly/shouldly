@@ -16,7 +16,7 @@ A comparison strategy is selected per node in the object graph:
 
 | Node type | Strategy |
 | --- | --- |
-| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode` and `JsonElement` ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
+| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` on .NET 10 and later ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
 | Two values of a type with an equality rule, [given in the options](#deciding-equality-for-one-comparison) or [registered](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
 | Dictionaries (`IDictionary`, `IDictionary<,>`, `IReadOnlyDictionary<,>`, immutable variants) | Matched **by key**, recursing into values |
 | Sets (`ISet<>`, `IReadOnlySet<>`, immutable variants) | Order-insensitive |
@@ -25,7 +25,7 @@ A comparison strategy is selected per node in the object graph:
 
 A type that derives from one of .NET's collection classes and adds members of its own, such as a `List<T>` subclass with a `TotalCount`, has those members compared as well as its items. So does a grouping's `Key`. Members that .NET's own collection types and interfaces declare (`Count`, `Capacity`, `Comparer`, `Keys`, an array's `Length`) are not compared. Neither are the members of a collection type that implements the collection interfaces itself, which is compared by its items alone: nothing tells its state apart from how it holds its items or from views of them, such as a buffer's `Capacity` or a linked list's `Head` and `Tail`.
 
-Cyclic graphs are compared without configuration. Very deep non-cyclic graphs are still bounded by the call stack.
+Cyclic graphs are compared without configuration. Very deep non-cyclic graphs are still bounded by the call stack: a linked list of a thousand or more nodes can overflow it, which ends the test run.
 
 ## The expected value decides which members are compared
 
@@ -97,10 +97,21 @@ A type with no public members that defines its own equality (`IEquatable<T>` or 
 
 ## Types to watch out for
 
-- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter`, or `HttpContent` always fail without an equality rule.
-- **Dates:** two `DateTimeOffset` values representing the same instant with different offsets are equivalent, and `DateTime.Kind` is ignored (matching v4). For stricter comparison, register `UseEquality<DateTimeOffset>((e, a) => e.EqualsExact(a))`.
-- **Exceptions:** a thrown exception never matches a newly constructed one, because `TargetSite`, `Source`, and `StackTrace` differ.
-- **Types that hide state behind methods:** only public properties and fields are compared, so types whose state is exposed via methods (such as Kafka's `Header`) can pass with different values unless an equality rule is registered.
+- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter` or `HttpContent` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
+- **Types that hide state behind methods:** only public properties and fields are compared, so any other type whose state is exposed through methods can pass with different values. Kafka's `Header` is one: its value comes from `GetValueBytes()`.
+- **Dates:** two `DateTimeOffset` values for the same instant with different offsets are equivalent, and `DateTime.Kind` is ignored, as in `ShouldBe`.
+- **Exceptions:** a thrown exception never matches a newly constructed one, because `TargetSite`, `Source` and `StackTrace` differ. Compare the members that matter: `exception.ShouldBeEquivalentTo(new { Message = "Not found" })`.
+
+An equality rule changes how any of these is compared, [for one comparison](#deciding-equality-for-one-comparison) or [for every assertion](shouldBe.md#equality-rules-in-shouldbeequivalentto):
+
+```csharp
+var options = new EquivalencyOptions()
+    .UseEquality<StringBuilder>((expected, actual) => expected.ToString() == actual.ToString())
+    .UseEquality<Header>((expected, actual) =>
+        expected.Key == actual.Key && expected.GetValueBytes().AsSpan().SequenceEqual(actual.GetValueBytes()))
+    .UseEquality<DateTimeOffset>((expected, actual) => expected.EqualsExact(actual))
+    .UseEquality<DateTime>((expected, actual) => expected == actual && expected.Kind == actual.Kind);
+```
 
 ## `EquivalencyOptions`
 
