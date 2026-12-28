@@ -53,7 +53,7 @@ public static partial class ShouldBeTestExtensions
         where T : IComparable<T>
     {
         if (!actual.Satisfies(v => Is.InRange(v, from, to)))
-            throw Fail.ShouldBeInRange.With(new { from, to }).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldBeInRange.With(new Bounds(from, to)).For(actual, customMessage, actualExpression);
     }
 
     /// <summary>
@@ -64,6 +64,6 @@ public static partial class ShouldBeTestExtensions
         where T : IComparable<T>
     {
         if (!actual.Satisfies(v => !Is.InRange(v, from, to)))
-            throw Fail.ShouldNotBeInRange.With(new { from, to }).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldNotBeInRange.With(new Bounds(from, to)).For(actual, customMessage, actualExpression);
     }
 }
