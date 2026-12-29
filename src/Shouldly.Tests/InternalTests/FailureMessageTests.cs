@@ -16,6 +16,15 @@ public class FailureMessageTests
     }
 
     [Fact]
+    public void SameAsUsesTheMessageLineBreakEvenWhenTheInstancesAreEqualByValue()
+    {
+        var instance = new string('x', 1);
+        var message = Should.Throw<ShouldAssertException>(() => instance.ShouldBeSameAs(new string('x', 1))).Message;
+
+        message.ShouldEndWith("\"x\"" + StringHelpers.LineBreak + "    which is a different instance (the two are equal by value)");
+    }
+
+    [Fact]
     public void DifferenceLinesUseTheSameLineEndingsAsTheRestOfTheMessage()
     {
         CheckLineEndings(() => "cat".ShouldBe("dog"));
