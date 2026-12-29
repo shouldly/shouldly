@@ -115,6 +115,31 @@ public class EqualsOverrideScenario
     {
         Should.Throw<ShouldAssertException>(() => new { Value = "a" }.ShouldBeEquivalentTo(new Opaque("a")));
     }
+
+    // Finding the type's Equals threw AmbiguousMatchException (#1536).
+    [Fact]
+    public void ShouldCompareATypeWithAGenericEqualsOverload()
+    {
+        new Money(1).ShouldBeEquivalentTo(new Money(1));
+        new { Price = new Money(1) }.ShouldBeEquivalentTo(new { Price = new Money(1) });
+
+        Should.Throw<ShouldAssertException>(() => new Money(1).ShouldBeEquivalentTo(new Money(2)))
+            .Message.ShouldContain("Amount");
+    }
+}
+
+public class Money(int amount) : IEquatable<Money>
+{
+    public int Amount { get; } = amount;
+
+    public bool Equals(Money? other) => other?.Amount == Amount;
+
+    public bool Equals<TComparer>(Money? other)
+        where TComparer : IEqualityComparer<Money>, new() => new TComparer().Equals(this, other!);
+
+    public override bool Equals(object? obj) => Equals(obj as Money);
+
+    public override int GetHashCode() => Amount;
 }
 
 public class Opaque(string value)

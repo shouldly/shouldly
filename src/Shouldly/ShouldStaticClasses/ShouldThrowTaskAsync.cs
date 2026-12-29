@@ -45,9 +45,12 @@ public static partial class Should
         // lazily so the happy path (CAE supplied) doesn't pay for a PDB-reading stack walk
         // it will never read.
         var stackTrace = actualExpression == null ? new StackTrace(true) : null;
+        Task? task;
         try
         {
-            await actual();
+            task = actual();
+            if (task != null)
+                await task;
         }
         catch (TException expected)
         {
@@ -57,6 +60,9 @@ public static partial class Should
         {
             throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e, stackTrace: stackTrace);
         }
+
+        if (task == null)
+            throw failure.WithNullTask(typeof(TException)).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
 
         throw failure.With(typeof(TException), thrown: null, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
     }
@@ -75,9 +81,12 @@ public static partial class Should
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
         var stackTrace = actualExpression == null ? new StackTrace(true) : null;
+        Task? task;
         try
         {
-            await actual();
+            task = actual();
+            if (task != null)
+                await task;
         }
         catch (Exception e)
         {
@@ -86,6 +95,9 @@ public static partial class Should
 
             throw failure.With(exceptionType, e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e, stackTrace: stackTrace);
         }
+
+        if (task == null)
+            throw failure.WithNullTask(exceptionType).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
 
         throw failure.With(exceptionType, thrown: null, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
     }
@@ -107,9 +119,12 @@ public static partial class Should
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
         var stackTrace = actualExpression == null ? new StackTrace(true) : null;
+        Task? task;
         try
         {
-            await actual();
+            task = actual();
+            if (task != null)
+                await task;
         }
         catch (Exception e)
         {
@@ -118,6 +133,9 @@ public static partial class Should
 
             throw failure.With(typeof(TException), e, isTask: true).ForDelegate(customMessage, actualExpression, inner: e, stackTrace: stackTrace);
         }
+
+        if (task == null)
+            throw failure.WithNullTask(typeof(TException)).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
 
         throw failure.With(typeof(TException), thrown: null, isTask: true).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
     }
@@ -170,15 +188,21 @@ public static partial class Should
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
         var stackTrace = actualExpression == null ? new StackTrace(true) : null;
+        Task? task;
         try
         {
             // Invoked inside the try so an exception thrown before a task is returned is checked too.
-            await actual();
+            task = actual();
+            if (task != null)
+                await task;
         }
         catch (TException exception)
         {
             throw failure.WithDisallowed(typeof(TException), exception, isTask: true).ForDelegate(customMessage, actualExpression, inner: exception, stackTrace: stackTrace);
         }
+
+        if (task == null)
+            throw failure.WithNullTask(typeof(TException)).ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
     }
 
     [DebuggerDisableUserUnhandledExceptions]
@@ -195,7 +219,8 @@ public static partial class Should
         {
             // Invoked inside the try so an exception thrown before a task is returned fails the assertion too.
             task = actual();
-            await task;
+            if (task != null)
+                await task;
         }
         catch (Exception ex)
         {
@@ -215,5 +240,8 @@ public static partial class Should
 
             throw failure.With(ex.GetType(), ex.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: ex, stackTrace: stackTrace);
         }
+
+        if (task == null)
+            throw failure.WithNullTask().ForDelegate(customMessage, actualExpression, stackTrace: stackTrace);
     }
 }

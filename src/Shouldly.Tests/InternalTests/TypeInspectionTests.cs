@@ -24,6 +24,10 @@ public class TypeInspectionTests
     [InlineData(typeof(EquatableStruct), false)]
     [InlineData(typeof(PlainClass), false)]
     [InlineData(typeof(int), false)]
+    [InlineData(typeof(GenericEqualsOverloadClass), false)]
+    [InlineData(typeof(GenericEqualsOverloadStruct), false)]
+    [InlineData(typeof(GenericEqualsOverloadRecord), true)]
+    [InlineData(typeof(EquatableToTwoInterfaces), false)]
     public void IsRecordIdentifiesCompilerSynthesizedRecordEquality(Type type, bool expected)
     {
         TypeInspection.IsRecord(type).ShouldBe(expected);
@@ -44,6 +48,12 @@ public class TypeInspectionTests
     [InlineData(typeof(Memory<int>), false)]
     [InlineData(typeof(ReadOnlyMemory<int>), false)]
     [InlineData(typeof(ReadOnlySequence<int>), false)]
+    [InlineData(typeof(GenericEqualsOverloadClass), true)]
+    [InlineData(typeof(GenericEqualsOverloadStruct), true)]
+    [InlineData(typeof(GenericEqualsOverloadRecord), true)]
+    [InlineData(typeof(GenericEqualsOfObjectWithOverride), true)]
+    [InlineData(typeof(GenericEqualsOfObjectWithoutOverride), false)]
+    [InlineData(typeof(EquatableToTwoInterfaces), true)]
     public void DefinesEqualityMatchesBetweenTypeInspectionAndShapeProvider(Type type, bool expected)
     {
         TypeInspection.DefinesEquality(type).ShouldBe(expected);
@@ -183,6 +193,72 @@ public class TypeInspectionTests
         public override bool Equals(object? obj) => obj is EquatableClass other && Equals(other);
 
         public override int GetHashCode() => A;
+    }
+
+    // Types whose Equals overloads Type.GetMethod can't choose between, and throws AmbiguousMatchException for (#1536).
+    private sealed class GenericEqualsOverloadClass(int a) : IEquatable<GenericEqualsOverloadClass>
+    {
+        public int A { get; } = a;
+
+        public bool Equals(GenericEqualsOverloadClass? other) => other is not null && A == other.A;
+
+        public bool Equals<TComparer>(GenericEqualsOverloadClass? other)
+            where TComparer : IEqualityComparer<GenericEqualsOverloadClass>, new() => new TComparer().Equals(this, other!);
+
+        public override bool Equals(object? obj) => Equals(obj as GenericEqualsOverloadClass);
+
+        public override int GetHashCode() => A;
+    }
+
+#pragma warning disable CA1067
+    private readonly struct GenericEqualsOverloadStruct(int a) : IEquatable<GenericEqualsOverloadStruct>
+    {
+        public int A { get; } = a;
+
+        public bool Equals(GenericEqualsOverloadStruct other) => A == other.A;
+
+        public bool Equals<TComparer>(GenericEqualsOverloadStruct other)
+            where TComparer : IEqualityComparer<GenericEqualsOverloadStruct>, new() => new TComparer().Equals(this, other!);
+    }
+
+    private interface IFirst;
+
+    private interface ISecond;
+
+    private sealed class EquatableToTwoInterfaces : IFirst, ISecond, IEquatable<IFirst>, IEquatable<ISecond>
+    {
+        public int A { get; set; }
+
+        public bool Equals(IFirst? other) => true;
+
+        public bool Equals(ISecond? other) => true;
+    }
+#pragma warning restore CA1067
+
+    private sealed record GenericEqualsOverloadRecord(int A)
+    {
+        public bool Equals<TComparer>(GenericEqualsOverloadRecord? other)
+            where TComparer : IEqualityComparer<GenericEqualsOverloadRecord>, new() => new TComparer().Equals(this, other!);
+    }
+
+    private sealed class GenericEqualsOfObjectWithOverride
+    {
+        public int A { get; set; }
+
+        public bool Equals<TComparer>(object? obj)
+            where TComparer : IEqualityComparer<object>, new() => new TComparer().Equals(this, obj!);
+
+        public override bool Equals(object? obj) => obj is GenericEqualsOfObjectWithOverride other && A == other.A;
+
+        public override int GetHashCode() => A;
+    }
+
+    private sealed class GenericEqualsOfObjectWithoutOverride
+    {
+        public int A { get; set; }
+
+        public bool Equals<TComparer>(object? obj)
+            where TComparer : IEqualityComparer<object>, new() => new TComparer().Equals(this, obj!);
     }
 
     private sealed class OuterGeneric<T>
