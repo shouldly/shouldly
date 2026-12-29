@@ -36,39 +36,39 @@ internal static class EqualityRuleWriter
                 """);
         }
 
+        // In no namespace, as a type of the project could have the name of the namespace. The compiler reports that error in
+        // the project's own file, where the check of this one doesn't see it.
         code.Append(
             $$"""
-            namespace Shouldly.Generated
+            [global::System.CodeDom.Compiler.GeneratedCode("Shouldly.EqualityRuleGeneration", "{{ToolVersion}}")]
+            [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+            internal static class ShouldlyGeneratedEqualityRules
             {
-                [global::System.CodeDom.Compiler.GeneratedCode("Shouldly.EqualityRuleGeneration", "{{ToolVersion}}")]
-                [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-                internal static class GeneratedEqualityRules
+                [global::System.Runtime.CompilerServices.ModuleInitializer]
+                internal static void Register()
                 {
-                    [global::System.Runtime.CompilerServices.ModuleInitializer]
-                    internal static void Register()
-                    {
 
             """);
 
         for (var i = 0; i < model.Rules.Count; i++)
-            code.Append($"            TryRegister({MethodFor(i)});\n");
+            code.Append($"        TryRegister({MethodFor(i)});\n");
 
         code.Append(
             """
-                    }
+                }
 
-                    // The assembly that holds the type can be missing at run time, or be another version. Its rule is then
-                    // missing too, and there are no values for it to compare. Throwing here would stop every test.
-                    private static void TryRegister(global::System.Action register)
+                // The assembly that holds the type can be missing at run time, or be another version. Its rule is then
+                // missing too, and there are no values for it to compare. Throwing here would stop every test.
+                private static void TryRegister(global::System.Action register)
+                {
+                    try
                     {
-                        try
-                        {
-                            register();
-                        }
-                        catch (global::System.Exception)
-                        {
-                        }
+                        register();
                     }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
 
             """);
 
@@ -77,13 +77,13 @@ internal static class EqualityRuleWriter
             code.Append(
                 $"""
 
-                        private static void {MethodFor(i)}() =>
-                            {Registration(model.Rules[i])};
+                    private static void {MethodFor(i)}() =>
+                        {Registration(model.Rules[i])};
 
                 """);
         }
 
-        code.Append("    }\n}\n");
+        code.Append("}\n");
         return code.Replace("\r\n", "\n").ToString();
     }
 

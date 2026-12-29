@@ -209,13 +209,21 @@ public class GeneratorTests
         result.Diagnostics.ShouldAllBe(problem => problem.Id == "SHLDLY3001" && problem.GetMessage().Contains(reason));
     }
 
+    // The compiler reports a type that clashes with a namespace in the file of the type, not in the generated one.
     [Fact]
-    public void ReportsAnItemWhenTheProjectHasATypeOfTheGeneratedName()
+    public void RegistersInAProjectWithItsOwnTypeInTheShouldlyNamespace() =>
+        Generated(Run("Library.Node=DeepEquals", Library + "namespace Shouldly { class Generated { } }"))
+            .ShouldContain("Library.Node.DeepEquals");
+
+    [Theory]
+    [InlineData("class ShouldlyGeneratedEqualityRules { }", "already contains a definition for 'ShouldlyGeneratedEqualityRules'")]
+    [InlineData("class Shouldly { }", "'Shouldly' does not contain a definition for 'EqualityRuleRegistry'")]
+    public void ReportsAnItemWhenTheProjectHasATypeThatClashes(string code, string reason)
     {
-        var result = Run("Library.Node=DeepEquals", Library + "namespace Shouldly.Generated { class GeneratedEqualityRules { } }");
+        var result = Run("Library.Node=DeepEquals", Library + code);
 
         result.GeneratedSources.ShouldBeEmpty();
-        result.Diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain("already contains a definition for 'GeneratedEqualityRules'");
+        result.Diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain(reason);
     }
 
     [Theory]
