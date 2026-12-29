@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\assets\logo_128x128.png" Pack="true" PackagePath="assets" />
+    <None Include="buildTransitive\Shouldly.props" Pack="true" PackagePath="buildTransitive\Shouldly.props" />
     <None Include="buildTransitive\Shouldly.targets" Pack="true" PackagePath="buildTransitive\Shouldly.targets" />
     <InternalsVisibleTo Include="Shouldly.Approvals" Key="$(ShouldlyPublicKey)" />
     <InternalsVisibleTo Include="Shouldly.Tests" Key="$(ShouldlyPublicKey)" />
@@ -19,6 +20,11 @@
     <ProjectReference Include="..\Shouldly.Analyzers.CodeFixes\Shouldly.Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
     <None Include="..\Shouldly.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\Shouldly.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <None Include="..\Shouldly.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\Shouldly.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+  <!-- Apart from the analyzers, so that turning those off doesn't change what is equal. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Shouldly.EqualityRuleGeneration\Shouldly.EqualityRuleGeneration.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
+    <None Include="..\Shouldly.EqualityRuleGeneration\bin\$(Configuration)\netstandard2.0\Shouldly.EqualityRuleGeneration.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
   <ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0' ">
     <PackageReference Include="System.Memory" />

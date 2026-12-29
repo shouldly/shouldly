@@ -24,6 +24,10 @@ namespace Shouldly
         public static TException Throw<TException>(System.Action actual, string? customMessage = null, [System.Runtime.CompilerServices.CallerArgumentExpression("actual")] string? actualExpression = null)
             where TException : System.Exception { }
     }
+    public static class EqualityRuleRegistry
+    {
+        public static void AddDefault<T>(System.Func<T, T, bool> equal) { }
+    }
     public class EquivalencyOptions
     {
         public EquivalencyOptions() { }

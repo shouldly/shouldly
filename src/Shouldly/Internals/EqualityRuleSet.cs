@@ -29,6 +29,10 @@ sealed class EqualityRuleSet
     /// </summary>
     public bool IsEmpty => _rules.Length == 0;
 
+    /// <summary>Whether a rule was added for exactly <paramref name="type"/>, rather than for a type it derives from.</summary>
+    public bool HasRuleFor(Type type) =>
+        Array.Exists(_rules, rule => rule.Type == type);
+
     /// <summary>
     /// A set holding these rules and <paramref name="equal"/>, as the rule for <typeparamref name="T"/>.
     /// </summary>

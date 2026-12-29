@@ -99,6 +99,45 @@ public class ScopedEqualityRuleScenarios
         System.Text.Json.Nodes.JsonNode.Parse("""{"a":1}""")!.ShouldNotBe(System.Text.Json.Nodes.JsonNode.Parse("[1]")!);
     }
 
+    // What the code generated for a ShouldlyEqualityRule item registers.
+    [Fact]
+    public void ADefaultRuleDecidesOnlyWhatNoRegisteredRuleCovers()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        EqualityRuleRegistry.AddDefault<Version>((expected, actual) => expected.Major == actual.Major);
+
+        new Version(1, 0).ShouldBe(new Version(1, 1));
+        new[] { new Version(1, 0) }.ShouldContain(new Version(1, 1));
+        new { Version = new Version(1, 0) }.ShouldBeEquivalentTo(new { Version = new Version(1, 1) });
+        Should.Throw<ShouldAssertException>(() => new Version(1, 0).ShouldNotBe(new Version(1, 1)));
+
+        // Less specific, but the user's own.
+        ShouldlyConfiguration.UseEquality<ICloneable>((expected, actual) => expected.Equals(actual));
+        EqualityRuleRegistry.AddDefault<Version>((_, _) => true);
+
+        new Version(1, 0).ShouldNotBe(new Version(1, 1));
+    }
+
+    // Each test assembly in a process registers its own.
+    [Fact]
+    public void TheFirstDefaultRuleForATypeStays()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        EqualityRuleRegistry.AddDefault<Version>((expected, actual) => expected.Major == actual.Major);
+        EqualityRuleRegistry.AddDefault<Version>((_, _) => false);
+
+        new Version(1, 0).ShouldBe(new Version(1, 1));
+    }
+
+    [Fact]
+    public void JsonIsComparedAsJsonBeforeADefaultRule()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        EqualityRuleRegistry.AddDefault<System.Text.Json.Nodes.JsonNode>((_, _) => false);
+
+        System.Text.Json.Nodes.JsonNode.Parse("[1]")!.ShouldBe(System.Text.Json.Nodes.JsonNode.Parse("[1]")!);
+    }
+
     [Fact]
     public void KeyValuePairNeverHandsARuleANullEquivalentValue()
     {

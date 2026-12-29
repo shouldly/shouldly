@@ -1,0 +1,17 @@
+<Project>
+    <!--
+        What equality means for types of other libraries, which Shouldly doesn't reference. For each type the project can
+        see, code is generated to register the rule when the project's assembly is loaded. A type it can't see is skipped.
+        A rule registered in code decides first.
+
+            Include   The type's full name.
+            Method    A static method that takes two of the type and returns whether they are equal: its name, when the
+                      type itself declares it, or else its full name.
+
+        To add a type, include an item in the project file or a Directory.Build.props. To go without one of these, remove
+        it in the project file.
+    -->
+    <ItemGroup>
+        <ShouldlyEqualityRule Include="Newtonsoft.Json.Linq.JToken" Method="DeepEquals" />
+    </ItemGroup>
+</Project>

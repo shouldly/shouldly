@@ -28,6 +28,20 @@
     </Target>
 
     <!--
+        Hands the ShouldlyEqualityRule items to the generator that writes the code to register them (see Shouldly.props).
+        A generator can read a property but not an item. This runs late, to see the items of the whole project.
+    -->
+    <ItemGroup>
+        <CompilerVisibleProperty Include="_ShouldlyEqualityRules" />
+    </ItemGroup>
+    <Target Name="_ShouldlyCollectEqualityRules"
+            BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;GenerateMSBuildEditorConfigFileCore">
+        <PropertyGroup>
+            <_ShouldlyEqualityRules>@(ShouldlyEqualityRule->'%(Identity)=%(Method)', '|')</_ShouldlyEqualityRules>
+        </PropertyGroup>
+    </Target>
+
+    <!--
         NuGet gives a .NET project older than Shouldly's oldest .NET build the netstandard2.0 build, which
         is meant for .NET Framework, without saying so. SuppressTfmSupportBuildWarnings is the property
         Microsoft's own packages use for the same warning. MSBuild before 16.9 doesn't apply NoWarn to a

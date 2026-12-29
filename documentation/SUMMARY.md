@@ -60,6 +60,7 @@
   * [SHLDLY1006](documentation/analyzers/shldly1006.md)
   * [SHLDLY1007](documentation/analyzers/shldly1007.md)
   * [SHLDLY2001](documentation/analyzers/shldly2001.md)
+  * [SHLDLY3001](documentation/analyzers/shldly3001.md)
 * [Writing Custom Assertions](documentation/extending.md)
 * [Upgrade 3 to 4](documentation/upgrade/3to4.md)
 * [Upgrade 4 to 5](documentation/upgrade/4to5.md)

@@ -20,6 +20,12 @@ The [`Shouldly.SourceGeneration`](../equality/equivalentTo.md#trimming-and-aot) 
 | --- | --- | --- |
 | [SHLDLY2001](shldly2001.md) | Warning | A type that no equivalency shape can be generated for |
 
+One is about the project file rather than an assertion:
+
+| Rule | Severity | Reports |
+| --- | --- | --- |
+| [SHLDLY3001](shldly3001.md) | Warning | A `ShouldlyEqualityRule` item that can't be registered |
+
 Numbers below 1000 aren't analyzers. They are build warnings about how the project is set up, such as `SHLDLY0001` for a .NET version that Shouldly doesn't support.
 
 A rule added in a minor version starts as a suggestion, which doesn't affect a build. It can only become a warning or an error in a major version.
@@ -45,4 +51,4 @@ To turn every rule off, set `DisableShouldlyAnalyzers` in the project file, or i
 
 `ExcludeAssets="analyzers"` on the `PackageReference` doesn't do this. The .NET SDK runs a package's analyzers regardless.
 
-`DisableShouldlyAnalyzers` leaves SHLDLY2001 on, as it comes from the other package. Turn that one off by its number, in either of the first two ways.
+`DisableShouldlyAnalyzers` leaves SHLDLY2001 on, as it comes from the other package, and SHLDLY3001, as the rules it is about decide what is equal. Turn those off by number, with `<NoWarn>` in the project file.

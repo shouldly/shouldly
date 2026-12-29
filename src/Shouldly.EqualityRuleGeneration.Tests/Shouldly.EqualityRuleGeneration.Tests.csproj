@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the package's own props and targets do for a project that references it. -->
+  <Import Project="..\Shouldly\buildTransitive\Shouldly.props" />
+  <PropertyGroup>
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT' ">$(TargetFrameworks);net48</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <NoWarn>CA1861</NoWarn>
+  </PropertyGroup>
+  <!-- Signed so that the generator can grant it InternalsVisibleTo, except on net48: see Shouldly.Tests.csproj. -->
+  <PropertyGroup Condition=" '$(TargetFramework)' != 'net48' ">
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\sn.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+  <!-- Rules of the project's own, for the scenarios. -->
+  <ItemGroup>
+    <ShouldlyEqualityRule Include="Shouldly.EqualityRuleGeneration.Tests.Temperature" Method="Shouldly.EqualityRuleGeneration.Tests.TemperatureEquality.SameWhenRounded" />
+    <ShouldlyEqualityRule Include="Shouldly.EqualityRuleGeneration.Tests.Label" Method="NeverEqual" />
+    <ShouldlyEqualityRule Include="A.Library.TheProject.DoesNotReference" Method="DeepEquals" />
+  </ItemGroup>
+  <!-- The rest runs the generator over code in memory. -->
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
+    <Compile Remove="GeneratorTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <!-- Run over this project, and called by its tests. -->
+    <ProjectReference Include="..\Shouldly.EqualityRuleGeneration\Shouldly.EqualityRuleGeneration.csproj" OutputItemType="Analyzer" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="GitHubActionsTestLogger" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="..\Shouldly\buildTransitive\Shouldly.targets" />
+</Project>

@@ -1,0 +1,238 @@
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace Shouldly.EqualityRuleGeneration.Tests;
+
+public class GeneratorTests
+{
+    private const string Library = "namespace Library { public class Node { public static bool DeepEquals(Node a, Node b) => true; } }";
+
+    private static readonly string[] Platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+
+    [Fact]
+    public void RegistersAMethodOfTheTypeItself()
+    {
+        var result = Run("Library.Node=DeepEquals", Library);
+
+        Generated(result).ShouldContain("AddDefault<global::Library.Node>(global::Library.Node.DeepEquals);");
+        Generated(result).ShouldNotContain("class ModuleInitializerAttribute");
+        result.Diagnostics.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RegistersAMethodOfAnotherType() =>
+        Generated(Run("Library.Node=Mine.Rules.Same", Library + "namespace Mine { static class Rules { internal static bool Same(object a, object b) => true; } }"))
+            .ShouldContain("AddDefault<global::Library.Node>(global::Mine.Rules.Same);");
+
+    [Fact]
+    public void RegistersANestedTypeAndAStruct()
+    {
+        var code = Generated(Run("Outer+Inner=Same|Point=Same",
+            """
+            class Outer { internal struct Inner { internal static bool Same(Inner a, Inner b) => true; } }
+            struct Point { internal static bool Same(Point a, Point b) => true; }
+            """));
+
+        code.ShouldContain("AddDefault<global::Outer.Inner>(global::Outer.Inner.Same);");
+        code.ShouldContain("AddDefault<global::Point>(global::Point.Same);");
+    }
+
+    [Fact]
+    public void TheLastItemForATypeWins()
+    {
+        var code = Generated(Run("Library.Node=DeepEquals|Library.Node=Rules.Same",
+            Library + "static class Rules { internal static bool Same(Library.Node a, Library.Node b) => true; }"));
+
+        code.ShouldContain("global::Rules.Same");
+        code.ShouldNotContain("DeepEquals");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("|")]
+    [InlineData("Not.Referenced=DeepEquals")]
+    public void GeneratesNothingWithoutATypeTheProjectHas(string items)
+    {
+        var result = Run(items, Library);
+
+        result.GeneratedSources.ShouldBeEmpty();
+        result.Diagnostics.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Library.Node=", "the item has no Method")]
+    [InlineData("Library.Node", "the item has no Method")]
+    [InlineData("Library.Node=Missing", "'Library.Node' has no accessible static method 'bool Missing(Node, Node)'")]
+    [InlineData("Library.Node=Not.There.Same", "there is no type 'Not.There'")]
+    [InlineData("Library.Node=Odd.Instance", "has no accessible static method")]
+    [InlineData("Library.Node=Odd.Hidden", "has no accessible static method")]
+    [InlineData("Library.Node=Odd.WrongReturn", "has no accessible static method")]
+    [InlineData("Library.Node=Odd.WrongParameters", "has no accessible static method")]
+    [InlineData("Library.Node=Odd.ByReference", "has no accessible static method")]
+    [InlineData("Holder`1=Same", "the type is generic")]
+    [InlineData("Odd+Private=Same", "the type isn't accessible from this project")]
+    [InlineData("System.Math=Max", "no value can be of this type")]
+    public void ReportsAnItemItCannotRegister(string item, string reason)
+    {
+        var result = Run(item, Library +
+            """
+            class Holder<T> { }
+            class Odd
+            {
+                public bool Instance(Library.Node a, Library.Node b) => true;
+                private static bool Hidden(Library.Node a, Library.Node b) => true;
+                public static int WrongReturn(Library.Node a, Library.Node b) => 0;
+                public static bool WrongParameters(Library.Node a, string b) => true;
+                public static bool ByReference(ref Library.Node a, ref Library.Node b) => true;
+                private class Private { public static bool Same(Private a, Private b) => true; }
+            }
+            """);
+
+        var problem = result.Diagnostics.ShouldHaveSingleItem();
+        problem.Id.ShouldBe("SHLDLY3001");
+        problem.GetMessage().ShouldContain(reason);
+        result.GeneratedSources.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AProblemWithOneItemLeavesTheOthers()
+    {
+        var result = Run("Library.Node=DeepEquals|Other=Missing", Library + "class Other { }");
+
+        Generated(result).ShouldContain("Library.Node.DeepEquals");
+        result.Diagnostics.ShouldHaveSingleItem();
+    }
+
+    // .NET Framework has no ModuleInitializerAttribute. netstandard2.0's reference assembly stands in for it here.
+    [Fact]
+    public void DeclaresTheAttributeWhereThereIsNone() =>
+        Generated(Run("Library.Node=DeepEquals", Library, references: NetStandard()))
+            .ShouldContain("file sealed class ModuleInitializerAttribute");
+
+    // As a package such as PolySharp does, in a file that this generator can't see.
+    [Fact]
+    public void DeclaresTheAttributeBesideOneThatAnotherGeneratorAdds()
+    {
+        var compilation = Compile(Library, LanguageVersion.CSharp11, NetStandard());
+        Drive(compilation, "Library.Node=DeepEquals", LanguageVersion.CSharp11)
+            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, TestContext.Current.CancellationToken);
+
+        ShouldHaveNoErrors(output.AddSyntaxTrees(CSharpSyntaxTree.ParseText(
+            "namespace System.Runtime.CompilerServices { internal sealed class ModuleInitializerAttribute : Attribute { } }",
+            new(LanguageVersion.CSharp11), cancellationToken: TestContext.Current.CancellationToken)));
+    }
+
+    [Theory]
+    [InlineData(LanguageVersion.CSharp7_3, true, false)]
+    [InlineData(LanguageVersion.CSharp10, true, false)]
+    [InlineData(LanguageVersion.CSharp11, true, true)]
+    [InlineData(LanguageVersion.CSharp8, false, false)]
+    [InlineData(LanguageVersion.CSharp9, false, true)]
+    public void GeneratesOnlyWhatTheLanguageVersionAllows(LanguageVersion version, bool withoutAttribute, bool generates) =>
+        Run("Library.Node=DeepEquals", Library, version, withoutAttribute ? NetStandard() : null)
+            .GeneratedSources.Length.ShouldBe(generates ? 1 : 0);
+
+    // The generated code couldn't name the type.
+    [Fact]
+    public void SkipsALibraryReferencedOnlyUnderAnAlias()
+    {
+        var library = Compile(Library, assemblyName: "Library").ToMetadataReference(aliases: ["Hidden"]);
+
+        Run("Library.Node=DeepEquals", "", references: [.. Net(), library]).GeneratedSources.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AnUnrelatedEditDoesNotWriteTheCodeAgain()
+    {
+        var compilation = Compile(Library);
+        var driver = Drive(compilation, "Library.Node=DeepEquals", LanguageVersion.CSharp14)
+            .RunGenerators(compilation, TestContext.Current.CancellationToken);
+        var edited = compilation.AddSyntaxTrees(Parse("class Unrelated { }", LanguageVersion.CSharp14));
+
+        var result = driver.RunGenerators(edited, TestContext.Current.CancellationToken).GetRunResult().Results.Single();
+
+        result.TrackedSteps[EqualityRuleGenerator.ModelStep].Single().Outputs.Single().Reason.ShouldBe(IncrementalStepRunReason.Unchanged);
+        result.TrackedOutputSteps.SelectMany(step => step.Value).SelectMany(step => step.Outputs).ShouldAllBe(output => output.Reason == IncrementalStepRunReason.Cached);
+    }
+
+    private static string Generated(GeneratorRunResult result) =>
+        result.GeneratedSources.ShouldHaveSingleItem().SourceText.ToString();
+
+    /// <summary>Runs the generator over code, and checks that the code it adds compiles.</summary>
+    private static GeneratorRunResult Run(string items, string code, LanguageVersion version = LanguageVersion.CSharp14, MetadataReference[]? references = null)
+    {
+        var compilation = Compile(code, version, references);
+        var driver = Drive(compilation, items, version)
+            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, TestContext.Current.CancellationToken);
+        ShouldHaveNoErrors(output);
+        return driver.GetRunResult().Results.Single();
+    }
+
+    private static CSharpCompilation Compile(string code, LanguageVersion version = LanguageVersion.CSharp14, MetadataReference[]? references = null, string assemblyName = "Tests")
+    {
+        var compilation = CSharpCompilation.Create(assemblyName, [Parse(code, version)], references ?? Net(), new(OutputKind.DynamicallyLinkedLibrary));
+        ShouldHaveNoErrors(compilation);
+        return compilation;
+    }
+
+    private static SyntaxTree Parse(string code, LanguageVersion version) =>
+        CSharpSyntaxTree.ParseText(code, new(version), cancellationToken: TestContext.Current.CancellationToken);
+
+    private static GeneratorDriver Drive(Compilation compilation, string items, LanguageVersion version) =>
+        CSharpGeneratorDriver.Create(
+            [new EqualityRuleGenerator().AsSourceGenerator()],
+            parseOptions: new(version),
+            optionsProvider: new Options(items),
+            driverOptions: new(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+
+    private static MetadataReference[] Net() =>
+        [.. Platform.Where(path => Path.GetFileName(path) is var name && (name.StartsWith("System.", StringComparison.Ordinal) || name == "Shouldly.dll")).Select(Reference)];
+
+    // Stand-ins for Shouldly and a .NET that has no ModuleInitializerAttribute.
+    private static MetadataReference[] NetStandard()
+    {
+        const string Core =
+            """
+            namespace System
+            {
+                public class Object { } public class String { } public abstract class ValueType { } public struct Void { } public struct Boolean { } public struct Int32 { } public struct IntPtr { }
+                public abstract class Enum : ValueType { } public abstract class Delegate { } public abstract class MulticastDelegate : Delegate { }
+                public class Attribute { } public class Exception { } public enum AttributeTargets { Method = 64 }
+                public class AttributeUsageAttribute : Attribute { public AttributeUsageAttribute(AttributeTargets on) { } public bool Inherited { get; set; } }
+                public delegate void Action(); public delegate R Func<in A, in B, out R>(A a, B b);
+            }
+            namespace System.CodeDom.Compiler { public class GeneratedCodeAttribute : Attribute { public GeneratedCodeAttribute(string tool, string version) { } } }
+            namespace System.Diagnostics.CodeAnalysis { public class ExcludeFromCodeCoverageAttribute : Attribute { } }
+            namespace Shouldly { public static class EqualityRuleRegistry { public static void AddDefault<T>(System.Func<T, T, bool> equal) { } } }
+            """;
+        return [Compile(Core, references: [], assemblyName: "Core").ToMetadataReference()];
+    }
+
+    private static MetadataReference Reference(string path) => MetadataReference.CreateFromFile(path);
+
+    private static void ShouldHaveNoErrors(Compilation compilation) =>
+        compilation.GetDiagnostics(TestContext.Current.CancellationToken)
+            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            .Select(diagnostic => diagnostic.ToString())
+            .ShouldBeEmpty();
+
+    private sealed class Options(string items) : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Global(items);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
+
+        private sealed class Global(string items) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
+            {
+                value = key == "build_property._ShouldlyEqualityRules" ? items : null;
+                return value is not null;
+            }
+        }
+    }
+}

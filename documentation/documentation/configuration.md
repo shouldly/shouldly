@@ -49,8 +49,8 @@ Shouldly runs the lambda without a synchronisation context, but deadlocks are st
 Registers what equality means for a type and its subtypes, for a type whose own `Equals` or items don't capture it. `ShouldBe`, `ShouldNotBe`, the collection, dictionary and membership assertions ask the rule wherever they compare two values of that type, at any depth, and never walk them as collections, except to match their elements when you pass `ignoreOrder: true`. `ShouldBeEquivalentTo` asks it too, and compares two values a rule covers by the rule [instead of member by member](equality/shouldBe.md#equality-rules-in-shouldbeequivalentto). Register rules once, before any test runs, for example from a module initializer:
 
 ```csharp
-// Compare Newtonsoft.Json values as JSON
-ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+// Compare LINQ to XML nodes as XML
+ShouldlyConfiguration.UseEquality<XNode>(XNode.DeepEquals);
 
 // Compare an enumerable type or value object with its own Equals rather than its items or members
 ShouldlyConfiguration.UseOwnEquality<IdBag>();
@@ -67,6 +67,28 @@ Keep a global predicate rule scoped to a dedicated value-object library, namespa
 See [Types with their own equality](equality/shouldBe.md#types-with-their-own-equality) for details.
 
 To decide equality for one `ShouldBeEquivalentTo` rather than for every assertion, give its options a rule with [`EquivalencyOptions.UseEquality`](equality/equivalentTo.md#deciding-equality-for-one-comparison). That rule is asked before the registered ones.
+
+## ShouldlyEqualityRule
+
+An MSBuild item that registers an equality rule for a type of another library, in every C# project that references the library. Shouldly comes with one, for [Newtonsoft.Json](equality/shouldBe.md#newtonsoftjson):
+
+```xml
+<ItemGroup>
+  <ShouldlyEqualityRule Include="Newtonsoft.Json.Linq.JToken" Method="DeepEquals" />
+</ItemGroup>
+```
+
+`Include` is the full name of the type. `Method` is a static method that takes two values of the type and returns whether they are equal: only its name when the type declares it, or else its full name, such as `MyCompany.Testing.MoneyRules.AreEqual`. Shouldly generates the code that registers it when the test assembly is loaded. An item for a type the project can't see is skipped, so one list can serve many projects.
+
+For one project, [`UseEquality`](#useequality) in code does the same, and the compiler checks it. An item is for:
+
+- **a whole solution**, from a `Directory.Build.props`
+- **a package**, which can add an item in its own `buildTransitive` props, so that Shouldly compares its types well without either depending on the other
+- **going without a rule that Shouldly or a package adds**: `<ShouldlyEqualityRule Remove="Newtonsoft.Json.Linq.JToken" />` in the project file. An item for the same type replaces it.
+
+A rule registered in code always decides before one from an item. An item that names a type the project has, but no suitable method, is reported as [SHLDLY3001](analyzers/shldly3001.md). A generic type can't have an item.
+
+No code is generated for F#, Visual Basic, or C# before version 9 (on .NET Framework, before 11, unless the project declares `ModuleInitializerAttribute`). Register rules in code there.
 
 **Default value:** no rules
 

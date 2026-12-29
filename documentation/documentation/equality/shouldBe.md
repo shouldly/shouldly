@@ -446,17 +446,25 @@ To compare a type differently in one assertion, give it a rule of its own with [
 
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Without an equality rule, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register `JToken.DeepEquals` to compare them as JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) needs no rule of yours in a C# project that references Newtonsoft.Json. Shouldly doesn't reference it, but [generates the code](../configuration.md#shouldlyequalityrule) that registers `JToken.DeepEquals`, so two tokens are compared as JSON, whether alone, in a collection or in an object graph:
 
 ```csharp
-[ModuleInitializer]
-internal static void Initialize() =>
-    ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+o["Type"].ShouldBe("x");                                     // fails when it is "y"
+JObject.Parse("{\"a\":1}").ShouldBe(JObject.Parse("{\"a\":1}"));   // passes
 ```
 
-[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph; without the rule, `JToken` comparisons can likewise pass with different values.
+No code is generated in these projects:
 
-To assert on a single value without a rule, convert the token rather than the expected value: `((string?)o["Type"]).ShouldBe("x")`.
+- F# and Visual Basic
+- .NET Framework with a C# version before 11, which includes its default, 7.3. With `ModuleInitializerAttribute` declared in the project, C# 9 is enough.
+
+There, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register the rule yourself, before any test runs:
+
+```csharp
+ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+```
+
+A rule doesn't change what is compared when you ask about the elements. A single value has none, so it equals an empty list, and any other single value with `ignoreOrder: true`.
 
 #### System.Text.Json
 
