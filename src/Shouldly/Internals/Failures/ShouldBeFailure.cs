@@ -79,8 +79,8 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
     internal static string Word(Sentence sentence, object? expectedValue, Equality? equality)
     {
         var subject = sentence.Subject;
-        var expected = expectedValue.ToStringAwesomely();
-        var actualValue = sentence.ActualText;
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
         string actual;
         if (sentence.Negated)
         {

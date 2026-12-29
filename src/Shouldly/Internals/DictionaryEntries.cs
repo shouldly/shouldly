@@ -42,12 +42,12 @@ static class DictionaryEntries
         var interfaces = Array.FindAll(type.GetInterfaces(), @interface => @interface.IsGenericType);
         var dictionary = Find(typeof(IDictionary<,>)) ?? Find(typeof(IReadOnlyDictionary<,>));
         if (dictionary is null)
-            return isNonGeneric ? static value => Read(((IDictionary)value).GetEnumerator(), static entries => entries.Current) : null;
+            return isNonGeneric ? static value => Read(() => ((IDictionary)value).GetEnumerator(), static entries => entries.Current) : null;
 
         var getEnumerator = Array.Find(interfaces, EnumeratesItsEntries)?.GetMethod(nameof(IEnumerable<int>.GetEnumerator));
         var current = getEnumerator?.ReturnType.GetProperty(nameof(IEnumerator<int>.Current));
         return getEnumerator is not null && current is not null
-            ? value => Read((IEnumerator)getEnumerator.Invoke(value, null)!, current.GetValue)
+            ? value => Read(() => (IEnumerator)getEnumerator.Invoke(value, null)!, current.GetValue)
             : null;
 
         Type? Find(Type definition) =>
@@ -61,9 +61,11 @@ static class DictionaryEntries
     }
 
     // The entry is read by the interface's own Current: one enumerator can implement IEnumerator<T> twice too, as
-    // GroupCollection's does, and its non-generic Current returns only one of them.
-    private static IEnumerable Read(IEnumerator entries, Func<IEnumerator, object?> current)
+    // GroupCollection's does, and its non-generic Current returns only one of them. The enumerator is opened here, so
+    // that entries nothing goes on to read leave none open.
+    private static IEnumerable Read(Func<IEnumerator> open, Func<IEnumerator, object?> current)
     {
+        var entries = open();
         try
         {
             while (entries.MoveNext())

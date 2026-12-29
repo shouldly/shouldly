@@ -171,6 +171,108 @@ public class MultipleEnumerableScenario
             .Message.ShouldContain("""["#3"]""");
     }
 
+    // Against anything but a dictionary its values are compared, so they are what the message shows.
+    [Fact]
+    public void ADictionaryComparedByItsValuesIsShownByThem()
+    {
+        object actual = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+        object same = new[] { 1 };
+        object other = new[] { 2 };
+
+        MessageOf(() => actual.ShouldBe(other)).ShouldBe(
+            """
+            actual
+                should be
+            [2]
+                but was
+            [1]
+                difference
+            2 is missing
+            1 is not expected
+            """,
+            StringCompareShould.IgnoreLineEndings);
+        MessageOf(() => actual.ShouldNotBe(same)).ShouldBe(
+            """
+            actual
+                should not be
+            [1]
+                but was
+            """,
+            StringCompareShould.IgnoreLineEndings);
+        MessageOf(() => same.ShouldNotBe(actual)).ShouldBe(
+            """
+            same
+                should not be
+            [1]
+                but was
+            """,
+            StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
+    public void ADictionaryThatKeepsAnOrderComparedByItsValuesIsShownByThem()
+    {
+        IEnumerable<int> actual = new OrderedValueEnumeratingDictionary { ["a"] = 1 };
+
+        MessageOf(() => actual.ShouldBe([2])).ShouldNotContain("=>");
+        MessageOf(() => actual.ShouldBe([2], ignoreOrder: true)).ShouldNotContain("=>");
+        MessageOf(() => actual.ShouldNotBe([1], ignoreOrder: true)).ShouldBe(
+            """
+            actual
+                should not be (ignoring order)
+            [1]
+                but was
+            """,
+            StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
+    public void ADictionaryOfStringsComparedByItsValuesIsShownByThem()
+    {
+        IEnumerable<string> actual = new OrderedValueEnumeratingDictionary<string> { ["a"] = "x" };
+
+        MessageOf(() => actual.ShouldBe(["y"])).ShouldNotContain("=>");
+        MessageOf(() => actual.ShouldBe(["y"], Case.Insensitive)).ShouldNotContain("=>");
+    }
+
+    [Fact]
+    public void ADictionaryOfNumbersComparedByItsValuesWithinAToleranceIsShownByThem()
+    {
+        IEnumerable<double> actual = new OrderedValueEnumeratingDictionary<double> { ["a"] = 1 };
+
+        MessageOf(() => actual.ShouldBe([2], 0.1)).ShouldNotContain("=>");
+    }
+
+    [Fact]
+    public void ADictionaryIsShownByItsEntriesAgainstAValueThatIsNotASequence()
+    {
+        object actual = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+
+        MessageOf(() => actual.ShouldBe(1)).ShouldContain("""[["a" => 1]]""");
+    }
+
+    [Fact]
+    public void EveryEnumeratorOfADictionaryIsDisposed()
+    {
+        var actual = new EnumeratorCountingDictionary("a");
+        var same = new EnumeratorCountingDictionary("a");
+        var other = new EnumeratorCountingDictionary("b");
+
+        actual.ShouldBe(same);
+        ((IReadOnlyDictionary<string, int>)actual).ShouldBe(same);
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBe(other));
+        Should.Throw<ShouldAssertException>(() => ((IReadOnlyDictionary<string, int>)actual).ShouldBe(other));
+
+        foreach (var dictionary in new[] { actual, same, other })
+        {
+            dictionary.Opened.ShouldBeGreaterThan(0);
+            dictionary.Disposed.ShouldBe(dictionary.Opened);
+        }
+    }
+
+    private static string MessageOf(Action assertion) =>
+        Should.Throw<ShouldAssertException>(assertion).Message;
+
     // The lines of the failure message under "difference".
     private static string[] DifferenceIn(Action assertion) =>
     [
@@ -209,24 +311,68 @@ public class MultipleEnumerableScenario
     }
 
     /// <summary>A dictionary that keeps an order, as an <c>IReadOnlyList&lt;T&gt;</c> of its values.</summary>
-    private sealed class OrderedValueEnumeratingDictionary : IReadOnlyDictionary<string, int>, IReadOnlyList<int>
+    private class OrderedValueEnumeratingDictionary<T> : IReadOnlyDictionary<string, T>, IReadOnlyList<T>
     {
-        private readonly List<KeyValuePair<string, int>> _entries = [];
+        private readonly List<KeyValuePair<string, T>> _entries = [];
 
-        public int this[string key]
+        public T this[string key]
         {
             get => _entries.Single(entry => entry.Key == key).Value;
             set => _entries.Add(new(key, value));
         }
 
-        public int this[int index] => _entries[index].Value;
+        public T this[int index] => _entries[index].Value;
         public IEnumerable<string> Keys => _entries.Select(entry => entry.Key);
-        public IEnumerable<int> Values => _entries.Select(entry => entry.Value);
+        public IEnumerable<T> Values => _entries.Select(entry => entry.Value);
         public int Count => _entries.Count;
         public bool ContainsKey(string key) => Keys.Contains(key);
-        public bool TryGetValue(string key, out int value) => throw new NotSupportedException();
-        public IEnumerator<int> GetEnumerator() => Values.GetEnumerator();
-        IEnumerator<KeyValuePair<string, int>> IEnumerable<KeyValuePair<string, int>>.GetEnumerator() => _entries.GetEnumerator();
+        public bool TryGetValue(string key, out T value) => throw new NotSupportedException();
+        public IEnumerator<T> GetEnumerator() => Values.GetEnumerator();
+        IEnumerator<KeyValuePair<string, T>> IEnumerable<KeyValuePair<string, T>>.GetEnumerator() => _entries.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class OrderedValueEnumeratingDictionary : OrderedValueEnumeratingDictionary<int>;
+
+    /// <summary>A dictionary that counts the enumerators of its entries it has given out, and those disposed.</summary>
+    private sealed class EnumeratorCountingDictionary(string key) : IReadOnlyDictionary<string, int>
+    {
+        public int Opened { get; private set; }
+        public int Disposed { get; private set; }
+
+        public int this[string other] => 1;
+        public IEnumerable<string> Keys => [key];
+        public IEnumerable<int> Values => [1];
+        public int Count => 1;
+        public bool ContainsKey(string other) => other == key;
+        public bool TryGetValue(string other, out int value) => throw new NotSupportedException();
+
+        public IEnumerator<KeyValuePair<string, int>> GetEnumerator()
+        {
+            Opened++;
+            return new Enumerator(this, key);
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        private sealed class Enumerator(EnumeratorCountingDictionary owner, string key) : IEnumerator<KeyValuePair<string, int>>
+        {
+            private bool _started;
+            private bool _disposed;
+
+            public KeyValuePair<string, int> Current => new(key, 1);
+            object IEnumerator.Current => Current;
+            public bool MoveNext() => !_started && (_started = true);
+            public void Reset() => throw new NotSupportedException();
+
+            public void Dispose()
+            {
+                if (_disposed)
+                    return;
+
+                _disposed = true;
+                owner.Disposed++;
+            }
+        }
     }
 }

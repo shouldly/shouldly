@@ -18,8 +18,8 @@ static class WithinWording
     {
         var subject = sentence.Subject;
         var tolerance = toleranceValue.ToStringAwesomely();
-        var expected = expectedValue.ToStringAwesomely();
-        var actualValue = sentence.ActualText;
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
         var distance = DistanceBetween(sentence.Actual, expectedValue)?.ToStringAwesomely();
         string closing;
         if (!sentence.SubjectShows(actualValue))

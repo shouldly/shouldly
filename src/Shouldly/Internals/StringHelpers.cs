@@ -44,37 +44,7 @@ static class StringHelpers
 #endif
 
         if (value.TryGetEnumerable(out var enumerable))
-        {
-            // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
-            // be formatted again inside itself until the stack overflows.
-            var original = CapturedSequence.Original(value);
-            if (IsBeingFormatted(original))
-                return "[" + EnumerableTruncationMarker + "]";
-
-            string inspect;
-            (_collectionsBeingFormatted ??= []).Add(original);
-            try
-            {
-                inspect = "[" + string.Join(", ", FormatItemsCapped(DictionaryEntries.Of(enumerable))) + "]";
-            }
-            finally
-            {
-                _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
-            }
-
-            if (inspect == "[]")
-            {
-                value = CapturedSequence.Original(value);
-                objectType = value.GetType();
-
-                if (value.ToString() != objectType.FullName)
-                {
-                    inspect += " (" + value + ")";
-                }
-            }
-
-            return inspect;
-        }
+            return FormatSequence(value, DictionaryEntries.Of(enumerable));
 
         if (value is Enum @enum)
             return @enum.ToStringAwesomely();
@@ -121,6 +91,59 @@ static class StringHelpers
             return WithHashCode(toString, value);
 
         return toString; // ToString() may return null.
+    }
+
+    /// <summary>
+    /// The text <see cref="ToStringAwesomely(object?)"/> gives a value, but for a dictionary compared with
+    /// <paramref name="other"/> by something else it enumerates: its text is then the items that were compared, rather
+    /// than its entries (issue #1537).
+    /// </summary>
+    /// <param name="value">The value to format.</param>
+    /// <param name="other">The value it was compared with.</param>
+    /// <param name="equality">How the assertion compared them, or null when that isn't known.</param>
+    internal static string? ToStringAsCompared(this object? value, object? other, Equality? equality)
+    {
+        if (NullEquivalence.IsNull(value) ||
+            NullEquivalence.IsNull(other) ||
+            UnorderedCollection.KindOf(CapturedSequence.Original(value)) != UnorderedCollection.Kind.Dictionary ||
+            !other.TryGetEnumerable(out _) ||
+            EqualityStep.AreDifferentKindsOfValue(other, value))
+            return value.ToStringAwesomely();
+
+#if NET8_0_OR_GREATER
+        // A JsonObject is a dictionary too, but reads as its JSON.
+        if (JsonValues.IsJson(CapturedSequence.Original(value)))
+            return value.ToStringAwesomely();
+#endif
+
+        return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
+            ? FormatSequence(value, items)
+            : value.ToStringAwesomely();
+    }
+
+    private static string FormatSequence(object value, IEnumerable items)
+    {
+        // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
+        // be formatted again inside itself until the stack overflows.
+        var original = CapturedSequence.Original(value);
+        if (IsBeingFormatted(original))
+            return "[" + EnumerableTruncationMarker + "]";
+
+        string inspect;
+        (_collectionsBeingFormatted ??= []).Add(original);
+        try
+        {
+            inspect = "[" + string.Join(", ", FormatItemsCapped(items)) + "]";
+        }
+        finally
+        {
+            _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
+        }
+
+        if (inspect == "[]" && original.ToString() != original.GetType().FullName)
+            inspect += " (" + original + ")";
+
+        return inspect;
     }
 
     // A number reads as it would in source code, whatever the culture: "1,5d" is no literal, is hard to read in a list,

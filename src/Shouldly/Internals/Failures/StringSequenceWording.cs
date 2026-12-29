@@ -14,7 +14,7 @@ static class StringSequenceWording
             : caseOption == Case.Insensitive
                 ? " (case insensitive comparison)"
                 : " (case sensitive comparison)";
-        var actualValue = sentence.ActualText;
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
         string actual;
         if (sentence.Negated)
         {
@@ -30,7 +30,7 @@ static class StringSequenceWording
             actual = $"\r\n{actualValue}";
         }
 
-        var expected = expectedValue.ToStringAwesomely();
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
         var message =
             $"""
              {subject}

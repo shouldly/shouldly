@@ -20,8 +20,8 @@ static class IgnoringOrderWording
         // The two matched, so there is nothing unpaired to find, and the caller's comparer isn't called again.
         if (sentence.Negated)
         {
-            var expectedFormatted = expectedValue.ToStringAwesomely();
-            var actualFormatted = sentence.Actual.ToStringAwesomely();
+            var expectedFormatted = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+            var actualFormatted = sentence.Actual.ToStringAsCompared(expectedValue, equality);
             var actual = equality.UsesCustomComparer
                 ? " (using a custom comparer)"
                 : actualFormatted == expectedFormatted
