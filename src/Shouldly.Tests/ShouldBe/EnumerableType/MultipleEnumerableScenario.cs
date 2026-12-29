@@ -311,6 +311,61 @@ public class MultipleEnumerableScenario
         ShouldShow("""["#1"]""", () => actual.ShouldNotBe(same, ignoreOrder: true));
     }
 
+    // Neither is told apart by its keys, which weren't compared.
+    [Fact]
+    public void TwoDictionariesThatKeepAnOrderComparedByTheirValuesAreShownByThem()
+    {
+        IEnumerable<int> actual = new OrderedValueEnumeratingDictionary { ["a"] = 1, ["b"] = 2 };
+        IEnumerable<int> expected = new OrderedValueEnumeratingDictionary { ["c"] = 2, ["d"] = 1 };
+
+        ShouldShow("[1, 2]", () => actual.ShouldBe(expected));
+        ShouldShow("[2, 1]", () => actual.ShouldBe(expected));
+    }
+
+    // The value stands in for the subject when there is no source text, as in a language other than C#.
+    [Fact]
+    public void ADictionaryComparedByItsValuesIsShownByThemWithoutSourceText()
+    {
+        using var _ = ShouldlyConfiguration.DisableSourceInErrors();
+        object actual = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+        object same = new[] { 1 };
+        object other = new[] { 2 };
+
+        MessageOf(() => actual.ShouldBe(other, actualExpression: null)).ShouldBe(
+            """
+            [1]
+                should be
+            [2]
+                but was not
+                difference
+            2 is missing
+            1 is not expected
+            """,
+            StringCompareShould.IgnoreLineEndings);
+        MessageOf(() => actual.ShouldNotBe(same, actualExpression: null)).ShouldBe(
+            """
+            [1]
+                should not be
+            [1]
+                but was
+            """,
+            StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
+    public void ADictionaryThatKeepsAnOrderComparedByItsValuesIsShownByThemWithoutSourceText()
+    {
+        using var _ = ShouldlyConfiguration.DisableSourceInErrors();
+        IEnumerable<int> numbers = new OrderedValueEnumeratingDictionary { ["a"] = 1 };
+        IEnumerable<string> strings = new OrderedValueEnumeratingDictionary<string> { ["a"] = "x" };
+        IEnumerable<double> doubles = new OrderedValueEnumeratingDictionary<double> { ["a"] = 1 };
+
+        ShouldShow("[1]", () => numbers.ShouldBe([2], ignoreOrder: true, actualExpression: null));
+        ShouldShow("[1]", () => numbers.ShouldNotBe([1], ignoreOrder: true, actualExpression: null));
+        ShouldShow("""["x"]""", () => strings.ShouldBe(["y"], Case.Sensitive, actualExpression: null));
+        ShouldShow("[1d]", () => doubles.ShouldBe([2], 0.1, actualExpression: null));
+    }
+
     [Fact]
     public void AStringComparedAsItsCharactersIsShownAsAString()
     {

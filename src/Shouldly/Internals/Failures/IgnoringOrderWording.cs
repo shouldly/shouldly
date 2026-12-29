@@ -28,7 +28,7 @@ static class IgnoringOrderWording
                     ? string.Empty
                     : $"\r\n{actualFormatted}";
             return $"""
-                    {sentence.Subject}
+                    {sentence.SubjectOr(actualFormatted)}
                         {sentence.Phrase} (ignoring order{caseSensitivity})
                     {expectedFormatted}
                         but was{actual}
@@ -37,7 +37,7 @@ static class IgnoringOrderWording
 
         var unpaired = equality.DifferencesBetween(sentence.Actual, expectedValue).Unpaired
                        ?? throw new("`sentence.Actual` and `expectedValue` should be IEnumerable");
-        var subject = sentence.Subject;
+        var subject = sentence.SubjectFromSource ? sentence.Subject : sentence.Actual.ToStringAsCompared(expectedValue, equality);
         var expectedFormattedValue = unpaired.Expected.ToStringAwesomely();
 
         // An item is only known to be missing from a side that was read to the end; the unread
