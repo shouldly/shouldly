@@ -1,70 +1,89 @@
 using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 
 namespace Shouldly.Internals;
 
 /// <summary>
-/// Refuses to compare two values of Newtonsoft.Json that no equality rule covers. A <c>JToken</c> enumerates its
-/// children, and a single value has none, so without a rule any two single values would be equal, and an assertion on
-/// them would pass whatever they hold.
+/// Compares two values of Newtonsoft.Json by <c>JToken.DeepEquals</c>, as if an equality rule had been registered for
+/// them. A <c>JToken</c> enumerates its children, and a single value has none, so by their items any two single values
+/// would be equal, and an assertion on them would pass whatever they hold.
 /// </summary>
 /// <remarks>
-/// This is all Shouldly knows of Newtonsoft.Json, which it doesn't reference. What makes two tokens equal is for the
-/// rule to say.
+/// Shouldly doesn't reference Newtonsoft.Json. That this method exists is all it knows of it, and an equality rule
+/// registered for tokens decides first.
 /// </remarks>
 static class NewtonsoftJson
 {
-    private static readonly ConcurrentDictionary<Type, bool> IsTokenByType = new();
+    private const string TokenTypeName = "Newtonsoft.Json.Linq.JToken";
+    private const string DeepEqualsName = "DeepEquals";
 
-    [ThreadStatic]
-    private static bool s_writingMessage;
+    private static readonly ConcurrentDictionary<Type, Type?> TokenTypeByType = new();
+    private static readonly ConcurrentDictionary<Type, MethodInfo?> DeepEqualsByTokenType = new();
 
     /// <summary>
-    /// Lets tokens be compared until the result is disposed, by the code that writes a failure message. The check has
-    /// failed already, and the message compares more than the check did: the items of values that a comparer of the
-    /// caller's compared whole, and those after the first difference. Throwing then would hide the failure.
+    /// When both values are tokens, sets <paramref name="tokenType"/> to <c>JToken</c> and <paramref name="result"/> to
+    /// whether they are the same JSON, and returns <c>true</c>.
     /// </summary>
-    public static MessageScope WhileWritingAMessage() => new();
-
-    public static void ThrowIfTokens(object expected, object actual)
+    /// <exception cref="NotSupportedException"><c>JToken.DeepEquals</c> isn't there to call.</exception>
+    public static bool TryEquals(object expected, object actual, [NotNullWhen(true)] out Type? tokenType, out bool result)
     {
-        // The same token twice is equal by any rule.
-        if (!s_writingMessage && IsToken(expected) && IsToken(actual) && !ReferenceEquals(expected, actual))
+        tokenType = TokenTypeOf(expected);
+        if (tokenType is null || TokenTypeOf(actual) != tokenType)
         {
-            throw new InvalidOperationException(
-                $"Shouldly can't compare a {expected.GetType().Name} with a {actual.GetType().Name}, as no equality rule says when two Newtonsoft.Json tokens are equal. " +
-                "Add this line to the setup of your test project, so that it runs once, before any test:" + Environment.NewLine +
-                Environment.NewLine +
-                "    ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);" + Environment.NewLine +
-                Environment.NewLine +
-                "See https://docs.shouldly.org/documentation/equality/shouldbe#newtonsoft.json");
+            tokenType = null;
+            result = false;
+            return false;
         }
+
+        // Going on without it would let any two single values pass as equal.
+        var deepEquals = DeepEqualsByTokenType.GetOrAdd(tokenType, static type => FindDeepEquals(type)) ??
+            throw new NotSupportedException(
+                $"Shouldly compares Newtonsoft.Json tokens by {TokenTypeName}.{DeepEqualsName}, and can't find it in {tokenType.Assembly.FullName}. " +
+                "Trimming may have removed it. Register the method before any test runs, which also keeps it: " +
+                "ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);");
+
+        result = Invoke(deepEquals, expected, actual);
+        return true;
     }
 
     // Every token is enumerable, and most values aren't, so most never have their type looked up.
-    private static bool IsToken(object value) =>
-        value is IEnumerable and not string && IsTokenByType.GetOrAdd(value.GetType(), static type => IsTokenType(type));
+    private static Type? TokenTypeOf(object value) =>
+        value is IEnumerable and not string ? TokenTypeByType.GetOrAdd(value.GetType(), static type => FindTokenType(type)) : null;
 
-    private static bool IsTokenType(Type type)
+    private static Type? FindTokenType(Type type)
     {
         for (var current = type; current is not null; current = current.BaseType)
         {
-            if (current.FullName == "Newtonsoft.Json.Linq.JToken")
-                return true;
+            if (current.FullName == TokenTypeName)
+                return current;
         }
 
-        return false;
+        return null;
     }
 
-    public readonly struct MessageScope : IDisposable
+    [UnconditionalSuppressMessage("Trimming", "IL2070",
+        Justification = "Only for a copy of Newtonsoft.Json merged into another assembly. If trimming removed the method, comparing two of its tokens throws.")]
+    private static MethodInfo? FindDeepEquals(Type tokenType)
     {
-        private readonly bool _before;
+        // The trimmer understands these constant names, and keeps the method. It couldn't follow the type of a value.
+        var known = Type.GetType($"{TokenTypeName}, Newtonsoft.Json");
+        return known == tokenType
+            ? known.GetMethod(DeepEqualsName, BindingFlags.Public | BindingFlags.Static)
+            : tokenType.GetMethod(DeepEqualsName, BindingFlags.Public | BindingFlags.Static);
+    }
 
-        public MessageScope()
+    private static bool Invoke(MethodInfo deepEquals, object expected, object actual)
+    {
+        try
         {
-            _before = s_writingMessage;
-            s_writingMessage = true;
+            return (bool)deepEquals.Invoke(null, [expected, actual])!;
         }
-
-        public void Dispose() => s_writingMessage = _before;
+        catch (TargetInvocationException e) when (e.InnerException is not null)
+        {
+            // A token can hold a value of the user's, which may throw. Surface that, as a direct call would.
+            ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            throw;
+        }
     }
 }
