@@ -76,7 +76,7 @@ public static partial class Should
         where TException : Exception
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
-        var e = RunAndCaptureException(actual, timeoutAfter, customMessage);
+        var e = RunAndCaptureException(actual, timeoutAfter, customMessage, actualExpression, failure.WithNullTask(typeof(TException)));
         if (e == null)
             throw failure.With(typeof(TException), thrown: null, isTask: true).ForDelegate(customMessage, actualExpression);
 
@@ -109,7 +109,7 @@ public static partial class Should
         string? actualExpression = null)
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
-        var e = RunAndCaptureException(actual, timeoutAfter, customMessage);
+        var e = RunAndCaptureException(actual, timeoutAfter, customMessage, actualExpression, failure.WithNullTask(exceptionType));
         if (e == null)
             throw failure.With(exceptionType, thrown: null, isTask: true).ForDelegate(customMessage, actualExpression);
 
@@ -146,7 +146,7 @@ public static partial class Should
         where TException : Exception
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
-        var e = RunAndCaptureException(actual, timeoutAfter, customMessage);
+        var e = RunAndCaptureException(actual, timeoutAfter, customMessage, actualExpression, failure.WithNullTask(typeof(TException)));
         if (e == null)
             throw failure.With(typeof(TException), thrown: null, isTask: true).ForDelegate(customMessage, actualExpression);
 
@@ -160,12 +160,12 @@ public static partial class Should
     /// Runs the delegate and waits for its task, returning the exception the way <c>await</c> would surface it,
     /// or null if it completed. An <see cref="AggregateException"/> thrown by the code under test is returned as is.
     /// </summary>
-    private static Exception? RunAndCaptureException(Func<Task> actual, TimeSpan timeoutAfter, string? customMessage)
+    private static Exception? RunAndCaptureException(Func<Task> actual, TimeSpan timeoutAfter, string? customMessage, string? actualExpression, FailureMessage nullTask)
     {
         // Drop the sync context so continuations will not post to it, causing a deadlock
         using (Utils.WithSynchronizationContext(null))
         {
-            Task task;
+            Task? task;
             try
             {
                 task = actual();
@@ -174,6 +174,10 @@ public static partial class Should
             {
                 return e;
             }
+
+            // Fail here rather than return an exception, which the caller could mistake for one the code threw
+            if (task == null)
+                throw nullTask.ForDelegate(customMessage, actualExpression);
 
             try
             {
@@ -253,7 +257,13 @@ public static partial class Should
         Task? task = null;
         try
         {
-            RunAndWait(() => task = action(), timeoutAfter, customMessage, actualExpression);
+            // Drop the sync context so continuations will not post to it, causing a deadlock
+            using (Utils.WithSynchronizationContext(null))
+            {
+                task = action();
+                if (task != null)
+                    CompleteInInternal(task, timeoutAfter, customMessage, "Task", actualExpression);
+            }
         }
         catch (Exception exception) when (exception is ShouldCompleteInException or ShouldlyTimeoutException)
         {
@@ -265,6 +275,9 @@ public static partial class Should
 
             throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: OwnExceptionOf(task) ?? ex);
         }
+
+        if (task == null)
+            throw failure.WithNullTask().ForDelegate(customMessage, actualExpression);
     }
 
     /// <summary>
@@ -294,7 +307,7 @@ public static partial class Should
         where TException : Exception
     {
         actualExpression = actualExpression.NormalizeDelegateExpression();
-        var exception = RunAndCaptureException(action, timeoutAfter, customMessage);
+        var exception = RunAndCaptureException(action, timeoutAfter, customMessage, actualExpression, failure.WithNullTask(typeof(TException)));
         if (exception is TException disallowed)
             throw failure.WithDisallowed(typeof(TException), disallowed, isTask: true).ForDelegate(customMessage, actualExpression, inner: disallowed);
 
@@ -338,7 +351,12 @@ public static partial class Should
             // Drop the sync context so continuations will not post to it, causing a deadlock
             using (Utils.WithSynchronizationContext(null))
             {
-                return CompleteIn<T>(() => task = action(), timeoutAfter, customMessage, actualExpression);
+                task = action();
+                if (task != null)
+                {
+                    CompleteInInternal(task, timeoutAfter, customMessage, "Task", actualExpression);
+                    return task.Result;
+                }
             }
         }
         catch (Exception exception) when (exception is ShouldCompleteInException or ShouldlyTimeoutException)
@@ -351,18 +369,11 @@ public static partial class Should
 
             throw failure.With(reported.GetType(), reported.Message, isTask: true).ForDelegate(customMessage, actualExpression, inner: OwnExceptionOf(task) ?? ex);
         }
+
+        throw failure.WithNullTask().ForDelegate(customMessage, actualExpression);
     }
 
     // CompleteIn unwraps an AggregateException the code failed the task with, so the exception is taken from the task.
     private static Exception? OwnExceptionOf(Task? task) =>
         task is { IsFaulted: true, Exception.InnerExceptions: [var only] } ? only : null;
-
-    private static void RunAndWait(Func<Task> actual, TimeSpan timeoutAfter, string? customMessage, string? actualExpression)
-    {
-        // Drop the sync context so continuations will not post to it, causing a deadlock
-        using (Utils.WithSynchronizationContext(null))
-        {
-            CompleteIn(actual, timeoutAfter, customMessage, actualExpression);
-        }
-    }
 }

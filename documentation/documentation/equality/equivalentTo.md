@@ -98,7 +98,7 @@ A type with no public members that defines its own equality (`IEquatable<T>` or 
 
 ## Types to watch out for
 
-- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter` or `HttpContent` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
+- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter`, `HttpContent`, `SafeHandle` or `CriticalHandle` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
 - **Types that hide state behind methods:** only public properties and fields are compared, so any other type whose state is exposed through methods can pass with different values. Kafka's `Header` is one: its value comes from `GetValueBytes()`.
 - **Dates:** two `DateTimeOffset` values for the same instant with different offsets are equivalent, and `DateTime.Kind` is ignored, as in `ShouldBe`.
 - **Exceptions:** a thrown exception doesn't match a newly constructed one, because `TargetSite`, `Source` and `StackTrace` differ. Compare the members that matter, `exception.ShouldBeEquivalentTo(new { Message = "Not found" })`, or add those three to `MembersToIgnore`.
@@ -190,7 +190,7 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 
 The generator also stops at a member whose type has more than eight generic types or arrays inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less.
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less. An object compared with itself needs no shape, so the same mock can be on both sides, although its type is made at run time and can't be named.
 
 Most of .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. Less common ones do, and these are the likeliest to turn up. Name them when the call doesn't show their type:
 

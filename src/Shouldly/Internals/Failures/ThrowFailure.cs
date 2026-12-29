@@ -19,7 +19,14 @@ sealed class ThrowFailure(bool extensionForm = false, bool exactly = false, [Cal
     public FailureMessage With(Type expected, Exception? thrown, bool isTask) =>
         new(this, sentence => Word(sentence, expected, thrown?.GetType(), thrown?.Message, isTask, extensionForm, exactly));
 
-    internal static string Word(Sentence sentence, object? expectedValue, object? thrown, string? exceptionMessage, bool isTask, bool extensionForm, bool exactly)
+    /// <summary>
+    /// The exception type required, when the delegate returned null rather than a task.
+    /// </summary>
+    /// <param name="expected">The exception type that should have been thrown.</param>
+    public FailureMessage WithNullTask(Type expected) =>
+        new(this, sentence => Word(sentence, expected, thrown: null, exceptionMessage: null, isTask: true, extensionForm, exactly, NullTaskWording.Outcome));
+
+    internal static string Word(Sentence sentence, object? expectedValue, object? thrown, string? exceptionMessage, bool isTask, bool extensionForm, bool exactly, string nothingThrown = "but did not")
     {
         var isExtensionMethod = extensionForm;
         var maybeInvokeMethod = isExtensionMethod && !isTask ? "()" : string.Empty;
@@ -55,7 +62,7 @@ sealed class ThrowFailure(bool extensionForm = false, bool exactly = false, [Cal
                             {subject}
                                 {shouldThrow}
                             {expected}
-                                but did not
+                                {nothingThrown}
                             """;
         }
 
