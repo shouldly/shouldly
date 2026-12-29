@@ -56,6 +56,25 @@ public class NewtonsoftJsonScenarios
         Should.Throw<ShouldAssertException>(() => JArray.Parse("[1]").ShouldBe(JArray.Parse("[2]")));
     }
 
+    // As for any class that defines no equality, two that hold the same are different until a rule says otherwise.
+    [Fact]
+    public void ObjectsAndArraysThatHoldTheSameAreDifferent()
+    {
+        JObject.Parse("""{"a":1}""").ShouldNotBe(JObject.Parse("""{"a":1}"""));
+        JArray.Parse("[1]").ShouldNotBe(JArray.Parse("[1]"));
+        new[] { JArray.Parse("[1]") }.ShouldNotContain(JArray.Parse("[1]"));
+        new[] { JArray.Parse("[1]"), JArray.Parse("[1]") }.ShouldBeUnique();
+    }
+
+    // Asked about its items, a single value has none.
+    [Fact]
+    public void ASingleValueHasNoItems()
+    {
+        Json["n"]!.ShouldBeEmpty();
+        Json["n"]!.ShouldBe(new List<JToken>());
+        Json["n"]!.ShouldBe(new JValue(2), ignoreOrder: true);
+    }
+
     [Fact]
     public void ValueShouldFail() =>
         Verify.ShouldFail(() =>

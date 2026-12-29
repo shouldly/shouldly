@@ -448,13 +448,15 @@ To compare a type differently in one assertion, give it a rule of its own with [
 
 A tree node that enumerates its children (`class Node : IEnumerable<Node>`) has no elements to compare it by: they are more nodes, down to the ones that have none. So two of them are compared by the type's own `Equals`, not element by element. If the type doesn't define one, that is reference equality: two nodes that hold the same fail, and the message says to register an equality rule.
 
+Reference equality also means that assertions that two values differ pass for two nodes that hold the same: `ShouldNotBe`, `ShouldNotContain` and `ShouldBeUnique`. Nothing fails there to tell you, so register a rule for a type like this before you use them on it.
+
 `ShouldBeEquivalentTo` compares them the same way, except for dictionaries, which it compares by key, and types that derive from one of .NET's collection classes, whose own members it compares as well.
 
-They are still compared element by element with an ordinary collection (`node.ShouldBe([first, second])`), and when you ask for it, with `ignoreOrder: true` or a comparer for the elements.
+They are still compared element by element with an ordinary collection (`node.ShouldBe([first, second])`), and when you ask for it, with `ignoreOrder: true` or a comparer for the elements. Those compare only the elements, so a node that has none equals an empty list, just as it passes `ShouldBeEmpty`, whatever else it holds. An equality rule for the type doesn't change that.
 
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) [enumerates its own kind](#types-that-enumerate-their-own-kind). `JValue` defines `Equals`, so a single value needs no rule: `o["Type"].ShouldBe("x")` fails when it is `"y"`. `JObject` and `JArray` don't, so two of them with the same content fail. Register `JToken.DeepEquals` to compare them as JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) [enumerates its own kind](#types-that-enumerate-their-own-kind). `JValue` defines `Equals`, so a single value needs no rule: `o["Type"].ShouldBe("x")` fails when it is `"y"`. `JObject` and `JArray` don't, so two of them with the same content fail `ShouldBe`, and pass `ShouldNotBe`. Register `JToken.DeepEquals` to compare them as JSON:
 
 ```csharp
 [ModuleInitializer]

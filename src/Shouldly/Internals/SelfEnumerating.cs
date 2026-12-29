@@ -12,8 +12,9 @@ namespace Shouldly.Internals;
 /// Walking two of them never reaches a value to compare. Each item is another of the same, down to the ones that
 /// enumerate nothing, so all that is compared is the shape of the tree, and any two leaves are equal whatever they
 /// hold (issue #1533). So two of them are compared by the type's own equality instead. For a type that defines none,
-/// that is reference equality, which can fail two values that hold the same, but never passes two that don't, and the
-/// failure message says to register an equality rule.
+/// that is reference equality, which can call two values that hold the same different, but never two that differ equal.
+/// A failure message then says to register an equality rule, but <c>ShouldNotBe</c> passes and says nothing, as it does
+/// for any class that defines no equality.
 /// </para>
 /// <para>
 /// This holds only while nothing but the items would be compared:
@@ -22,12 +23,19 @@ namespace Shouldly.Internals;
 /// <item>A collection whose items can be something else isn't one of these. A <c>JsonArray</c> enumerates
 /// <c>JsonNode</c>s and a composite <c>List&lt;IShape&gt;</c> that is an <c>IShape</c> enumerates shapes, neither
 /// of which has to be enumerable.</item>
-/// <item>One of these against an ordinary collection is walked, as the other side says what the items should be.</item>
+/// <item>One of these against an ordinary collection is walked, as the other side says what the items should be. One
+/// with no items equals an empty list, whatever else it holds, just as it passes <c>ShouldBeEmpty</c>.</item>
 /// <item>So are two of them when the caller asked for their items to be compared, with <c>ignoreOrder</c> or a comparer
 /// for the items.</item>
 /// <item><c>ShouldBeEquivalentTo</c> walks two that are dictionaries, whose keys it compares, and two that derive from
 /// one of .NET's collection classes, whose added members it compares (see <see cref="HasMoreThanItems"/>).</item>
 /// </list>
+/// <para>
+/// The rule is only for types whose items never lead to a value. A collection that holds more than its items, or that
+/// defines an <c>Equals</c>, is still compared by its items, and an equality rule is how to say otherwise. Nor does it
+/// look for a type that reaches itself through another: for a <c>Node</c> that enumerates <c>List&lt;Node&gt;</c>s,
+/// that would take in <c>List&lt;Node&gt;</c> itself, and compare plain lists by reference.
+/// </para>
 /// </remarks>
 static class SelfEnumerating
 {
