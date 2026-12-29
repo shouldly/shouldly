@@ -37,6 +37,7 @@
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
     <ProjectReference Include="..\Shouldly.Analyzers\Shouldly.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="MarkdownSnippets.MsBuild" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="TestStack.ConventionTests" />
     <PackageReference Include="xunit.v3.mtp-v2" />
     <PackageReference Include="PublicApiGenerator" />

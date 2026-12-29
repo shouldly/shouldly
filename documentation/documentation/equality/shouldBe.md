@@ -446,7 +446,7 @@ To compare a type differently in one assertion, give it a rule of its own with [
 
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Without an equality rule, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register `JToken.DeepEquals` to compare them as JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Compared by their items, any two single values would be equal, as neither has any. So Shouldly needs an equality rule for them, and an assertion that compares two tokens without one throws an `InvalidOperationException`. Register `JToken.DeepEquals` to compare them as JSON:
 
 ```csharp
 [ModuleInitializer]
@@ -454,7 +454,7 @@ internal static void Initialize() =>
     ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
 ```
 
-[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph; without the rule, `JToken` comparisons can likewise pass with different values.
+[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph, and needs the rule there as well.
 
 To assert on a single value without a rule, convert the token rather than the expected value: `((string?)o["Type"]).ShouldBe("x")`.
 

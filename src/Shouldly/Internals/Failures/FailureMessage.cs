@@ -50,6 +50,7 @@ readonly struct FailureMessage
     /// </summary>
     public string Text(object? actual, string? customMessage, string? actualExpression, StackTrace? stackTrace = null)
     {
+        using var _ = NewtonsoftJson.WhileWritingAMessage();
         var subject = Subject.Resolve(_name, actual, actualExpression, stackTrace, out var fromSource);
         return WithAdditionalInfo(_wording(new(_phrase, _negated, subject, fromSource, actual)), customMessage);
     }

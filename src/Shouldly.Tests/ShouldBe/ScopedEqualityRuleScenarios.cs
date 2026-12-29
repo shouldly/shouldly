@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using Newtonsoft.Json.Linq;
 using Shouldly.Internals;
 
 namespace Shouldly.Tests.ShouldBe;
@@ -177,5 +178,26 @@ public class ScopedEqualityRuleScenarios
 
         public override bool Equals(object? obj) => obj is PredicateMatched other && Id == other.Id;
         public override int GetHashCode() => Id;
+    }
+
+    // Without the rule, comparing them throws: see NewtonsoftJsonScenarios.
+    [Fact]
+    public void NewtonsoftJsonTokensAreComparedByTheirRule()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+        var json = JObject.Parse("""{"Type":"MyAlgorithm","n":1,"arr":["x"]}""");
+
+        json["Type"].ShouldBe("MyAlgorithm");
+        json["Type"].ShouldNotBe("WRONG");
+        json["arr"]!.ShouldContain((JToken)"x");
+        json.ShouldBe(JObject.Parse("""{"n":1,"arr":["x"],"Type":"MyAlgorithm"}"""));
+        new { Payload = json["n"] }.ShouldBeEquivalentTo(new { Payload = (JToken)1 });
+
+        Should.Throw<ShouldAssertException>(() => json["Type"].ShouldBe("WRONG"));
+        Should.Throw<ShouldAssertException>(() => json["n"].ShouldBe(2));
+        Should.Throw<ShouldAssertException>(() => json["arr"]!.ShouldContain((JToken)"WRONG"));
+        Should.Throw<ShouldAssertException>(() => json["n"].ShouldBeEquivalentTo(new JValue(2)));
+        Should.Throw<ShouldAssertException>(() => new { Payload = json["n"] }.ShouldBeEquivalentTo(new { Payload = (JToken)2 }));
     }
 }
