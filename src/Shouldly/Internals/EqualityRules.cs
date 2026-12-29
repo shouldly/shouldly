@@ -80,11 +80,9 @@ static class EqualityRules
         if (s_rules.TryDecide(expected, actual, out ruleType, out result))
             return true;
 
-#if NET8_0_OR_GREATER
         // What Shouldly knows without being told: System.Text.Json's values are compared as JSON.
         if (JsonValues.TryEquals(expected, actual, out result))
             return true;
-#endif
 
         return NewtonsoftJson.TryEquals(expected, actual, out ruleType, out result);
     }

@@ -110,10 +110,36 @@ public class JsonScenario
             Element("""{"x":1,"x":2}""").ShouldBeEquivalentTo(Node("""{"x":1}""")));
     }
 
+    // Issue 1534: on the netstandard2.0 build these used to pass, because JSON types were walked by public members.
+    [Fact]
+    public void ShouldFailWhenJsonValuesHoldDifferentJson()
+    {
+        Should.Throw<ShouldAssertException>(() => Node("""{"a":1}""").ShouldBeEquivalentTo(Node("""{"a":2}""")));
+        Should.Throw<ShouldAssertException>(() => Node("[1,2]").ShouldBeEquivalentTo(Node("[1,3]")));
+        Should.Throw<ShouldAssertException>(() => Element("""{"a":1}""").ShouldBeEquivalentTo(Element("""{"a":2}""")));
+        Should.Throw<ShouldAssertException>(() => new JsonArray(1).ShouldBeEquivalentTo(new JsonArray(2)));
+        Should.Throw<ShouldAssertException>(() => new JsonObject { ["a"] = 1 }.ShouldBeEquivalentTo(new JsonObject { ["a"] = 2 }));
+
+        using var document = JsonDocument.Parse("""{"a":1}""");
+        using var otherDocument = JsonDocument.Parse("""{"a":2}""");
+        Should.Throw<ShouldAssertException>(() => document.ShouldBeEquivalentTo(otherDocument));
+
+        new Dto(Node("""{"a":1}""")).ShouldBeEquivalentTo(new Dto(Node("""{ "a": 1 }""")));
+        Should.Throw<ShouldAssertException>(() =>
+            new Dto(Node("""{"a":1}""")).ShouldBeEquivalentTo(new Dto(Node("""{"a":2}"""))));
+
+        var actual = JsonSerializer.Deserialize<Dictionary<string, object>>("""{"a":1}""")!;
+        var expected = JsonSerializer.Deserialize<Dictionary<string, object>>("""{"a":2}""")!;
+        actual.ShouldBeEquivalentTo(JsonSerializer.Deserialize<Dictionary<string, object>>("""{ "a": 1 }""")!);
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(expected));
+    }
+
     private class Message
     {
         public int Id { get; set; }
         public JsonElement Body { get; set; }
         public JsonNode? Extra { get; set; }
     }
+
+    private record Dto(JsonNode Body);
 }

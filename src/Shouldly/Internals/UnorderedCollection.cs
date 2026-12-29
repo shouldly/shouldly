@@ -109,12 +109,10 @@ static class UnorderedCollection
         Justification = "Reads the interfaces of a type that has a live instance. If trimming removed one, the collection is taken to have no order of its own unless it is one of the sorted types named here.")]
     public static bool KeepsAnOrder(Type type)
     {
-#if NET8_0_OR_GREATER
         // JsonObject implements IList<KeyValuePair<string, JsonNode?>> from .NET 9, but JSON object equality ignores
         // property order, so its failure diff should match properties by key rather than by position.
-        if (typeof(System.Text.Json.Nodes.JsonObject).IsAssignableFrom(type))
+        if (IsJsonObject(type))
             return false;
-#endif
 
         if (IsOrDerivesFrom(type, KnownToKeepAnOrder))
             return true;
@@ -430,6 +428,21 @@ static class UnorderedCollection
         }
 
         return false;
+    }
+
+    private static bool IsJsonObject(Type type)
+    {
+#if NET8_0_OR_GREATER
+        return typeof(System.Text.Json.Nodes.JsonObject).IsAssignableFrom(type);
+#else
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.FullName == "System.Text.Json.Nodes.JsonObject")
+                return true;
+        }
+
+        return false;
+#endif
     }
 
     /// <summary>Whether <paramref name="type"/> is one of .NET's own set types, or derives from one.</summary>
