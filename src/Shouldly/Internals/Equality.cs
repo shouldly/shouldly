@@ -165,7 +165,7 @@ abstract class Equality
     /// decides instead, so a type such as <c>JToken</c>, which enumerates its children, isn't compared by shape alone.
     /// With <paramref name="ignoreOrder"/> the caller has asked for the elements to be matched in any order, which a
     /// whole-value rule (such as the order-sensitive <c>JToken.DeepEquals</c>) can't honour, so the elements are
-    /// matched instead, each by its rules.
+    /// matched instead, each by its rules. Two values with no elements are still compared by the rule.
     /// </remarks>
     public static Equality<IEnumerable<T>> OfSequences<T>(Equality<T> elements, bool ignoreOrder = false) =>
         ReferenceEquals(elements, Equality<T>.Default) && !ignoreOrder
@@ -324,6 +324,12 @@ abstract class Equality
             {
                 if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
                     return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
+
+                // With no items on either side there is no order to ignore, and nothing to match. A rule may still
+                // tell the two apart, as JToken.DeepEquals does two single values.
+                if (ReferenceEquals(elements, Equality<T>.Default) && !expected.Any() && !actual.Any() &&
+                    EqualityStep.ByRule(expected, actual) is { } ruled)
+                    return ruled.Verdict;
 
                 anyOrder = true;
             }

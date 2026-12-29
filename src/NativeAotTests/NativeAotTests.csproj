@@ -12,8 +12,15 @@
     <NoWarn>$(NoWarn);CA1861</NoWarn>
     <!-- Every trimming warning on its own, rather than one for each assembly. -->
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- But Newtonsoft.Json has many of its own, as do the two .NET assemblies its support for dynamic brings in, on
+         Windows. Those are made into one of these for each assembly, and left out. -->
+    <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <IlcArg Include="--singlewarnassembly:Newtonsoft.Json" />
+    <IlcArg Include="--singlewarnassembly:Microsoft.CSharp" />
+    <IlcArg Include="--singlewarnassembly:System.Linq.Expressions" />
+    <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="Shouldly" VersionOverride="$(Version)" />
     <PackageReference Include="Shouldly.SourceGeneration" VersionOverride="$(Version)" />
   </ItemGroup>

@@ -69,7 +69,8 @@ static class EqualityRules
     /// When a registered rule applies to both values, sets <paramref name="result"/> to its verdict, and
     /// <paramref name="ruleType"/> to the type it was registered for, and returns <c>true</c> (see
     /// <see cref="EqualityRuleSet.TryDecide"/> for which rule applies). When none does, two JSON values are judged as
-    /// JSON (see <c>JsonValues</c>), as if by a rule, and <paramref name="ruleType"/> is null.
+    /// JSON (see <c>JsonValues</c>), as if by a rule, and <paramref name="ruleType"/> is null. Two of Newtonsoft.Json's
+    /// tokens are judged as if a rule had been registered for them (see <see cref="NewtonsoftJson"/>).
     /// </summary>
     public static bool TryDecide(object expected, object actual, out Type? ruleType, out bool result)
     {
@@ -81,9 +82,10 @@ static class EqualityRules
 
 #if NET8_0_OR_GREATER
         // What Shouldly knows without being told: System.Text.Json's values are compared as JSON.
-        return JsonValues.TryEquals(expected, actual, out result);
-#else
-        return false;
+        if (JsonValues.TryEquals(expected, actual, out result))
+            return true;
 #endif
+
+        return NewtonsoftJson.TryEquals(expected, actual, out ruleType, out result);
     }
 }

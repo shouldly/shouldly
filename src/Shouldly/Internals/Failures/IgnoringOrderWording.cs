@@ -59,7 +59,8 @@ static class IgnoringOrderWording
 
         if (actualMissingMessage.Length == 0 && expectedMissingMessage.Length == 0)
         {
-            // Both sides were too long to tell what's missing, so show them as far as they were read.
+            // Both sides were too long to tell what's missing, so show them as far as they were read. Or neither has
+            // any items, and an equality rule told them apart.
             return $"""
                     {subject}
                         {sentence.Phrase} (ignoring order{caseSensitivity})
