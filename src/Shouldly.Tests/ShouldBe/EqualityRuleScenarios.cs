@@ -46,6 +46,15 @@ public class EqualityRuleScenarios
     }
 
     [Fact]
+    public void RuleCoveredSequenceWithNoItemsIgnoringOrder()
+    {
+        // There are no elements to match, so the rule decides.
+        A.ShouldBe(new Leaf("a"), ignoreOrder: true);
+        Should.Throw<ShouldAssertException>(() => A.ShouldBe(B, ignoreOrder: true));
+        Should.Throw<ShouldAssertException>(() => A.ShouldBe(new Branch(), ignoreOrder: true));
+    }
+
+    [Fact]
     public void DictionaryValues()
     {
         var dictionary = new Dictionary<string, Node> { ["k"] = A };

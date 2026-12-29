@@ -10,8 +10,8 @@ public static partial class ShouldlyConfiguration
     /// <summary>
     /// Registers how Shouldly decides whether two values of type <typeparamref name="T"/> are equal, for a type whose
     /// own <see cref="object.Equals(object)"/> or enumeration doesn't capture its meaning. For example, to compare
-    /// Newtonsoft.Json values as JSON:
-    /// <code>ShouldlyConfiguration.UseEquality&lt;JToken&gt;(JToken.DeepEquals);</code>
+    /// LINQ to XML nodes as XML:
+    /// <code>ShouldlyConfiguration.UseEquality&lt;XNode&gt;(XNode.DeepEquals);</code>
     /// </summary>
     /// <remarks>
     /// The rule applies wherever Shouldly compares two values that are both instances of <typeparamref name="T"/>,
