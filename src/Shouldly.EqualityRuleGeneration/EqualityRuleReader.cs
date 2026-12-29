@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Shouldly.SourceGeneration.Model;
@@ -30,21 +31,18 @@ internal static class EqualityRuleReader
 
         foreach (var (typeName, methodName) in ParseItems(items))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             // The project doesn't reference the library, which is what most items are for.
             if (Find(typeName, compilation) is not { } type)
                 continue;
 
-            if (Resolve(type, methodName, compilation, out var method) is { } problem)
+            if (Name(type, methodName, compilation, out var rule) is { } problem)
                 problems.Add(new(typeName, problem));
             else
-                rules.Add(new(
-                    NameOf(type),
-                    $"{NameOf(method!.ContainingType)}.{Identifier(method.Name)}",
-                    NameOf(method.Parameters[0].Type),
-                    NameOf(method.Parameters[1].Type)));
+                rules.Add(rule!);
         }
+
+        if (rules.Count > 0)
+            RemoveThoseThatDoNotCompile(rules, problems, compilation, cancellationToken);
 
         return new(rules.ToEquatableArray(), problems.ToEquatableArray(), declaresAttribute);
     }
@@ -78,19 +76,15 @@ internal static class EqualityRuleReader
                attributes.Exists(attribute => SymbolEqualityComparer.Default.Equals(attribute.ContainingAssembly, compilation.Assembly));
     }
 
-    /// <summary>Finds the method, or says why the item can't be registered.</summary>
-    private static string? Resolve(INamedTypeSymbol type, string methodName, Compilation compilation, out IMethodSymbol? method)
+    /// <summary>Names the type and the method as C# does, or says why that can't be done.</summary>
+    private static string? Name(INamedTypeSymbol type, string methodName, Compilation compilation, out EqualityRule? rule)
     {
-        method = null;
+        rule = null;
 
         if (methodName.Length == 0)
             return "the item has no Method";
         if (type.IsGenericType)
             return "the type is generic";
-        if (type.IsStatic || type.IsRefLikeType)
-            return "no value can be of this type";
-        if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-            return "the type isn't accessible from this project";
 
         var declaringType = type;
         var lastDot = methodName.LastIndexOf('.');
@@ -104,41 +98,45 @@ internal static class EqualityRuleReader
             declaringType = found;
         }
 
-        // An interface's static abstract or virtual method can't be called on the interface itself.
-        var methods = declaringType.GetMembers(methodName).OfType<IMethodSymbol>()
-            .Where(candidate =>
-                candidate is { IsStatic: true, IsAbstract: false, IsVirtual: false, IsGenericMethod: false, ReturnType.SpecialType: SpecialType.System_Boolean, Parameters.Length: 2 } &&
-                !declaringType.IsGenericType &&
-                candidate.Parameters.All(parameter => parameter.RefKind == RefKind.None && Takes(parameter.Type, type, compilation)) &&
-                compilation.IsSymbolAccessibleWithin(candidate, compilation.Assembly))
-            .ToList();
+        if (declaringType.IsGenericType)
+            return $"'{declaringType.ToDisplayString()}' is generic";
+        if (!SyntaxFacts.IsValidIdentifier(methodName))
+            return $"'{methodName}' isn't the name of a method";
 
-        // One declared for the type itself comes before any that take a base type.
-        method = methods.Find(candidate => candidate.Parameters.All(parameter => SymbolEqualityComparer.Default.Equals(parameter.Type, type)))
-                 ?? methods.FirstOrDefault();
-
-        if (method is null)
-            return $"'{declaringType.ToDisplayString()}' has no accessible static method 'bool {methodName}({type.Name}, {type.Name})'";
-        if (methods.Count > 1 && !method.Parameters.All(parameter => SymbolEqualityComparer.Default.Equals(parameter.Type, type)))
-            return $"more than one '{methodName}' of '{declaringType.ToDisplayString()}' takes two of the type";
-        if (IsObsoleteAsError(type) || IsObsoleteAsError(declaringType) || IsObsoleteAsError(method))
-            return "the type or the method is marked obsolete, as an error";
-
+        rule = new(type.ToDisplayString(), NameOf(type), $"{NameOf(declaringType)}.{Identifier(methodName)}");
         return null;
     }
 
-    private static bool IsObsoleteAsError(ISymbol symbol) =>
-        symbol.GetAttributes().Any(attribute =>
-            attribute.AttributeClass?.ToDisplayString() == "System.ObsoleteAttribute" &&
-            attribute.ConstructorArguments is [_, { Value: true }]);
+    /// <summary>
+    /// Has the compiler check each rule. Whether a method suits depends on its overloads, on what is accessible,
+    /// obsolete or can be named, and on much else that only the compiler gets right. A mistake here would break the
+    /// project's build.
+    /// </summary>
+    private static void RemoveThoseThatDoNotCompile(
+        List<EqualityRule> rules, List<EqualityRuleProblem> problems, Compilation compilation, CancellationToken cancellationToken)
+    {
+        // One to a line, so that the line of an error says which rule it is about.
+        var code = "#pragma warning disable\nstatic class ShouldlyEqualityRuleCheck {\n" +
+                   string.Concat(rules.Select((rule, i) => $"static void Rule{i}() => {EqualityRuleWriter.Registration(rule)};\n")) + "}";
+        const int FirstRuleLine = 2;
 
-    // What the type converts to without a conversion of the user's own, or boxing.
-    private static bool Takes(ITypeSymbol parameter, ITypeSymbol type, Compilation compilation) =>
-        compilation.ClassifyCommonConversion(type, parameter) is { IsImplicit: true } conversion &&
-        (conversion.IsIdentity || conversion.IsReference);
+        var options = compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions
+                      ?? new CSharpParseOptions(((CSharpCompilation)compilation).LanguageVersion);
+        var tree = CSharpSyntaxTree.ParseText(code, options, cancellationToken: cancellationToken);
+        var errors = compilation.AddSyntaxTrees(tree).GetSemanticModel(tree).GetDiagnostics(cancellationToken: cancellationToken)
+            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            .GroupBy(diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line - FirstRuleLine)
+            .OrderByDescending(line => line.Key);
+
+        foreach (var error in errors)
+        {
+            problems.Add(new(rules[error.Key].DisplayName, error.First().GetMessage(CultureInfo.InvariantCulture)));
+            rules.RemoveAt(error.Key);
+        }
+    }
 
     private static string NameOf(ITypeSymbol type) =>
-        type.TypeKind == TypeKind.Dynamic ? "object" : type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
     private static string Identifier(string name) =>
         SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;

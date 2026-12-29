@@ -7,7 +7,7 @@ namespace Shouldly.EqualityRuleGeneration.Tests;
 
 public class GeneratorTests
 {
-    private const string Library = "namespace Library { public class Node { public static bool DeepEquals(Node a, Node b) => true; } }";
+    private const string Library = "namespace Library { public class Node : System.IEquatable<Node> { public static bool DeepEquals(Node a, Node b) => true; public bool Equals(Node other) => true; } }";
 
     private static readonly string[] Platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
 
@@ -16,7 +16,7 @@ public class GeneratorTests
     {
         var result = Run("Library.Node=DeepEquals", Library);
 
-        Generated(result).ShouldContain("global::Library.Node.DeepEquals((global::Library.Node)expected, (global::Library.Node)actual)");
+        Generated(result).ShouldContain("AddDefault<global::Library.Node>(global::Library.Node.DeepEquals);");
         Generated(result).ShouldNotContain("class ModuleInitializerAttribute");
         result.Diagnostics.ShouldBeEmpty();
     }
@@ -24,7 +24,7 @@ public class GeneratorTests
     [Fact]
     public void RegistersAMethodOfAnotherType() =>
         Generated(Run("Library.Node=Mine.Rules.Same", Library + "namespace Mine { static class Rules { internal static bool Same(object a, object b) => true; } }"))
-            .ShouldContain("global::Mine.Rules.Same((object)expected, (object)actual)");
+            .ShouldContain("AddDefault<global::Library.Node>(global::Mine.Rules.Same);");
 
     [Fact]
     public void RegistersANestedTypeAndAStruct()
@@ -35,20 +35,40 @@ public class GeneratorTests
             struct Point { internal static bool Same(Point a, Point b) => true; }
             """));
 
-        code.ShouldContain("AddDefault<global::Outer.Inner>(");
-        code.ShouldContain("global::Outer.Inner.Same(");
-        code.ShouldContain("AddDefault<global::Point>(");
+        code.ShouldContain("AddDefault<global::Outer.Inner>(global::Outer.Inner.Same);");
+        code.ShouldContain("AddDefault<global::Point>(global::Point.Same);");
     }
 
-    // Run checks that the code compiles, which it wouldn't with the name of the method alone.
     [Theory]
-    [InlineData("bool Same(object a, object b) => true; public static int Same(Library.Node a, Library.Node b) => 0;", "(object)expected, (object)actual")]
-    [InlineData("bool Same(object a, object b) => true; public static bool Same<T>(T a, T b) => true;", "(object)expected, (object)actual")]
-    [InlineData("bool Same(object a, object b) => true; public static bool Same(Library.Node a, Library.Node b) => true;", "(global::Library.Node)expected, (global::Library.Node)actual")]
-    [InlineData("bool Same(dynamic a, dynamic b) => true;", "(object)expected, (object)actual")]
-    public void CallsTheMethodItFoundWhateverItsOverloads(string methods, string arguments) =>
-        Generated(Run("Library.Node=Rules.Same", Library + "public class Rules { public static " + methods + " }"))
-            .ShouldContain(arguments);
+    [InlineData("public static bool Same(object a, object b) => true; public static bool Same(Library.Node a, Library.Node b) => true;")]
+    [InlineData("public static bool Same(object a, object b) => true; public static bool Same(System.IEquatable<Library.Node> a, object b) => true;")]
+    [InlineData("public static bool Same(dynamic a, dynamic b) => true;")]
+    [InlineData("public static bool Same<T>(T a, T b) => true;")]
+    [InlineData("[System.Obsolete] public static bool Same(Library.Node a, Library.Node b) => true;")]
+    [InlineData("[System.Diagnostics.CodeAnalysis.Experimental(\"X\")] public static bool Same(Library.Node a, Library.Node b) => true;")]
+    public void RegistersAnyMethodTheCompilerAccepts(string methods) =>
+        Generated(Run("Library.Node=Rules.Same", Library + "public class Rules { " + methods + " }"))
+            .ShouldContain("global::Rules.Same");
+
+    // Only the name of an obsolete type itself is an error.
+    [Fact]
+    public void RegistersAMethodOfATypeNestedInAnObsoleteOne() =>
+        Generated(Run("Library.Node=Gone+Inner.Same", Library +
+            """[System.Obsolete("Gone", true)] public class Gone { public class Inner { public static bool Same(Library.Node a, Library.Node b) => true; } }"""))
+            .ShouldContain("global::Gone.Inner.Same");
+
+    // The type a method takes can be one that this project can't name.
+    [Fact]
+    public void RegistersAMethodThatTakesATypeReferencedOnlyUnderAnAlias()
+    {
+        var root = Compile("namespace Base { public class Root { } }", assemblyName: "Base");
+        var node = Compile(
+            "namespace Library { public class Node : Base.Root { } public static class Rules { public static bool Same(Base.Root a, Base.Root b) => true; } }",
+            references: [.. Net(), root.ToMetadataReference()], assemblyName: "Library");
+
+        Generated(Run("Library.Node=Library.Rules.Same", "", references: [.. Net(), node.ToMetadataReference(), root.ToMetadataReference(aliases: ["Hidden"])]))
+            .ShouldContain("global::Library.Rules.Same");
+    }
 
     [Fact]
     public void TheLastItemForATypeWins()
@@ -75,25 +95,27 @@ public class GeneratorTests
     [Theory]
     [InlineData("Library.Node=", "the item has no Method")]
     [InlineData("Library.Node", "the item has no Method")]
-    [InlineData("Library.Node=Missing", "'Library.Node' has no accessible static method 'bool Missing(Node, Node)'")]
     [InlineData("Library.Node=Not.There.Same", "there is no type 'Not.There'")]
-    [InlineData("Library.Node=Odd.Instance", "has no accessible static method")]
-    [InlineData("Library.Node=Odd.Hidden", "has no accessible static method")]
-    [InlineData("Library.Node=Odd.WrongReturn", "has no accessible static method")]
-    [InlineData("Library.Node=Odd.WrongParameters", "has no accessible static method")]
-    [InlineData("Library.Node=Odd.ByReference", "has no accessible static method")]
-    [InlineData("Library.Node=Odd.Ambiguous", "more than one 'Ambiguous' of 'Odd' takes two of the type")]
-    [InlineData("Library.Node=Odd.Banned", "marked obsolete, as an error")]
-    [InlineData("Library.Node=IOdd.Abstract", "has no accessible static method")]
-    [InlineData("Library.Node=IOdd.Virtual", "has no accessible static method")]
+    [InlineData("Library.Node=Same(a, b)", "'Same(a, b)' isn't the name of a method")]
     [InlineData("Holder`1=Same", "the type is generic")]
-    [InlineData("Odd+Private=Same", "the type isn't accessible from this project")]
-    [InlineData("System.Math=Max", "no value can be of this type")]
+    [InlineData("Library.Node=Holder`1.Same", "'Holder<T>' is generic")]
+    [InlineData("Library.Node=Missing", "'Node' does not contain a definition for 'Missing'")]
+    [InlineData("Library.Node=Odd.Instance", "An object reference is required")]
+    [InlineData("Library.Node=Odd.Hidden", "inaccessible due to its protection level")]
+    [InlineData("Library.Node=Odd.WrongReturn", "has the wrong return type")]
+    [InlineData("Library.Node=Odd.WrongParameters", "cannot convert from 'method group'")]
+    [InlineData("Library.Node=Odd.ByReference", "cannot convert from 'method group'")]
+    [InlineData("Library.Node=Odd.Ambiguous", "The call is ambiguous")]
+    [InlineData("Library.Node=Odd.Banned", "is obsolete: 'Gone'")]
+    [InlineData("Library.Node=IOdd.Abstract", "static virtual or abstract interface member")]
+    [InlineData("Library.Node=IOdd.Virtual", "static virtual or abstract interface member")]
+    [InlineData("Odd+Private=Same", "inaccessible due to its protection level")]
+    [InlineData("System.Math=Max", "static types cannot be used as type arguments")]
     public void ReportsAnItemItCannotRegister(string item, string reason)
     {
         var result = Run(item, Library +
             """
-            class Holder<T> { }
+            class Holder<T> { public static bool Same(Library.Node a, Library.Node b) => true; }
             interface IOdd
             {
                 static abstract bool Abstract(Library.Node a, Library.Node b);
@@ -122,10 +144,14 @@ public class GeneratorTests
     [Fact]
     public void AProblemWithOneItemLeavesTheOthers()
     {
-        var result = Run("Library.Node=DeepEquals|Other=Missing", Library + "class Other { }");
+        var result = Run("First=Missing|Library.Node=DeepEquals|Third=Missing", Library + "class First { } class Third { }");
 
         Generated(result).ShouldContain("Library.Node.DeepEquals");
-        result.Diagnostics.ShouldHaveSingleItem();
+        Generated(result).ShouldNotContain("Missing");
+        result.Diagnostics.Select(problem => problem.GetMessage()).ShouldBe([
+            "The ShouldlyEqualityRule item for 'First' can't be registered: 'First' does not contain a definition for 'Missing'",
+            "The ShouldlyEqualityRule item for 'Third' can't be registered: 'Third' does not contain a definition for 'Missing'"
+        ], ignoreOrder: true);
     }
 
     // .NET Framework has no ModuleInitializerAttribute. netstandard2.0's reference assembly stands in for it here.
@@ -244,7 +270,7 @@ public class GeneratorTests
                 public abstract class Enum : ValueType { } public abstract class Delegate { } public abstract class MulticastDelegate : Delegate { }
                 public class Attribute { } public class Exception { } public enum AttributeTargets { Method = 64 }
                 public class AttributeUsageAttribute : Attribute { public AttributeUsageAttribute(AttributeTargets on) { } public bool Inherited { get; set; } }
-                public delegate void Action(); public delegate R Func<in A, in B, out R>(A a, B b);
+                public interface IEquatable<T> { bool Equals(T other); } public delegate void Action(); public delegate R Func<in A, in B, out R>(A a, B b);
             }
             namespace System.CodeDom.Compiler { public class GeneratedCodeAttribute : Attribute { public GeneratedCodeAttribute(string tool, string version) { } } }
             namespace System.Diagnostics.CodeAnalysis { public class ExcludeFromCodeCoverageAttribute : Attribute { } }

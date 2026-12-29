@@ -457,6 +457,7 @@ No code is generated in:
 
 - F# and Visual Basic
 - C# before version 11, in a project without `ModuleInitializerAttribute`: one for .NET Framework, whose default is C# 7.3, or .NET Standard, that doesn't declare it. With the attribute, C# 9 is enough.
+- a project that references Newtonsoft.Json only under an alias
 
 There, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register the rule yourself, before any test runs, from your test framework's setup for the whole assembly (xUnit v3's `AssemblyFixture`, NUnit's `[SetUpFixture]` or MSTest's `[AssemblyInitialize]`):
 

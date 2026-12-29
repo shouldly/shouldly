@@ -78,7 +78,7 @@ An MSBuild item that registers an equality rule for a type of another library, i
 </ItemGroup>
 ```
 
-`Include` is the full name of the type. `Method` is a static method that takes two values of the type and returns whether they are equal: only its name when the type declares it, or else its full name, such as `MyCompany.Testing.MoneyRules.AreEqual`. Shouldly generates the code that registers it when the test assembly is loaded. An item for a type the project can't see is skipped, so one list can serve many projects.
+`Include` is the full name of the type. `Method` is a static method that takes two values of the type and returns whether they are equal: only its name when the type declares it, or else its full name, such as `MyCompany.Testing.MoneyRules.AreEqual`. Shouldly generates the code that registers it when the test assembly is loaded. An item for a type the project can't see is skipped, so one list can serve many projects. That includes a type of an assembly it references only under an [alias](https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/extern-alias).
 
 For one project, [`UseEquality`](#useequality) in code does the same, and the compiler checks it. An item is for:
 

@@ -72,16 +72,13 @@ internal static class EqualityRuleWriter
 
             """);
 
-        // The casts choose the method that was found, whatever its overloads.
         for (var i = 0; i < model.Rules.Count; i++)
         {
-            var rule = model.Rules[i];
             code.Append(
                 $"""
 
                         private static void Rule{i}() =>
-                            global::Shouldly.EqualityRuleRegistry.AddDefault<{rule.Type}>(static (expected, actual) =>
-                                {rule.Method}(({rule.Expected})expected, ({rule.Actual})actual));
+                            {Registration(model.Rules[i])};
 
                 """);
         }
@@ -89,4 +86,11 @@ internal static class EqualityRuleWriter
         code.Append("    }\n}\n");
         return code.Replace("\r\n", "\n").ToString();
     }
+
+    /// <summary>
+    /// The call that registers a rule. It names the method rather than calling it from a lambda, so that a method that
+    /// is missing at run time is found out by registering it, and not by an assertion.
+    /// </summary>
+    public static string Registration(EqualityRule rule) =>
+        $"global::Shouldly.EqualityRuleRegistry.AddDefault<{rule.Type}>({rule.Method})";
 }
