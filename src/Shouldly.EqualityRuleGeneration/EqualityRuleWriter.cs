@@ -51,7 +51,7 @@ internal static class EqualityRuleWriter
             """);
 
         for (var i = 0; i < model.Rules.Count; i++)
-            code.Append($"            TryRegister(Rule{i});\n");
+            code.Append($"            TryRegister({MethodFor(i)});\n");
 
         code.Append(
             """
@@ -77,7 +77,7 @@ internal static class EqualityRuleWriter
             code.Append(
                 $"""
 
-                        private static void Rule{i}() =>
+                        private static void {MethodFor(i)}() =>
                             {Registration(model.Rules[i])};
 
                 """);
@@ -87,10 +87,11 @@ internal static class EqualityRuleWriter
         return code.Replace("\r\n", "\n").ToString();
     }
 
-    /// <summary>
-    /// The call that registers a rule. It names the method rather than calling it from a lambda, so that a method that
-    /// is missing at run time is found out by registering it, and not by an assertion.
-    /// </summary>
-    public static string Registration(EqualityRule rule) =>
+    /// <summary>The name of the generated method that registers a rule, by the rule's place in the model.</summary>
+    public static string MethodFor(int rule) => $"Rule{rule}";
+
+    // This names the method rather than calling it from a lambda, so that a method that is missing at run time is found
+    // out by registering it, and not by an assertion.
+    private static string Registration(EqualityRule rule) =>
         $"global::Shouldly.EqualityRuleRegistry.AddDefault<{rule.Type}>({rule.Method})";
 }

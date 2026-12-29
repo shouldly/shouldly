@@ -193,6 +193,31 @@ public class GeneratorTests
         Run("Library.Node=DeepEquals", Library, LanguageVersion.CSharp10, ambiguous).GeneratedSources.ShouldBeEmpty();
     }
 
+    // It is internal to a library that shares its internals, say, and isn't the one that .NET has.
+    [Theory]
+    [InlineData("[AttributeUsage(AttributeTargets.Class)] public sealed class ModuleInitializerAttribute : Attribute { }", "is not valid on this declaration type")]
+    [InlineData("public sealed class ModuleInitializerAttribute : Attribute { public ModuleInitializerAttribute(string reason) { } }", "no argument given")]
+    public void ReportsEveryItemWhenTheAttributeCannotBeUsed(string attribute, string reason)
+    {
+        var library = Compile("namespace System.Runtime.CompilerServices { " + attribute + " }", references: NetStandard(), assemblyName: "Library");
+
+        var result = Run("Library.Node=DeepEquals|Other=Same", Library + "class Other { public static bool Same(Other a, Other b) => true; }",
+            references: [.. NetStandard(), library.ToMetadataReference()]);
+
+        result.GeneratedSources.ShouldBeEmpty();
+        result.Diagnostics.Length.ShouldBe(2);
+        result.Diagnostics.ShouldAllBe(problem => problem.Id == "SHLDLY3001" && problem.GetMessage().Contains(reason));
+    }
+
+    [Fact]
+    public void ReportsAnItemWhenTheProjectHasATypeOfTheGeneratedName()
+    {
+        var result = Run("Library.Node=DeepEquals", Library + "namespace Shouldly.Generated { class GeneratedEqualityRules { } }");
+
+        result.GeneratedSources.ShouldBeEmpty();
+        result.Diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain("already contains a definition for 'GeneratedEqualityRules'");
+    }
+
     [Theory]
     [InlineData(LanguageVersion.CSharp7_3, true, false)]
     [InlineData(LanguageVersion.CSharp10, true, false)]
@@ -268,7 +293,7 @@ public class GeneratorTests
             {
                 public class Object { } public class String { } public abstract class ValueType { } public struct Void { } public struct Boolean { } public struct Int32 { } public struct IntPtr { }
                 public abstract class Enum : ValueType { } public abstract class Delegate { } public abstract class MulticastDelegate : Delegate { }
-                public class Attribute { } public class Exception { } public enum AttributeTargets { Method = 64 }
+                public class Attribute { } public class Exception { } public enum AttributeTargets { Class = 4, Method = 64 }
                 public class AttributeUsageAttribute : Attribute { public AttributeUsageAttribute(AttributeTargets on) { } public bool Inherited { get; set; } }
                 public interface IEquatable<T> { bool Equals(T other); } public delegate void Action(); public delegate R Func<in A, in B, out R>(A a, B b);
             }

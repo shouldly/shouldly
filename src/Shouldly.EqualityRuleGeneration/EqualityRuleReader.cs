@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Shouldly.SourceGeneration.Model;
 
 namespace Shouldly.EqualityRuleGeneration;
@@ -42,7 +43,7 @@ internal static class EqualityRuleReader
         }
 
         if (rules.Count > 0)
-            RemoveThoseThatDoNotCompile(rules, problems, compilation, cancellationToken);
+            RemoveThoseThatDoNotCompile(rules, problems, declaresAttribute, compilation, cancellationToken);
 
         return new(rules.ToEquatableArray(), problems.ToEquatableArray(), declaresAttribute);
     }
@@ -108,30 +109,35 @@ internal static class EqualityRuleReader
     }
 
     /// <summary>
-    /// Has the compiler check each rule. Whether a method suits depends on its overloads, on what is accessible,
-    /// obsolete or can be named, and on much else that only the compiler gets right. A mistake here would break the
-    /// project's build.
+    /// Has the compiler check the file that these rules would generate. Whether a method suits depends on its overloads,
+    /// on what is accessible, obsolete or can be named, and on much else that only the compiler gets right. A mistake
+    /// here would break the project's build.
     /// </summary>
     private static void RemoveThoseThatDoNotCompile(
-        List<EqualityRule> rules, List<EqualityRuleProblem> problems, Compilation compilation, CancellationToken cancellationToken)
+        List<EqualityRule> rules, List<EqualityRuleProblem> problems, bool declaresAttribute, Compilation compilation, CancellationToken cancellationToken)
     {
-        // One to a line, so that the line of an error says which rule it is about.
-        var code = "#pragma warning disable\nstatic class ShouldlyEqualityRuleCheck {\n" +
-                   string.Concat(rules.Select((rule, i) => $"static void Rule{i}() => {EqualityRuleWriter.Registration(rule)};\n")) + "}";
-        const int FirstRuleLine = 2;
-
+        var code = EqualityRuleWriter.Write(new(rules.ToEquatableArray(), [], declaresAttribute));
         var options = compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions
                       ?? new CSharpParseOptions(((CSharpCompilation)compilation).LanguageVersion);
-        var tree = CSharpSyntaxTree.ParseText(code, options, cancellationToken: cancellationToken);
+        var tree = CSharpSyntaxTree.ParseText(code, options, path: "ShouldlyEqualityRuleCheck.cs", cancellationToken: cancellationToken);
+        var root = tree.GetRoot(cancellationToken);
         var errors = compilation.AddSyntaxTrees(tree).GetSemanticModel(tree).GetDiagnostics(cancellationToken: cancellationToken)
             .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .GroupBy(diagnostic => diagnostic.Location.GetLineSpan().StartLinePosition.Line - FirstRuleLine)
-            .OrderByDescending(line => line.Key);
+            .ToLookup(
+                diagnostic => root.FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<MethodDeclarationSyntax>()?.Identifier.Text ?? "",
+                diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture));
 
-        foreach (var error in errors)
+        // An error outside the methods that register a rule each, such as an attribute that can't be used, is one for them all.
+        var ruleMethods = rules.Select((_, i) => EqualityRuleWriter.MethodFor(i)).ToList();
+        var errorForAll = errors.Where(method => !ruleMethods.Contains(method.Key)).SelectMany(method => method).FirstOrDefault();
+
+        for (var i = rules.Count - 1; i >= 0; i--)
         {
-            problems.Add(new(rules[error.Key].DisplayName, error.First().GetMessage(CultureInfo.InvariantCulture)));
-            rules.RemoveAt(error.Key);
+            if ((errors[ruleMethods[i]].FirstOrDefault() ?? errorForAll) is not { } error)
+                continue;
+
+            problems.Add(new(rules[i].DisplayName, error));
+            rules.RemoveAt(i);
         }
     }
 
