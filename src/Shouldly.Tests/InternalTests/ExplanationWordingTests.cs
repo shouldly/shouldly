@@ -86,6 +86,9 @@ public class ExplanationWordingTests
         // One type, with its own equality
         ["Equals override"] = (() => Explain(new Versioned("a", 1), new Versioned("a", 2)), "but Versioned.Equals returned false"),
         ["IEquatable without an Equals override"] = (() => Explain(new NeverEquatable(), new NeverEquatable()), "but NeverEquatable.Equals returned false"),
+        // Finding out whether these are records threw, which left the line out (#1536)
+        ["Equals with a generic overload"] = (() => Explain(new Tagged("a", 1), new Tagged("a", 2)), "but Tagged.Equals returned false"),
+        ["Equals overloads for two interfaces"] = (() => Explain(new EquatableToTwo(), new EquatableToTwo()), "but EquatableToTwo.Equals returned false"),
         ["IComparable without Equals"] = (() => Explain(new Ranked("a", 1), new Ranked("a", 2)), "but they are different instances, and Ranked compares by reference"),
         ["Equals that throws when asked again"] = (() => Explain(new ThrowsOnEquals(), new ThrowsOnEquals()), "but they are not equal as ThrowsOnEquals compares them"),
 
@@ -105,6 +108,9 @@ public class ExplanationWordingTests
         ["record within a record"] = (
             () => Explain(new Wrapper(new Order(1, ["a"])), new Wrapper(new Order(1, ["a"]))),
             $"but at Inner.Lines, they are different instances, and List<String> compares by reference; {UseEquivalentTo}"),
+        ["record with a generic Equals overload"] = (
+            () => Explain(new TaggedOrder(1, ["a"]), new TaggedOrder(1, ["a"])),
+            $"but at Lines, they are different instances, and List<String> compares by reference; {UseEquivalentTo}"),
         ["record struct"] = (
             () => Explain(new Point(1, [1]), new Point(1, [1])),
             $"but at Tags, they are different instances, and Int32[] compares by reference; {UseEquivalentTo}"),
@@ -298,7 +304,42 @@ public class ExplanationWordingTests
         public override string ToString() => name;
     }
 
+    private sealed class Tagged(string name, int version) : IEquatable<Tagged>
+    {
+        private int Version { get; } = version;
+
+        public bool Equals(Tagged? other) => other?.Version == Version;
+
+        public bool Equals<TComparer>(Tagged? other)
+            where TComparer : IEqualityComparer<Tagged>, new() => new TComparer().Equals(this, other!);
+
+        public override bool Equals(object? obj) => Equals(obj as Tagged);
+
+        public override int GetHashCode() => Version;
+
+        public override string ToString() => name;
+    }
+
+    private sealed record TaggedOrder(int Id, List<string> Lines)
+    {
+        public bool Equals<TComparer>(TaggedOrder? other)
+            where TComparer : IEqualityComparer<TaggedOrder>, new() => new TComparer().Equals(this, other!);
+    }
+
+    private interface IFirst;
+
+    private interface ISecond;
+
 #pragma warning disable CA1067
+    private sealed class EquatableToTwo : IFirst, ISecond, IEquatable<IFirst>, IEquatable<ISecond>
+    {
+        public bool Equals(IFirst? other) => false;
+
+        public bool Equals(ISecond? other) => false;
+
+        public override string ToString() => "two";
+    }
+
     private sealed class NeverEquatable : IEquatable<NeverEquatable>
     {
         public bool Equals(NeverEquatable? other) => false;

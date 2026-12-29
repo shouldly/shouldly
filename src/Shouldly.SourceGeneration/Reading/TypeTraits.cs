@@ -26,6 +26,8 @@ internal static class TypeTraits
         "System.IO.TextWriter",
         "System.IO.TextReader",
         "System.IO.Stream",
+        "System.Runtime.InteropServices.SafeHandle",
+        "System.Runtime.InteropServices.CriticalHandle",
         "System.Net.Http.HttpContent"
     ];
 

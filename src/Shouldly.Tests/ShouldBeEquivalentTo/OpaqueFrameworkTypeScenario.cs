@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Win32.SafeHandles;
 
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
@@ -75,6 +77,61 @@ public class OpaqueFrameworkTypeScenario
     }
 
     [Fact]
+    public void ShouldFailWhenComparingDistinctSafeHandles()
+    {
+        using var subject = new SafeFileHandle(new IntPtr(5), ownsHandle: false);
+        using var expected = new SafeFileHandle(new IntPtr(6), ownsHandle: false);
+
+        Verify.ShouldFail(() =>
+            subject.ShouldBeEquivalentTo(expected, "Some additional context"));
+    }
+
+    [Fact]
+    public void ShouldFailForHandlesOfAnyType()
+    {
+        using var waitA = new SafeWaitHandle(new IntPtr(5), ownsHandle: false);
+        using var waitB = new SafeWaitHandle(new IntPtr(6), ownsHandle: false);
+        AssertOpaque(waitA, waitB, "Microsoft.Win32.SafeHandles.SafeWaitHandle");
+        Should.Throw<ShouldAssertException>(() => new { Handle = waitA }.ShouldBeEquivalentTo(new { Handle = waitB }))
+            .Message.ShouldContain("Cannot compare members of");
+
+        using var safeA = new UserSafeHandle(5);
+        using var safeB = new UserSafeHandle(6);
+        AssertOpaque(safeA, safeB, typeof(UserSafeHandle).FullName!);
+
+        using var criticalA = new UserCriticalHandle(5);
+        using var criticalB = new UserCriticalHandle(6);
+        AssertOpaque(criticalA, criticalB, typeof(UserCriticalHandle).FullName!);
+    }
+
+    [Fact]
+    public void ShouldPassWhenSameHandleIsCompared()
+    {
+        using var file = new SafeFileHandle(new IntPtr(5), ownsHandle: false);
+        file.ShouldBeEquivalentTo(file);
+        new { Handle = file }.ShouldBeEquivalentTo(new { Handle = file });
+
+        using var safe = new UserSafeHandle(5);
+        safe.ShouldBeEquivalentTo(safe);
+
+        using var critical = new UserCriticalHandle(5);
+        critical.ShouldBeEquivalentTo(critical);
+    }
+
+    [Fact]
+    public void ShouldCompareHandlesByAnEqualityRule()
+    {
+        using var five = new UserSafeHandle(5);
+        using var otherFive = new UserSafeHandle(5);
+        using var six = new UserSafeHandle(6);
+        var options = new EquivalencyOptions()
+            .UseEquality<SafeHandle>((expected, actual) => expected.DangerousGetHandle() == actual.DangerousGetHandle());
+
+        five.ShouldBeEquivalentTo(otherFive, options);
+        Should.Throw<ShouldAssertException>(() => five.ShouldBeEquivalentTo(six, options));
+    }
+
+    [Fact]
     public void ShouldNotFoldOpaqueMemberGuidanceInsideTypeWithOwnEquals()
     {
         var actual = new Envelope(new StringBuilder("abc"), 1);
@@ -91,6 +148,26 @@ public class OpaqueFrameworkTypeScenario
         var ex = Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(expected));
         ex.Message.ShouldContain("Cannot compare members of");
         ex.Message.ShouldContain(expectedTypeName);
+    }
+
+    private sealed class UserSafeHandle : SafeHandle
+    {
+        public UserSafeHandle(int value)
+            : base(IntPtr.Zero, ownsHandle: false) =>
+            SetHandle(new(value));
+
+        public override bool IsInvalid => handle == IntPtr.Zero;
+        protected override bool ReleaseHandle() => true;
+    }
+
+    private sealed class UserCriticalHandle : CriticalHandle
+    {
+        public UserCriticalHandle(int value)
+            : base(IntPtr.Zero) =>
+            SetHandle(new(value));
+
+        public override bool IsInvalid => handle == IntPtr.Zero;
+        protected override bool ReleaseHandle() => true;
     }
 
     private sealed class Envelope(StringBuilder notes, int weight)
