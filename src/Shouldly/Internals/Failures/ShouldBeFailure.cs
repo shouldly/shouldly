@@ -78,9 +78,9 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
     /// <param name="equality">How the assertion compared them, or null when that isn't known, as for a custom assertion.</param>
     internal static string Word(Sentence sentence, object? expectedValue, Equality? equality)
     {
-        var subject = sentence.Subject;
-        var expected = expectedValue.ToStringAwesomely();
-        var actualValue = sentence.ActualText;
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
+        var subject = sentence.SubjectOr(actualValue);
         string actual;
         if (sentence.Negated)
         {
