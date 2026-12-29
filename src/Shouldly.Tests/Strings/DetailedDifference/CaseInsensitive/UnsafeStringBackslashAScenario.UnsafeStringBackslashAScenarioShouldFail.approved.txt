@@ -2,7 +2,7 @@ str
     should be with options: Ignoring case
 "Stringone BackslashA"
     but was
-"StringOneBackslashA"
+"StringOne\aBackslashA"
     difference
                     ▼
 Expected: "Stringone BackslashA"

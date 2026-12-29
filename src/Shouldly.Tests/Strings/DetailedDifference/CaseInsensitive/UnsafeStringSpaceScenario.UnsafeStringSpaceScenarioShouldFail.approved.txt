@@ -1,6 +1,6 @@
 str
     should be with options: Ignoring case
-"Stringone	Space"
+"Stringone\tSpace"
     but was
 "StringOne Space"
     difference
