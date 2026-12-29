@@ -196,6 +196,8 @@ public class ScopedEqualityRuleScenarios
 
         Should.Throw<ShouldAssertException>(() => json["Type"].ShouldBe("WRONG"));
         Should.Throw<ShouldAssertException>(() => json["n"].ShouldBe(2));
+        Should.Throw<ShouldAssertException>(() => new JValue(1).ShouldBe(new JValue(2), ignoreOrder: true));
+        Should.Throw<ShouldAssertException>(() => new JArray().ShouldBe(new JObject(), ignoreOrder: true));
         Should.Throw<ShouldAssertException>(() => json["arr"]!.ShouldContain((JToken)"WRONG"));
         Should.Throw<ShouldAssertException>(() => json["n"].ShouldBeEquivalentTo(new JValue(2)));
         Should.Throw<ShouldAssertException>(() => new { Payload = json["n"] }.ShouldBeEquivalentTo(new { Payload = (JToken)2 }));

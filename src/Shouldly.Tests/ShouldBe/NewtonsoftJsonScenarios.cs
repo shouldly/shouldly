@@ -21,6 +21,8 @@ public class NewtonsoftJsonScenarios
         { "objects", () => Json.ShouldBe(JObject.Parse("""{"b":2}""")) },
         { "arrays", () => new JArray(1).ShouldBe(new JArray(2)) },
         { "arrays in any order", () => new JArray(1, 2).ShouldBe(new JArray(2, 3), ignoreOrder: true) },
+        { "single values in any order", () => new JValue(1).ShouldBe(new JValue(2), ignoreOrder: true) },
+        { "an empty array and object in any order", () => new JArray().ShouldBe(new JObject(), ignoreOrder: true) },
         { "declared as objects", () => ((object)new JValue(1)).ShouldBe(new JValue(2)) },
         { "ShouldNotContain", () => Json["arr"]!.ShouldNotContain((JToken)"WRONG") },
         { "ShouldBeOneOf", () => ((JToken)"x").ShouldBeOneOf([(JToken)"y", (JToken)"z"]) },
