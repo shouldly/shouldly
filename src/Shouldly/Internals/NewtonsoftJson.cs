@@ -28,13 +28,17 @@ static class NewtonsoftJson
     /// <exception cref="NotSupportedException"><c>JToken.DeepEquals</c> isn't there to call.</exception>
     public static bool TryEquals(object expected, object actual, [NotNullWhen(true)] out Type? tokenType, out bool result)
     {
+        result = false;
         tokenType = TokenTypeOf(expected);
-        if (tokenType is null || TokenTypeOf(actual) != tokenType)
+        if (tokenType is null || TokenTypeOf(actual) is not { } actualTokenType)
         {
             tokenType = null;
-            result = false;
             return false;
         }
+
+        // From two copies of the library, neither of which can compare the other's.
+        if (actualTokenType != tokenType)
+            return true;
 
         // Going on without it would let any two single values pass as equal.
         var deepEquals = DeepEqualsByTokenType.GetOrAdd(tokenType, static type => FindDeepEquals(type)) ??

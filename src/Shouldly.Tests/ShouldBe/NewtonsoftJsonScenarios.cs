@@ -78,16 +78,25 @@ public class NewtonsoftJsonScenarios
     [Fact]
     public void ATokenWithoutDeepEqualsIsNotCompared()
     {
-        var tokenType = AssemblyBuilder.DefineDynamicAssembly(new("Merged"), AssemblyBuilderAccess.Run)
-            .DefineDynamicModule("Merged")
-            .DefineType("Newtonsoft.Json.Linq.JToken", TypeAttributes.Public, typeof(List<object>))
-            .CreateType()!;
-
-        var exception = Should.Throw<NotSupportedException>(() =>
-            Activator.CreateInstance(tokenType).ShouldBe(Activator.CreateInstance(tokenType)));
+        var exception = Should.Throw<NotSupportedException>(() => TokenOfAnotherCopy().ShouldBe(TokenOfAnotherCopy()));
 
         exception.Message.ShouldContain("ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);");
     }
+
+    [Fact]
+    public void TokensOfTwoCopiesOfTheLibraryAreNotEqual()
+    {
+        TokenOfAnotherCopy().ShouldNotBe(new JValue(1));
+        Should.Throw<ShouldAssertException>(() => TokenOfAnotherCopy().ShouldBe(new JValue(1)));
+        Should.Throw<ShouldAssertException>(() => ((object)new JValue(1)).ShouldBe(TokenOfAnotherCopy()));
+    }
+
+    private static object TokenOfAnotherCopy() => Activator.CreateInstance(AnotherCopy)!;
+
+    private static readonly Type AnotherCopy = AssemblyBuilder.DefineDynamicAssembly(new("Merged"), AssemblyBuilderAccess.Run)
+        .DefineDynamicModule("Merged")
+        .DefineType("Newtonsoft.Json.Linq.JToken", TypeAttributes.Public, typeof(List<object>))
+        .CreateType()!;
 
     private sealed class ThrowsWhenCompared : Uri
     {
