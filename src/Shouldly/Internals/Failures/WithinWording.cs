@@ -16,13 +16,13 @@ static class WithinWording
     /// </param>
     internal static string Word(Sentence sentence, object? expectedValue, object? toleranceValue, Equality? equality)
     {
-        var subject = sentence.Subject;
         var tolerance = toleranceValue.ToStringAwesomely();
-        var expected = expectedValue.ToStringAwesomely();
-        var actualValue = sentence.ActualText;
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
+        var subject = sentence.SubjectOr(actualValue);
         var distance = DistanceBetween(sentence.Actual, expectedValue)?.ToStringAwesomely();
         string closing;
-        if (!sentence.SubjectShows(actualValue))
+        if (subject != actualValue)
         {
             closing = $"""
                            but was

@@ -189,7 +189,7 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 
 The generator also stops at a member whose type has more than eight generic types or arrays inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less.
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less. An object compared with itself needs no shape, so the same mock can be on both sides, although its type is made at run time and can't be named.
 
 Most of .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. Less common ones do, and these are the likeliest to turn up. Name them when the call doesn't show their type:
 

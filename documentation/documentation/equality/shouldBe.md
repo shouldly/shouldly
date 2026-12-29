@@ -446,17 +446,16 @@ To compare a type differently in one assertion, give it a rule of its own with [
 
 #### Newtonsoft.Json
 
-`JToken` (and so `JObject`, `JArray` and `JValue`) is enumerable, and only `JValue` overrides `Equals`. Without an equality rule, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register `JToken.DeepEquals` to compare them as JSON:
+`JToken` (and so `JObject`, `JArray` and `JValue`) needs no rule. Two of them are compared by `JToken.DeepEquals`, so as JSON, wherever they sit: on their own, as a member, in a collection. The order of an object's properties doesn't count:
 
 ```csharp
-[ModuleInitializer]
-internal static void Initialize() =>
-    ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+o["Type"].ShouldBe("x");                                                          // fails when it is "y"
+JObject.Parse("""{"a":1,"b":2}""").ShouldBe(JObject.Parse("""{"b":2,"a":1}"""));  // passes
 ```
 
-[`ShouldBeEquivalentTo` uses the rule too](#equality-rules-in-shouldbeequivalentto), so a token is compared as JSON wherever it sits in an object graph; without the rule, `JToken` comparisons can likewise pass with different values.
+`DeepEquals` tells an integer from a floating-point number, so `1` isn't equal to `1.0`. To compare tokens in another way, [register a rule](../configuration.md#useequality) for `JToken`, which replaces this one.
 
-To assert on a single value without a rule, convert the token rather than the expected value: `((string?)o["Type"]).ShouldBe("x")`.
+Shouldly doesn't reference Newtonsoft.Json. It finds the method by its name, in a way that trimming and NativeAOT understand.
 
 #### System.Text.Json
 

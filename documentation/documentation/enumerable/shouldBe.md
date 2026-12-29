@@ -52,7 +52,7 @@ newestFirst.ShouldBe(new SortedSet<int> { 1, 2, 3 }, ignoreOrder: true);    // p
 newestFirst.ShouldBe(new HashSet<int> { 1, 2, 3 });                         // passes: HashSet is unordered
 ```
 
-A dictionary's entries are matched by key, and their values compared, each the way `ShouldBe` compares a single value, as `ShouldBeEquivalentTo` matches them. Neither dictionary's own key comparer takes part, so a dictionary created with `StringComparer.OrdinalIgnoreCase` holding `"A"` doesn't equal one holding `"a"`. The failure message lists each key that is missing, isn't expected, or has a different value:
+A dictionary's entries are matched by key, and their values compared, each the way `ShouldBe` compares a single value, as `ShouldBeEquivalentTo` matches them. Neither dictionary's own key comparer takes part, so a dictionary created with `StringComparer.OrdinalIgnoreCase` holding `"A"` doesn't equal one holding `"a"`. Two dictionaries are compared this way whatever else they enumerate, such as MSBuild's `PropertyDictionary<T>`, whose own enumerator yields its values. To compare only the values, compare them as an `IEnumerable<T>` of those. The failure message lists each key that is missing, isn't expected, or has a different value:
 
 <!-- snippet: EnumerableShouldBeExamples.ShouldBeDictionary.codeSample.approved.cs -->
 <a id='snippet-EnumerableShouldBeExamples.ShouldBeDictionary.codeSample.approved.cs'></a>

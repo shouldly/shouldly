@@ -7,14 +7,14 @@ static class StringSequenceWording
 {
     internal static string Word(Sentence sentence, object? expectedValue, Equality? equality, Case? caseOption)
     {
-        var subject = sentence.Subject;
         // A custom comparer decides case sensitivity itself, so there's nothing accurate to say about it.
         var caseSensitivity = equality is { UsesCustomComparer: true }
             ? string.Empty
             : caseOption == Case.Insensitive
                 ? " (case insensitive comparison)"
                 : " (case sensitive comparison)";
-        var actualValue = sentence.ActualText;
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
+        var subject = sentence.SubjectOr(actualValue);
         string actual;
         if (sentence.Negated)
         {
@@ -30,7 +30,7 @@ static class StringSequenceWording
             actual = StringHelpers.LineBreak + actualValue;
         }
 
-        var expected = expectedValue.ToStringAwesomely();
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
         var message =
             $"""
              {subject}

@@ -24,6 +24,16 @@ public class FailureMessageTests
     }
 
     [Fact]
+    public void SeparateLineDiffsUseTheMessageLineBreak()
+    {
+        var formatter = new DifferenceHighlighting.LineDiffFormatter(Case.Sensitive);
+        var diff = formatter.FormatLineDiff("one\nsame\ntwo", "ONE\nsame\nTWO");
+
+        diff.ShouldContain("Expected: one" + StringHelpers.LineBreak + "Actual:   ONE");
+        diff.ShouldContain("Expected: two" + StringHelpers.LineBreak + "Actual:   TWO");
+    }
+
+    [Fact]
     public void MultipleFailuresUseTheSameLineEndingsAsTheRestOfTheMessage()
     {
         var number = 5;
