@@ -18,8 +18,8 @@ internal sealed record EqualityRuleModel(
     public static readonly EqualityRuleModel Empty = new([], [], false);
 }
 
-/// <summary>A rule to register, by the names C# has for the type and the method.</summary>
-internal sealed record EqualityRule(string Type, string Method);
+/// <summary>A rule to register, by the names C# has for the type, the method and what the method takes.</summary>
+internal sealed record EqualityRule(string Type, string Method, string Expected, string Actual);
 
 /// <summary>Why the item for a type can't be registered.</summary>
 internal sealed record EqualityRuleProblem(string Type, string Reason);

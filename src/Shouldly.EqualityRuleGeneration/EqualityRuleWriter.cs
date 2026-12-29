@@ -72,6 +72,7 @@ internal static class EqualityRuleWriter
 
             """);
 
+        // The casts choose the method that was found, whatever its overloads.
         for (var i = 0; i < model.Rules.Count; i++)
         {
             var rule = model.Rules[i];
@@ -79,7 +80,8 @@ internal static class EqualityRuleWriter
                 $"""
 
                         private static void Rule{i}() =>
-                            global::Shouldly.EqualityRuleRegistry.AddDefault<{rule.Type}>({rule.Method});
+                            global::Shouldly.EqualityRuleRegistry.AddDefault<{rule.Type}>(static (expected, actual) =>
+                                {rule.Method}(({rule.Expected})expected, ({rule.Actual})actual));
 
                 """);
         }

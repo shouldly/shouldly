@@ -88,7 +88,7 @@ For one project, [`UseEquality`](#useequality) in code does the same, and the co
 
 A rule registered in code always decides before one from an item. An item that names a type the project has, but no suitable method, is reported as [SHLDLY3001](analyzers/shldly3001.md). A generic type can't have an item.
 
-No code is generated for F#, Visual Basic, or C# before version 9 (on .NET Framework, before 11, unless the project declares `ModuleInitializerAttribute`). Register rules in code there.
+The generated code needs C# 11, or C# 9 where the project has `ModuleInitializerAttribute`, as every project for .NET 5 and later does. .NET Framework and .NET Standard projects don't have it unless they, or a library that shares its internals with them, declare it, and their default is C# 7.3. In a project with an older C# version, and in F# and Visual Basic, nothing is generated: register rules in code there.
 
 **Default value:** no rules
 

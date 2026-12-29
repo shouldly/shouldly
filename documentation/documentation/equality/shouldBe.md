@@ -453,10 +453,10 @@ o["Type"].ShouldBe("x");                                     // fails when it is
 JObject.Parse("{\"a\":1}").ShouldBe(JObject.Parse("{\"a\":1}"));   // passes
 ```
 
-No code is generated in these projects:
+No code is generated in:
 
 - F# and Visual Basic
-- .NET Framework with a C# version before 11, which includes its default, 7.3. With `ModuleInitializerAttribute` declared in the project, C# 9 is enough.
+- C# before version 11, in a project without `ModuleInitializerAttribute`: one for .NET Framework, whose default is C# 7.3, or .NET Standard, that doesn't declare it. With the attribute, C# 9 is enough.
 
 There, tokens are compared by shape and can pass even when their values differ. This goes for whole objects (`{"a":1}` equals `{"b":2}`) and for single values (`o["Type"].ShouldBe("x")` passes when it is `"y"`). Register the rule yourself, before any test runs:
 

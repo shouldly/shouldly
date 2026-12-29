@@ -16,7 +16,7 @@ public class GeneratorTests
     {
         var result = Run("Library.Node=DeepEquals", Library);
 
-        Generated(result).ShouldContain("AddDefault<global::Library.Node>(global::Library.Node.DeepEquals);");
+        Generated(result).ShouldContain("global::Library.Node.DeepEquals((global::Library.Node)expected, (global::Library.Node)actual)");
         Generated(result).ShouldNotContain("class ModuleInitializerAttribute");
         result.Diagnostics.ShouldBeEmpty();
     }
@@ -24,7 +24,7 @@ public class GeneratorTests
     [Fact]
     public void RegistersAMethodOfAnotherType() =>
         Generated(Run("Library.Node=Mine.Rules.Same", Library + "namespace Mine { static class Rules { internal static bool Same(object a, object b) => true; } }"))
-            .ShouldContain("AddDefault<global::Library.Node>(global::Mine.Rules.Same);");
+            .ShouldContain("global::Mine.Rules.Same((object)expected, (object)actual)");
 
     [Fact]
     public void RegistersANestedTypeAndAStruct()
@@ -35,9 +35,20 @@ public class GeneratorTests
             struct Point { internal static bool Same(Point a, Point b) => true; }
             """));
 
-        code.ShouldContain("AddDefault<global::Outer.Inner>(global::Outer.Inner.Same);");
-        code.ShouldContain("AddDefault<global::Point>(global::Point.Same);");
+        code.ShouldContain("AddDefault<global::Outer.Inner>(");
+        code.ShouldContain("global::Outer.Inner.Same(");
+        code.ShouldContain("AddDefault<global::Point>(");
     }
+
+    // Run checks that the code compiles, which it wouldn't with the name of the method alone.
+    [Theory]
+    [InlineData("bool Same(object a, object b) => true; public static int Same(Library.Node a, Library.Node b) => 0;", "(object)expected, (object)actual")]
+    [InlineData("bool Same(object a, object b) => true; public static bool Same<T>(T a, T b) => true;", "(object)expected, (object)actual")]
+    [InlineData("bool Same(object a, object b) => true; public static bool Same(Library.Node a, Library.Node b) => true;", "(global::Library.Node)expected, (global::Library.Node)actual")]
+    [InlineData("bool Same(dynamic a, dynamic b) => true;", "(object)expected, (object)actual")]
+    public void CallsTheMethodItFoundWhateverItsOverloads(string methods, string arguments) =>
+        Generated(Run("Library.Node=Rules.Same", Library + "public class Rules { public static " + methods + " }"))
+            .ShouldContain(arguments);
 
     [Fact]
     public void TheLastItemForATypeWins()
@@ -71,6 +82,10 @@ public class GeneratorTests
     [InlineData("Library.Node=Odd.WrongReturn", "has no accessible static method")]
     [InlineData("Library.Node=Odd.WrongParameters", "has no accessible static method")]
     [InlineData("Library.Node=Odd.ByReference", "has no accessible static method")]
+    [InlineData("Library.Node=Odd.Ambiguous", "more than one 'Ambiguous' of 'Odd' takes two of the type")]
+    [InlineData("Library.Node=Odd.Banned", "marked obsolete, as an error")]
+    [InlineData("Library.Node=IOdd.Abstract", "has no accessible static method")]
+    [InlineData("Library.Node=IOdd.Virtual", "has no accessible static method")]
     [InlineData("Holder`1=Same", "the type is generic")]
     [InlineData("Odd+Private=Same", "the type isn't accessible from this project")]
     [InlineData("System.Math=Max", "no value can be of this type")]
@@ -79,12 +94,20 @@ public class GeneratorTests
         var result = Run(item, Library +
             """
             class Holder<T> { }
+            interface IOdd
+            {
+                static abstract bool Abstract(Library.Node a, Library.Node b);
+                static virtual bool Virtual(Library.Node a, Library.Node b) => true;
+            }
             class Odd
             {
                 public bool Instance(Library.Node a, Library.Node b) => true;
                 private static bool Hidden(Library.Node a, Library.Node b) => true;
                 public static int WrongReturn(Library.Node a, Library.Node b) => 0;
                 public static bool WrongParameters(Library.Node a, string b) => true;
+                public static bool Ambiguous(Library.Node a, object b) => true;
+                public static bool Ambiguous(object a, Library.Node b) => true;
+                [System.Obsolete("Gone", true)] public static bool Banned(Library.Node a, Library.Node b) => true;
                 public static bool ByReference(ref Library.Node a, ref Library.Node b) => true;
                 private class Private { public static bool Same(Private a, Private b) => true; }
             }
@@ -122,6 +145,26 @@ public class GeneratorTests
         ShouldHaveNoErrors(output.AddSyntaxTrees(CSharpSyntaxTree.ParseText(
             "namespace System.Runtime.CompilerServices { internal sealed class ModuleInitializerAttribute : Attribute { } }",
             new(LanguageVersion.CSharp11), cancellationToken: TestContext.Current.CancellationToken)));
+    }
+
+    // Neither can be used by its name alone.
+    [Fact]
+    public void DeclaresTheAttributeWhenItIsHiddenOrAmbiguous()
+    {
+        const string Attribute = "namespace System.Runtime.CompilerServices { public sealed class ModuleInitializerAttribute : Attribute { } }";
+        var framework = NetStandard();
+        var one = Compile(Attribute, references: framework, assemblyName: "One");
+        var two = Compile(Attribute, references: framework, assemblyName: "Two");
+
+        MetadataReference[] hidden = [.. framework, one.ToMetadataReference(aliases: ["Hidden"])];
+        MetadataReference[] single = [.. framework, one.ToMetadataReference()];
+        MetadataReference[] ambiguous = [.. single, two.ToMetadataReference()];
+
+        Generated(Run("Library.Node=DeepEquals", Library, references: hidden)).ShouldContain("file sealed class ModuleInitializerAttribute");
+        Generated(Run("Library.Node=DeepEquals", Library, references: single)).ShouldNotContain("file sealed class ModuleInitializerAttribute");
+        Generated(Run("Library.Node=DeepEquals", Library, references: ambiguous)).ShouldContain("file sealed class ModuleInitializerAttribute");
+        Generated(Run("Library.Node=DeepEquals", Library + Attribute, references: ambiguous)).ShouldNotContain("file sealed class ModuleInitializerAttribute");
+        Run("Library.Node=DeepEquals", Library, LanguageVersion.CSharp10, ambiguous).GeneratedSources.ShouldBeEmpty();
     }
 
     [Theory]
