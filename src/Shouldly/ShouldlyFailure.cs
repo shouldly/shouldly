@@ -127,8 +127,8 @@ public sealed class ShouldlyFailure : ShouldAssertException
             foreach (var block in _context)
             {
                 builder.Append(StringHelpers.LineBreak).Append(StringHelpers.LineBreak).Append(block.Key).Append(':');
-                foreach (var line in block.Value.Split('\n'))
-                    builder.Append(StringHelpers.LineBreak).Append("    ").Append(line.TrimEnd('\r'));
+                // Indent after each LF without changing the block's own line endings.
+                builder.Append(StringHelpers.LineBreak).Append("    ").Append(block.Value.Replace("\n", "\n    "));
             }
 
             return builder.ToString();

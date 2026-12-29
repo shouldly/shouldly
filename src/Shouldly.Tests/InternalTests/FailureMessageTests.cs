@@ -56,6 +56,16 @@ public class FailureMessageTests
     }
 
     [Fact]
+    public void IndentingContextKeepsItsLineEndings()
+    {
+        var message = ShouldAssertException.For(1, null, "one", "ShouldBeTwo")
+            .Context("Log", "first\r\nsecond\nthird")
+            .Message;
+
+        message.ShouldEndWith("Log:" + StringHelpers.LineBreak + "    first\r\n    second\n    third");
+    }
+
+    [Fact]
     public void IndentingAnExceptionKeepsItsLineEndingsAndBlankLines()
     {
         var message = Should.Throw<ShouldAssertException>(() =>
