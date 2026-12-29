@@ -51,4 +51,4 @@ To turn every rule off, set `DisableShouldlyAnalyzers` in the project file, or i
 
 `ExcludeAssets="analyzers"` on the `PackageReference` doesn't do this. The .NET SDK runs a package's analyzers regardless.
 
-`DisableShouldlyAnalyzers` leaves SHLDLY2001 on, as it comes from the other package, and SHLDLY3001, as the rules it is about decide what is equal. Turn those off by number, with `<NoWarn>` in the project file.
+`DisableShouldlyAnalyzers` leaves SHLDLY2001 on, as it comes from the other package, and SHLDLY3001, as the rules it is about decide what is equal. Turn those off by number, with `<NoWarn>` in the project file, or the rules themselves with [`DisableShouldlyEqualityRules`](../configuration.md#shouldlyequalityrule).

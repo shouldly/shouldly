@@ -30,12 +30,14 @@
     <!--
         Hands the ShouldlyEqualityRule items to the generator that writes the code to register them (see Shouldly.props).
         A generator can read a property but not an item. This runs late, to see the items of the whole project.
+        DisableShouldlyEqualityRules turns every one of them off, and no code is generated.
     -->
     <ItemGroup>
         <CompilerVisibleProperty Include="_ShouldlyEqualityRules" />
     </ItemGroup>
     <Target Name="_ShouldlyCollectEqualityRules"
-            BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;GenerateMSBuildEditorConfigFileCore">
+            BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;GenerateMSBuildEditorConfigFileCore"
+            Condition=" '$(DisableShouldlyEqualityRules)' != 'true' ">
         <PropertyGroup>
             <_ShouldlyEqualityRules>@(ShouldlyEqualityRule->'%(Identity)=%(Method)', '|')</_ShouldlyEqualityRules>
         </PropertyGroup>

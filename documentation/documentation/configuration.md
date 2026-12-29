@@ -86,9 +86,19 @@ For one project, [`UseEquality`](#useequality) in code does the same, and the co
 - **a package**, which can add an item in its own `buildTransitive` props, so that Shouldly compares its types well without either depending on the other
 - **going without a rule that Shouldly or a package adds**: `<ShouldlyEqualityRule Remove="Newtonsoft.Json.Linq.JToken" />` in the project file. An item for the same type replaces it.
 
+To go without all of them, those of packages included, set `DisableShouldlyEqualityRules` in the project file, or in a `Directory.Build.props` for a whole solution. No code is generated then:
+
+```xml
+<PropertyGroup>
+  <DisableShouldlyEqualityRules>true</DisableShouldlyEqualityRules>
+</PropertyGroup>
+```
+
 A rule registered in code always decides before one from an item. An item that names a type the project has, but no suitable method, is reported as [SHLDLY3001](analyzers/shldly3001.md). A generic type can't have an item.
 
-The generated code needs C# 11, or C# 9 where the project has `ModuleInitializerAttribute`, as every project for .NET 5 and later does. .NET Framework and .NET Standard projects don't have it unless they, or a library that shares its internals with them, declare it, and their default is C# 7.3. In a project with an older C# version, and in F# and Visual Basic, nothing is generated: register rules in code there.
+The generated code needs C# 11, or C# 9 where the project has `ModuleInitializerAttribute`, as every project for .NET 5 and later does. .NET Framework and .NET Standard projects don't have it unless they, or a library that shares its internals with them, declare it, and their default is C# 7.3. In a project with an older C# version, and in F# and Visual Basic, nothing is generated. Register rules in code there, from your test framework's setup for the whole assembly, such as xUnit v3's `AssemblyFixture`, NUnit's `[SetUpFixture]` or MSTest's `[AssemblyInitialize]`.
+
+When several test projects run in one process, the first item registered for a type is the one that applies, and the same one again does nothing.
 
 **Default value:** no rules
 

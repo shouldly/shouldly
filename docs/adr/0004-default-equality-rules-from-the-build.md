@@ -14,8 +14,8 @@ So the build adds the line for them. `Shouldly.props` lists types and methods as
 - **The list can be added to.** A solution or a package can add an item, and a project can remove one of ours. The item's name and metadata are therefore public, and can be added to but not changed. So is `EqualityRuleRegistry`, which code compiled into other assemblies calls.
 - **A default never overrides a user.** The generated code can run after a rule is registered in code, so the order of registration can't decide. A default is asked last, however specific it is.
 - **It never breaks a build or a test run.** The generator looks up the type and the method, and leaves out what isn't there. A missing assembly at run time leaves its rule out too. Many projects reference Newtonsoft.Json without using it, as older versions of `Microsoft.NET.Test.Sdk` bring it in.
-- **It isn't an analyzer**, and has an assembly of its own, so that `DisableShouldlyAnalyzers` doesn't change what is equal.
-- **It reaches C# alone.** F# has no source generators, Visual Basic has no module initializers, and neither has C# 7.3, which .NET Framework projects default to. Those users still have to register the rule, as the docs say.
+- **It isn't an analyzer**, and has an assembly of its own, so that `DisableShouldlyAnalyzers` doesn't change what is equal. `DisableShouldlyEqualityRules` is the switch that does.
+- **It reaches C# alone.** F# has neither source generators nor module initializers, and Visual Basic has no module initializers, nor has C# 7.3, which .NET Framework projects default to. Those users still have to register the rule, as the docs say.
 
 ## What belongs in the list
 

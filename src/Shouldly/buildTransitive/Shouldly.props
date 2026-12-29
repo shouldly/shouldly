@@ -9,7 +9,7 @@
                       type itself declares it, or else its full name.
 
         To add a type, include an item in the project file or a Directory.Build.props. To go without one of these, remove
-        it in the project file.
+        it in the project file. To go without any, set the property DisableShouldlyEqualityRules to true.
     -->
     <ItemGroup>
         <ShouldlyEqualityRule Include="Newtonsoft.Json.Linq.JToken" Method="DeepEquals" />
