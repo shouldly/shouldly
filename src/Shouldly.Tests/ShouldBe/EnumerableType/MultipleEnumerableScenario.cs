@@ -214,7 +214,7 @@ public class MultipleEnumerableScenario
     {
         IEnumerable<int> actual = new OrderedValueEnumeratingDictionary { ["a"] = 1 };
 
-        MessageOf(() => actual.ShouldBe([2])).ShouldNotContain("=>");
+        ShouldShow("[1]", () => actual.ShouldBe([2]));
         MessageOf(() => actual.ShouldBe([2], ignoreOrder: true)).ShouldNotContain("=>");
         MessageOf(() => actual.ShouldNotBe([1], ignoreOrder: true)).ShouldBe(
             """
@@ -231,8 +231,8 @@ public class MultipleEnumerableScenario
     {
         IEnumerable<string> actual = new OrderedValueEnumeratingDictionary<string> { ["a"] = "x" };
 
-        MessageOf(() => actual.ShouldBe(["y"])).ShouldNotContain("=>");
-        MessageOf(() => actual.ShouldBe(["y"], Case.Insensitive)).ShouldNotContain("=>");
+        ShouldShow("""["x"]""", () => actual.ShouldBe(["y"]));
+        ShouldShow("""["x"]""", () => actual.ShouldBe(["y"], Case.Insensitive));
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public class MultipleEnumerableScenario
     {
         IEnumerable<double> actual = new OrderedValueEnumeratingDictionary<double> { ["a"] = 1 };
 
-        MessageOf(() => actual.ShouldBe([2], 0.1)).ShouldNotContain("=>");
+        ShouldShow("[1d]", () => actual.ShouldBe([2], 0.1));
     }
 
     [Fact]
@@ -268,6 +268,63 @@ public class MultipleEnumerableScenario
             dictionary.Opened.ShouldBeGreaterThan(0);
             dictionary.Disposed.ShouldBe(dictionary.Opened);
         }
+    }
+
+    [Fact]
+    public void ACustomAssertionShowsADictionaryComparedByItsValuesByThem()
+    {
+        object dictionary = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+
+        new ExpectedActualShouldlyMessage(new[] { 1 }, dictionary, null, "ShouldNotBe", "actual").ToString().ShouldBe(
+            """
+            actual
+                should not be
+            [1]
+                but was
+            """,
+            StringCompareShould.IgnoreLineEndings);
+        new ExpectedActualShouldlyMessage(dictionary, new[] { 1 }, null, "ShouldNotBe", "actual").ToString().ShouldNotContain("=>");
+        new ExpectedActualShouldlyMessage(new[] { 2 }, dictionary, null, "ShouldBe", "actual").ToString().ShouldNotContain("=>");
+    }
+
+    [Fact]
+    public void ACustomAssertionShowsADictionaryByItsEntriesAgainstAnotherDictionaryOrASingleValue()
+    {
+        object dictionary = new ValueEnumeratingDictionary<int> { ["a"] = 1 };
+
+        new ExpectedActualShouldlyMessage(new ValueEnumeratingDictionary<int> { ["b"] = 1 }, dictionary, null, "ShouldBe", "actual")
+            .ToString().ShouldContain("""[["a" => 1]]""");
+        new ExpectedActualShouldlyMessage(1, dictionary, null, "ShouldBe", "actual").ToString().ShouldContain("""[["a" => 1]]""");
+        new ExpectedActualShouldlyMessage("a", dictionary, null, "ShouldBe", "actual").ToString().ShouldContain("""[["a" => 1]]""");
+    }
+
+    [Fact]
+    public void ASequenceOfTwoTypesIsShownByTheItemsCompared()
+    {
+        IEnumerable<string> actual = new NumbersAndNames(1);
+        IEnumerable<string> expected = new NumbersAndNames(2);
+        IEnumerable<string> same = new NumbersAndNames(1);
+
+        ShouldShow("""["#1"]""", () => actual.ShouldBe(expected));
+        ShouldShow("""["#2"]""", () => actual.ShouldBe(expected));
+        ShouldShow("""["#1"]""", () => actual.ShouldNotBe(same));
+        ShouldShow("""["#1"]""", () => actual.ShouldNotBe(same, ignoreOrder: true));
+    }
+
+    [Fact]
+    public void AStringComparedAsItsCharactersIsShownAsAString()
+    {
+        IEnumerable<char> actual = "ab";
+
+        ShouldShow("\"ab\"", () => actual.ShouldBe("cd"));
+    }
+
+    // On a line of its own, as a value is, rather than in the difference, which marks the items that differ.
+    private static void ShouldShow(string value, Action assertion)
+    {
+        var message = MessageOf(assertion);
+        message.Split('\n').Select(line => line.TrimEnd('\r')).ShouldContain(value);
+        message.ShouldNotContain("=>");
     }
 
     private static string MessageOf(Action assertion) =>

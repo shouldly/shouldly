@@ -94,24 +94,20 @@ static class StringHelpers
     }
 
     /// <summary>
-    /// The text <see cref="ToStringAwesomely(object?)"/> gives a value, but for a dictionary compared with
-    /// <paramref name="other"/> by something else it enumerates: its text is then the items that were compared, rather
-    /// than its entries (issue #1537).
+    /// The text of a value compared with <paramref name="other"/>. When both are sequences, it holds the items that were
+    /// compared, which needn't be those <see cref="ToStringAwesomely(object?)"/> shows: a collection can enumerate more
+    /// than one kind of item, and a dictionary is only compared by its entries with another (issue #1537).
     /// </summary>
     /// <param name="value">The value to format.</param>
     /// <param name="other">The value it was compared with.</param>
     /// <param name="equality">How the assertion compared them, or null when that isn't known.</param>
     internal static string? ToStringAsCompared(this object? value, object? other, Equality? equality)
     {
-        if (NullEquivalence.IsNull(value) ||
-            NullEquivalence.IsNull(other) ||
-            UnorderedCollection.KindOf(CapturedSequence.Original(value)) != UnorderedCollection.Kind.Dictionary ||
-            !other.TryGetEnumerable(out _) ||
-            EqualityStep.AreDifferentKindsOfValue(other, value))
+        if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
             return value.ToStringAwesomely();
 
 #if NET8_0_OR_GREATER
-        // A JsonObject is a dictionary too, but reads as its JSON.
+        // JSON reads as its text, not as the items it holds.
         if (JsonValues.IsJson(CapturedSequence.Original(value)))
             return value.ToStringAwesomely();
 #endif

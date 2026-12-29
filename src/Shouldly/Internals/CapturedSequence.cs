@@ -60,10 +60,18 @@ static class CapturedSequence
     /// it: a count, or the items outside another sequence. Any other value, and a collection, is returned as it is.
     /// Release the capture with <see cref="Release"/> once the message is written.
     /// </summary>
-    public static object? Lazily(object? value) =>
-        value is IEnumerable sequence and not (string or ICollection or ICapturedSequence) && !NullEquivalence.IsNull(value)
-            ? new LazyCapture<object?>(DictionaryEntries.Of(sequence).Cast<object?>(), value)
-            : value;
+    /// <param name="value">The value to capture.</param>
+    /// <param name="other">The value the message compares it with, which decides how a dictionary is read.</param>
+    public static object? Lazily(object? value, object? other)
+    {
+        if (value is not IEnumerable sequence || value is string or ICollection or ICapturedSequence || NullEquivalence.IsNull(value))
+            return value;
+
+        var items = EqualityStep.CanBeWalkedAgainst(value, other)
+            ? EqualityStep.ItemsOf(value, other)!
+            : DictionaryEntries.Of(sequence);
+        return new LazyCapture<object?>(items.Cast<object?>(), value);
+    }
 
     /// <summary>
     /// Releases a capture made by <see cref="Lazily"/>. Any other value is left alone, even one that is disposable.

@@ -121,6 +121,16 @@ readonly struct EqualityStep
     }
 
     /// <summary>
+    /// Whether <paramref name="value"/> could be compared with <paramref name="other"/> item by item: the other is a
+    /// sequence too, and neither is a string.
+    /// </summary>
+    public static bool CanBeWalkedAgainst(object value, [NotNullWhen(true)] object? other) =>
+        value is not string &&
+        !NullEquivalence.IsNull(other) &&
+        other.TryGetEnumerable(out _) &&
+        !AreDifferentKindsOfValue(other, value);
+
+    /// <summary>
     /// Whether two collections agree on multidimensional array shape. When neither is a multidimensional array
     /// (<see cref="Array.Rank"/> &gt; 1), any two sequences can be compared element by element; when either is,
     /// both must be arrays of the same rank and dimension lengths, matching <c>ShouldBeEquivalentTo</c>.
