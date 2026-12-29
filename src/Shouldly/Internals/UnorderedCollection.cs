@@ -109,12 +109,10 @@ static class UnorderedCollection
         Justification = "Reads the interfaces of a type that has a live instance. If trimming removed one, the collection is taken to have no order of its own unless it is one of the sorted types named here.")]
     public static bool KeepsAnOrder(Type type)
     {
-#if NET8_0_OR_GREATER
         // JsonObject implements IList<KeyValuePair<string, JsonNode?>> from .NET 9, but JSON object equality ignores
         // property order, so its failure diff should match properties by key rather than by position.
-        if (typeof(System.Text.Json.Nodes.JsonObject).IsAssignableFrom(type))
+        if (JsonValues.IsJsonObject(type))
             return false;
-#endif
 
         if (IsOrDerivesFrom(type, KnownToKeepAnOrder))
             return true;
