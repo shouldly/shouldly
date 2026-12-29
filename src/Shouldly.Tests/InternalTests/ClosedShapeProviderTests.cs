@@ -31,6 +31,7 @@ public class ClosedShapeProviderTests
         new SequenceShape<IEnumerable<Shape>, Shape>(),
         new SequenceShape<List<Shape>, Shape>(),
         new SequenceShape<List<List<Shape>>, List<Shape>>(),
+        new SequenceShape<List<Drawing>, Drawing>(),
         new DictionaryShape<Shape, int>(),
         new DictionaryShape<Shape, List<Shape>>(),
         new SequenceShape<IEnumerable<string>, string>(),
@@ -212,6 +213,17 @@ public class ClosedShapeProviderTests
         Should.Throw<NotSupportedException>(() => Compare("closed",
             new Dictionary<Shape, int> { [square] = 1, [other] = 2 },
             new Dictionary<Shape, int> { [square] = 2, [other] = 1 }));
+    }
+
+    // Candidates are compared without keeping track of where, so the place has to be found again for the message.
+    [Fact]
+    public void SaysWhereAnUnorderedComparisonNeededAMissingShape()
+    {
+        static List<Drawing> Drawings() => [new() { Main = new Square { Side = 1 } }];
+
+        Should.Throw<NotSupportedException>(() =>
+                Compare("closed", Drawings(), Drawings(), new EquivalencyOptions { IgnoreOrder = true }))
+            .Message.ShouldContain("ClosedShapeProviderTests+Drawing] > Main)");
     }
 
     // An equality rule decides before anything else does, even for one object.
