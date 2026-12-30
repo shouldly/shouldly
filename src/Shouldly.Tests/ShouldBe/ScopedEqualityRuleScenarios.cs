@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Collections.Specialized;
 using System.Net;
 using System.Text;
+using Newtonsoft.Json.Linq;
 using Shouldly.Internals;
 
 namespace Shouldly.Tests.ShouldBe;
@@ -207,5 +208,17 @@ public class ScopedEqualityRuleScenarios
 
         public override bool Equals(object? obj) => obj is PredicateMatched other && Id == other.Id;
         public override int GetHashCode() => Id;
+    }
+
+    [Fact]
+    public void ARuleForNewtonsoftJsonTokensReplacesDeepEquals()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<JToken>((expected, actual) =>
+            string.Equals(expected.ToString(), actual.ToString(), StringComparison.OrdinalIgnoreCase));
+
+        new JValue("a").ShouldBe(new JValue("A"));
+        new { Payload = new JValue("a") }.ShouldBeEquivalentTo(new { Payload = new JValue("A") });
+        Should.Throw<ShouldAssertException>(() => new JValue("a").ShouldBe(new JValue("b")));
     }
 }

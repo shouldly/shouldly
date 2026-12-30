@@ -28,24 +28,42 @@ sealed class NotThrowFailure(bool extensionForm = false, [CallerMemberName] stri
     public FailureMessage WithDisallowed(Type disallowed, Exception thrown, bool isTask) =>
         new(this, sentence => Word(sentence, disallowed, thrown, exceptionMessage: null, isTask, extensionForm));
 
-    internal static string Word(Sentence sentence, object? expectedValue, Exception? thrownException, string? exceptionMessage, bool isTask, bool extensionForm)
+    /// <summary>
+    /// The delegate returned null rather than a task.
+    /// </summary>
+    /// <param name="disallowed">The exception type that should not have been thrown, or null when none was allowed.</param>
+    public FailureMessage WithNullTask(Type? disallowed = null) =>
+        new(this, sentence => WordNullTask(SubjectOf(sentence, isTask: true, extensionForm), disallowed));
+
+    private static string WordNullTask(string subject, Type? disallowed) =>
+        disallowed == null
+            ? $"""
+               {subject}
+                   should not throw {NullTaskWording.Outcome}
+               """
+            : $"""
+               {subject}
+                   should not throw
+               {disallowed.ToStringAwesomely()}
+                   {NullTaskWording.Outcome}
+               """;
+
+    private static string SubjectOf(Sentence sentence, bool isTask, bool extensionForm)
     {
-        var isExtensionMethod = extensionForm;
         var source = sentence.Subject;
 
-        string subject;
         if (source == "null" || !sentence.SubjectFromSource)
-        {
-            subject = isTask ? "Task" : "delegate";
-        }
-        else if (isExtensionMethod)
-        {
-            subject = isTask ? $"Task `{source}`" : $"`{source}()`";
-        }
-        else
-        {
-            subject = $"`{source}`";
-        }
+            return isTask ? "Task" : "delegate";
+
+        if (extensionForm)
+            return isTask ? $"Task `{source}`" : $"`{source}()`";
+
+        return $"`{source}`";
+    }
+
+    internal static string Word(Sentence sentence, object? expectedValue, Exception? thrownException, string? exceptionMessage, bool isTask, bool extensionForm)
+    {
+        var subject = SubjectOf(sentence, isTask, extensionForm);
 
         // NotThrow<TException> carries the disallowed type in Expected and the thrown
         // exception in Actual; the non-generic NotThrow stores the thrown type in Expected.

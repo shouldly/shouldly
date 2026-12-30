@@ -109,12 +109,10 @@ static class UnorderedCollection
         Justification = "Reads the interfaces of a type that has a live instance. If trimming removed one, the collection is taken to have no order of its own unless it is one of the sorted types named here.")]
     public static bool KeepsAnOrder(Type type)
     {
-#if NET8_0_OR_GREATER
         // JsonObject implements IList<KeyValuePair<string, JsonNode?>> from .NET 9, but JSON object equality ignores
         // property order, so its failure diff should match properties by key rather than by position.
-        if (typeof(System.Text.Json.Nodes.JsonObject).IsAssignableFrom(type))
+        if (JsonValues.IsJsonObject(type))
             return false;
-#endif
 
         if (IsOrDerivesFrom(type, KnownToKeepAnOrder))
             return true;
@@ -387,14 +385,27 @@ static class UnorderedCollection
     /// </summary>
     public static Kind KindOf(object value) => TraitsOf(value).Kind;
 
+    /// <summary>Whether both values are dictionaries. A captured sequence is judged by the sequence it captured.</summary>
+    public static bool AreBothDictionaries(object one, object other) =>
+        KindOf(CapturedSequence.Original(one)) == Kind.Dictionary &&
+        KindOf(CapturedSequence.Original(other)) == Kind.Dictionary;
+
     private static Traits TraitsOf(object value) =>
         value is string ? default : TraitsByType.GetOrAdd(value.GetType(), static type => TraitsOfType(type));
 
     private static Traits TraitsOfType(Type type) =>
         KindOfType(type) is var kind and not Kind.None ? new(kind, KeepsAnOrder(type)) : default;
 
+    // NativeAOT leaves an interface out of GetInterfaces, for every type, when nothing in the app uses it. Using one
+    // member of each interface looked for here is enough to keep it; src/NativeAotCollectionTests checks that it still is.
+#if NET8_0_OR_GREATER
+    [DynamicDependency(nameof(IDictionary<int, int>.ContainsKey), typeof(IDictionary<,>))]
+    [DynamicDependency(nameof(IReadOnlyDictionary<int, int>.ContainsKey), typeof(IReadOnlyDictionary<,>))]
+    [DynamicDependency(nameof(ISet<int>.Overlaps), typeof(ISet<>))]
+    [DynamicDependency(nameof(IReadOnlySet<int>.Overlaps), typeof(IReadOnlySet<>))]
+#endif
     [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Reads the interfaces of a type that has a live instance. If trimming removed one, the collection is compared in order, as any other sequence is.")]
+        Justification = "Reads the interfaces of a type that has a live instance. The ones looked for are kept by the DynamicDependency attributes above.")]
     private static Kind KindOfType(Type type)
     {
         if (typeof(IDictionary).IsAssignableFrom(type) || typeof(NameValueCollection).IsAssignableFrom(type))

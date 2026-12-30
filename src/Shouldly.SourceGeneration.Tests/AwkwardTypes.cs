@@ -152,7 +152,43 @@ namespace Shouldly.SourceGeneration.Tests
         public bool Equals(ref object other) => _value == 0;
     }
 
+    [GenerateEquivalencyShape]
+    public class GenericEqualsOverload(int id) : IEquatable<GenericEqualsOverload>
+    {
+        public int Id { get; } = id;
+        public bool Equals(GenericEqualsOverload? other) => other?.Id == Id;
+        public bool Equals<TComparer>(GenericEqualsOverload? other)
+            where TComparer : IEqualityComparer<GenericEqualsOverload>, new() => new TComparer().Equals(this, other);
+        public override bool Equals(object? obj) => Equals(obj as GenericEqualsOverload);
+        public override int GetHashCode() => Id;
+    }
+
+    [GenerateEquivalencyShape]
+    public record RecordWithAGenericEqualsOverload(int Id)
+    {
+        public bool Equals<TComparer>(RecordWithAGenericEqualsOverload? other)
+            where TComparer : IEqualityComparer<RecordWithAGenericEqualsOverload>, new() => new TComparer().Equals(this, other);
+    }
+
+    // Overrides nothing.
+    [GenerateEquivalencyShape]
+    public class GenericEqualsOfObject
+    {
+        public int Id { get; set; }
+        public bool Equals<TComparer>(object? obj)
+            where TComparer : IEqualityComparer<object>, new() => new TComparer().Equals(this, obj);
+    }
+
     public interface ITag<out T>;
+
+    [GenerateEquivalencyShape]
+    public class EquatableToTwoInterfaces : ITag<string>, ICloneable, IEquatable<ITag<string>>, IEquatable<ICloneable>
+    {
+        public int Id { get; set; }
+        public bool Equals(ITag<string>? other) => true;
+        public bool Equals(ICloneable? other) => true;
+        public object Clone() => this;
+    }
 
     [GenerateEquivalencyShape]
     public class EquatableToAVariantOfItsInterface : ITag<string>, IEquatable<ITag<object>>

@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Text.Json.Nodes;
 using System.Web;
+using Newtonsoft.Json.Linq;
 using Shouldly;
 
 var failures = 0;
@@ -19,6 +20,9 @@ Fails("a query string", "[\"a\"]", () => HttpUtility.ParseQueryString("a=1").Sho
 Fails("a query string, with ShouldBe", "[\"a\"] should be [\"2\"] but was [\"1\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBe(HttpUtility.ParseQueryString("a=2")));
 Fails("a query string and a list", "Expected", () => HttpUtility.ParseQueryString("a=1").ShouldBeEquivalentTo(new[] { "a" }));
 Fails("a type of NameValueCollection", "[\"a\"]", () => new Headers { ["a"] = "1" }.ShouldBeEquivalentTo(new Headers { ["a"] = "2" }));
+// Shouldly calls JToken.DeepEquals by name, and nothing here refers to it, so the trimmer has to have understood that.
+Passes("Newtonsoft.Json", () => JToken.Parse("""{"a":1}""").ShouldBe(JToken.Parse("""{ "a": 1 }""")));
+Fails("Newtonsoft.Json", "should be", () => JToken.Parse("""{"a":1}""")["a"].ShouldBe(2));
 Fails("a derived type", "Radius", () => new List<Shape> { new Circle { Radius = 1 } }.ShouldBeEquivalentTo(new List<Shape> { new Circle { Radius = 2 } }));
 Fails("an exception", "Message", () => new Result(new InvalidOperationException("a")).ShouldBeEquivalentTo(new Result(new InvalidOperationException("b"))));
 

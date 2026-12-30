@@ -40,7 +40,7 @@ Neither runs trimmed. `test-nativeaot.ps1` publishes a small app with NativeAOT,
 
 ## Unknown types throw
 
-A generated provider can't know every type. It throws for one it doesn't know, and never compares a value by the type it is declared as, which could have fewer members. .NET's collections are the exception: a LINQ iterator or a collection expression is no more than its items, so it needs no shape.
+A generated provider can't know every type. It throws for one it doesn't know, and never compares a value by the type it is declared as, which could have fewer members. .NET's collections are the exception: a LINQ iterator or a collection expression is no more than its items, so it needs no shape. Nor does an object compared with itself, such as a mock, whose type is made at run time.
 
 With reflection on, a type without a generated shape falls back to it. The package turns reflection off for a project with `PublishAot` or `PublishTrimmed`, in ordinary runs too, so that a missing shape is found before publishing.
 
