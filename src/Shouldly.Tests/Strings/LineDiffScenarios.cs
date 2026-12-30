@@ -168,6 +168,8 @@ public class LineDiffScenarios
         diff.ShouldContain($"Actual:   {sequence}new");
     }
 
+    // .NET Framework doesn't ignore the case of letters outside the BMP, so there the pair is a difference.
+#if !NETFRAMEWORK
     [Fact]
     public void ASurrogatePairThatDiffersOnlyInCaseIsNotTheFirstDifference()
     {
@@ -181,6 +183,7 @@ public class LineDiffScenarios
         diff.ShouldContain($"Expected: ...{new string('a', 20)}old");
         diff.ShouldContain($"Actual:   ...{new string('a', 20)}new");
     }
+#endif
 
     [Theory]
     [InlineData(false)]
