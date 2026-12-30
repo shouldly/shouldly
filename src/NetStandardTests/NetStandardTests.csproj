@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+  <!-- The tests of what the netstandard2.0 build does in a way of its own, so that both builds are held to the same. -->
+  <ItemGroup>
+    <Compile Include="..\Shouldly.Tests\ShouldBe\JsonScenarios.cs" LinkBase="Shared" />
+    <Compile Include="..\Shouldly.Tests\ShouldBeEquivalentTo\JsonScenario.cs" LinkBase="Shared" />
+    <Compile Include="..\Shouldly.Tests\Strings\Verify.cs" LinkBase="Shared" />
+    <Using Include="Shouldly" />
+    <Using Include="Shouldly.Tests.Strings" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="GitHubActionsTestLogger" PrivateAssets="all" />
+    <!-- Shouldly's netstandard2.0 build, which .NET Framework, .NET 8 and .NET 9 projects get. NuGet would never give it
+         to this one, but it is the way to test that build on every platform. -->
+    <ProjectReference Include="..\Shouldly\Shouldly.csproj" SetTargetFramework="TargetFramework=netstandard2.0" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+</Project>

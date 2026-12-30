@@ -8,11 +8,17 @@ class LineDiffFormatter
     // without this a pair of large, wholly different documents would echo both in full.
     private const int MaxChangedLines = 20;
 
+    // Limit the table used to align the lines between the common prefix and suffix.
+    // Large unmatched regions still get a bounded preview without line alignment.
+    private const int MaxLcsCells = 250_000;
+
     private readonly Case _caseSensitivity;
+    private readonly StringComparer _lineComparer;
 
     public LineDiffFormatter(Case caseSensitivity)
     {
         _caseSensitivity = caseSensitivity;
+        _lineComparer = caseSensitivity == Case.Insensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     }
 
     private const string ExpectedPrefix = "Expected: ";
@@ -28,62 +34,90 @@ class LineDiffFormatter
         var commonPrefixLines = FindCommonPrefixLineCount(expectedLines, actualLines);
         var commonSuffixLines = FindCommonSuffixLineCount(expectedLines, actualLines, commonPrefixLines);
 
-        var expectedChangeStart = commonPrefixLines;
-        var expectedChangeEnd = expectedLines.Length - commonSuffixLines;
-        var actualChangeStart = commonPrefixLines;
-        var actualChangeEnd = actualLines.Length - commonSuffixLines;
+        // Align the middle so equal lines between distant changes become context, not changes.
+        // With no common line in the middle this yields exactly one hunk equal to the old block.
+        var hunks = FindHunks(
+            expectedLines, commonPrefixLines, expectedLines.Length - commonSuffixLines,
+            actualLines, commonPrefixLines, actualLines.Length - commonSuffixLines, out var alignmentSkipped);
 
         var sb = new StringBuilder();
 
         var downMarker = ShouldlyConfiguration.DiffStyle == DiffStyle.Unicode ? '▼' : 'v';
         var upMarker = ShouldlyConfiguration.DiffStyle == DiffStyle.Unicode ? '▲' : '^';
 
-        // Pre-compute character-level marker position when exactly one line changed
-        var removedCount = expectedChangeEnd - expectedChangeStart;
-        var addedCount = actualChangeEnd - actualChangeStart;
-        var charDiffPos = removedCount == 1 && addedCount == 1
-            ? FindFirstCharDifference(expectedLines[expectedChangeStart], actualLines[actualChangeStart])
-            : -1;
+        // The changed-line cap is shared by all hunks, so it applies to lines that really changed.
+        var expectedBudget = MaxChangedLines;
+        var actualBudget = MaxChangedLines;
+        var printedUpTo = 0; // First expected line after the context already shown.
+        var omittedHunks = 0;
 
-        // Leading context
-        var contextStart = Math.Max(0, commonPrefixLines - MaxContextLines);
-        if (contextStart > 0)
+        for (var h = 0; h < hunks.Count; h++)
+        {
+            var hunk = hunks[h];
+            var removedCount = hunk.ExpectedEnd - hunk.ExpectedStart;
+            var addedCount = hunk.ActualEnd - hunk.ActualStart;
+            var visibleExpected = Math.Min(removedCount, expectedBudget);
+            var visibleActual = Math.Min(addedCount, actualBudget);
+            if (visibleExpected == 0 && visibleActual == 0 && (removedCount != 0 || addedCount != 0))
+            {
+                omittedHunks++;
+                continue;
+            }
+
+            // Only place character markers when both lines will be visible.
+            var charDiffPos = removedCount == 1 && addedCount == 1 && visibleExpected == 1 && visibleActual == 1
+                ? FindFirstCharDifference(expectedLines[hunk.ExpectedStart], actualLines[hunk.ActualStart])
+                : -1;
+
+            // Keep context clear of the previous change, including changes hidden by the budget.
+            var previousEnd = h == 0 ? 0 : hunks[h - 1].ExpectedEnd;
+            var contextStart = Math.Max(Math.Max(printedUpTo, previousEnd), hunk.ExpectedStart - MaxContextLines);
+            if (contextStart > printedUpTo)
+                sb.AppendLine($"{ContextPrefix}...");
+
+            for (var i = contextStart; i < hunk.ExpectedStart; i++)
+            {
+                sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+            }
+
+            // Down marker above expected line
+            if (charDiffPos >= 0)
+            {
+                sb.Append(' ', charDiffPos + ExpectedPrefix.Length);
+                sb.AppendLine(downMarker.ToString());
+            }
+
+            // Expected lines (removed from expected)
+            AppendChangedLines(sb, expectedLines, hunk.ExpectedStart, hunk.ExpectedEnd, ExpectedPrefix, ref expectedBudget);
+
+            // Actual lines (added in actual)
+            AppendChangedLines(sb, actualLines, hunk.ActualStart, hunk.ActualEnd, ActualPrefix, ref actualBudget);
+
+            // Up marker below actual line
+            if (charDiffPos >= 0)
+            {
+                sb.Append(' ', charDiffPos + ActualPrefix.Length);
+                sb.AppendLine(upMarker.ToString());
+            }
+
+            // Trailing context, stopping where the next hunk begins
+            var nextStart = h + 1 < hunks.Count ? hunks[h + 1].ExpectedStart : expectedLines.Length;
+            var contextEnd = hunk.ExpectedEnd + Math.Min(MaxContextLines, nextStart - hunk.ExpectedEnd);
+            for (var i = hunk.ExpectedEnd; i < contextEnd; i++)
+            {
+                sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+            }
+
+            printedUpTo = contextEnd;
+        }
+
+        if (omittedHunks > 0)
+            sb.AppendLine($"{ContextPrefix}... and {omittedHunks} more changed section(s) not shown");
+        else if (printedUpTo < expectedLines.Length)
             sb.AppendLine($"{ContextPrefix}...");
 
-        for (var i = contextStart; i < commonPrefixLines; i++)
-        {
-            sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
-        }
-
-        // Down marker above expected line
-        if (charDiffPos >= 0)
-        {
-            sb.Append(' ', charDiffPos + ExpectedPrefix.Length);
-            sb.AppendLine(downMarker.ToString());
-        }
-
-        // Expected lines (removed from expected)
-        AppendChangedLines(sb, expectedLines, expectedChangeStart, expectedChangeEnd, ExpectedPrefix);
-
-        // Actual lines (added in actual)
-        AppendChangedLines(sb, actualLines, actualChangeStart, actualChangeEnd, ActualPrefix);
-
-        // Up marker below actual line
-        if (charDiffPos >= 0)
-        {
-            sb.Append(' ', charDiffPos + ActualPrefix.Length);
-            sb.AppendLine(upMarker.ToString());
-        }
-
-        // Trailing context
-        var contextEnd = Math.Min(expectedLines.Length, expectedChangeEnd + MaxContextLines);
-        for (var i = expectedChangeEnd; i < contextEnd; i++)
-        {
-            sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
-        }
-
-        if (contextEnd < expectedLines.Length)
-            sb.AppendLine($"{ContextPrefix}...");
+        if (alignmentSkipped)
+            sb.AppendLine($"{ContextPrefix}Line alignment skipped for the large unmatched region.");
 
         // Remove final newline
         if (sb.Length > 0 && sb[^1] == '\n')
@@ -92,9 +126,10 @@ class LineDiffFormatter
         return sb.ToString();
     }
 
-    private static void AppendChangedLines(StringBuilder sb, string[] lines, int start, int end, string prefix)
+    private static void AppendChangedLines(StringBuilder sb, string[] lines, int start, int end, string prefix, ref int budget)
     {
-        var shown = Math.Min(end - start, MaxChangedLines);
+        var shown = Math.Min(end - start, budget);
+        budget -= shown;
 
         for (var i = start; i < start + shown; i++)
         {
@@ -143,11 +178,107 @@ class LineDiffFormatter
         return maxSuffix;
     }
 
-    private bool LinesEqual(string a, string b)
+    private bool LinesEqual(string a, string b) => _lineComparer.Equals(a, b);
+
+    /// <summary>
+    /// Splits [eStart, eEnd) x [aStart, aEnd) into change hunks using a line-level LCS.
+    /// Falls back to a single hunk covering the whole region when one side is empty
+    /// or the LCS table would exceed <see cref="MaxLcsCells"/>.
+    /// </summary>
+    private List<Hunk> FindHunks(
+        string[] expected, int eStart, int eEnd,
+        string[] actual, int aStart, int aEnd,
+        out bool alignmentSkipped)
     {
-        if (_caseSensitivity == Case.Insensitive)
-            return StringComparer.OrdinalIgnoreCase.Equals(a, b);
-        return StringComparer.Ordinal.Equals(a, b);
+        var n = eEnd - eStart;
+        var m = aEnd - aStart;
+        var hunks = new List<Hunk>();
+
+        alignmentSkipped = n > 0 && m > 0 && (n + 1L) * (m + 1L) > MaxLcsCells;
+        if (n == 0 || m == 0 || alignmentSkipped)
+        {
+            hunks.Add(new Hunk(eStart, eEnd, aStart, aEnd));
+            return hunks;
+        }
+
+        // Intern lines to ints with the same equality as LinesEqual (raw text, so '\r' still counts).
+        var ids = new Dictionary<string, int>(_lineComparer);
+        var a = new int[n];
+        var b = new int[m];
+        for (var i = 0; i < n; i++) a[i] = GetLineId(ids, expected[eStart + i]);
+        for (var j = 0; j < m; j++) b[j] = GetLineId(ids, actual[aStart + j]);
+
+        // lcs[i * width + j] = LCS length of a[i..] and b[j..]
+        var width = m + 1;
+        var lcs = new int[(n + 1) * width];
+        for (var i = n - 1; i >= 0; i--)
+        {
+            for (var j = m - 1; j >= 0; j--)
+            {
+                lcs[i * width + j] = a[i] == b[j]
+                    ? lcs[(i + 1) * width + j + 1] + 1
+                    : Math.Max(lcs[(i + 1) * width + j], lcs[i * width + j + 1]);
+            }
+        }
+
+        // Walk the table, grouping consecutive non-matching steps into hunks.
+        int x = 0, y = 0, hunkX = -1, hunkY = -1;
+        while (x < n || y < m)
+        {
+            if (x < n && y < m && a[x] == b[y])
+            {
+                if (hunkX >= 0)
+                {
+                    hunks.Add(new Hunk(eStart + hunkX, eStart + x, aStart + hunkY, aStart + y));
+                    hunkX = hunkY = -1;
+                }
+                x++;
+                y++;
+                continue;
+            }
+
+            if (hunkX < 0)
+            {
+                hunkX = x;
+                hunkY = y;
+            }
+
+            if (y >= m || (x < n && lcs[(x + 1) * width + y] >= lcs[x * width + y + 1]))
+                x++;
+            else
+                y++;
+        }
+
+        if (hunkX >= 0)
+            hunks.Add(new Hunk(eStart + hunkX, eEnd, aStart + hunkY, aEnd));
+
+        return hunks;
+    }
+
+    private static int GetLineId(Dictionary<string, int> ids, string line)
+    {
+        if (!ids.TryGetValue(line, out var id))
+        {
+            id = ids.Count;
+            ids.Add(line, id);
+        }
+        return id;
+    }
+
+    private readonly struct Hunk
+    {
+        public Hunk(int expectedStart, int expectedEnd, int actualStart, int actualEnd)
+        {
+            ExpectedStart = expectedStart;
+            ExpectedEnd = expectedEnd;
+            ActualStart = actualStart;
+            ActualEnd = actualEnd;
+        }
+
+        public int ExpectedStart { get; }
+        public int ExpectedEnd { get; }
+        public int ActualStart { get; }
+        public int ActualEnd { get; }
     }
 
 }

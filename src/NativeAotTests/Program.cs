@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Newtonsoft.Json.Linq;
 using Shouldly;
 
 var failures = 0;
@@ -12,6 +13,9 @@ Passes("a LINQ iterator", () => Enumerable.Range(1, 3).Select(i => i * 2).Should
 Passes("memory", () => new ReadOnlyMemory<int>([1, 2]).ShouldBeEquivalentTo(new[] { 1, 2 }));
 Fails("memory of a class", "Quantity", () => Lines(quantity: 1).ShouldBeEquivalentTo(Lines(quantity: 2)));
 Passes("JSON", () => JsonNode.Parse("""{"a":1}""")!.ShouldBeEquivalentTo(JsonNode.Parse("""{ "a": 1 }""")));
+// Shouldly calls JToken.DeepEquals by name, and nothing here refers to it, so the trimmer has to have understood that.
+Passes("Newtonsoft.Json", () => JToken.Parse("""{"a":1}""").ShouldBe(JToken.Parse("""{ "a": 1 }""")));
+Fails("Newtonsoft.Json", "should be", () => JToken.Parse("""{"a":1}""")["a"].ShouldBe(2));
 Fails("a derived type", "Radius", () => new List<Shape> { new Circle { Radius = 1 } }.ShouldBeEquivalentTo(new List<Shape> { new Circle { Radius = 2 } }));
 Fails("an exception", "Message", () => new Result(new InvalidOperationException("a")).ShouldBeEquivalentTo(new Result(new InvalidOperationException("b"))));
 
