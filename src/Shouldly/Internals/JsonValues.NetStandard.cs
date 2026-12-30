@@ -100,6 +100,7 @@ static class JsonValues
         private readonly MethodInfo? _sameElements;
         private readonly MethodInfo? _sameNodes;
         private readonly Lazy<Func<string, object>> _parse;
+        private readonly Lazy<Func<object, object?>> _toNode;
 
         public Library(Assembly assembly)
         {
@@ -109,6 +110,7 @@ static class JsonValues
             _sameElements = _element.GetMethod("DeepEquals", [_element, _element]);
             _sameNodes = _node?.GetMethod("DeepEquals", [_node, _node]);
             _parse = new(FindParse);
+            _toNode = new(FindToNode);
         }
 
         public object Unwrap(object json) =>
@@ -166,8 +168,12 @@ static class JsonValues
                 case ArrayName:
                     return kind == "Array" && SameArray(node, element);
 
+                // Not by its text: a JsonValue can hold a Guid or a date, which more than one text stands for.
+                case var _ when kind is "String" or "Number" or "True" or "False":
+                    return SameNodes(node, _toNode.Value(element));
+
                 default:
-                    // A single value, or a .NET array or object that a JsonValue wraps, is read as the JSON it writes.
+                    // A .NET array or object that a JsonValue wraps is read as the JSON it writes.
                     var document = _parse.Value(TextOf(node)!);
                     using ((IDisposable)document)
                         return SameElement(Unwrap(document), element);
@@ -221,7 +227,7 @@ static class JsonValues
                     return SameItems(ItemsOf(expected, "EnumerateArray"), ItemsOf(actual, "EnumerateArray"));
 
                 case "String" or "Number":
-                    return SameNodes(ToNode(expected), ToNode(actual));
+                    return SameNodes(_toNode.Value(expected), _toNode.Value(actual));
 
                 default:
                     // true, false and null are each the only value of their kind.
@@ -265,12 +271,12 @@ static class JsonValues
             return json => Invoke(parse, null, [json, options])!;
         }
 
-        private object? ToNode(object element)
+        private Func<object, object?> FindToNode()
         {
             var create = _element.Assembly.GetType(Namespace + "Nodes.JsonValue", throwOnError: true)!
                 .GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .Single(method => method.Name == "Create" && !method.IsGenericMethod && method.GetParameters()[0].ParameterType == _element);
-            return Invoke(create, null, [element, null]);
+            return element => Invoke(create, null, [element, null]);
         }
 
         private static object? Get(object instance, Type type, string property) =>
