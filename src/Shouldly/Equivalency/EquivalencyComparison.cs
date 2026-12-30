@@ -414,7 +414,9 @@ internal sealed class EquivalencyComparison
 
             var differencesBefore = _differences.Count;
             var memberPath = Append(path, member.Name);
-            var actualMember = actualShape.FindMember(member.Name) ?? FindMemberOfProxy(actual, actualType, member.Name);
+            if (!TryFindMember(actual, actualType, actualShape, member.Name, actualDeclaredType, memberPath, out var actualMember))
+                continue;
+
             if (actualMember is null)
             {
                 AddDifference(EquivalencyDifferenceKind.MissingMember, memberPath, member.Name, actual, _isTrial ? null : TypeDisplayName.Full(actualType));
@@ -449,9 +451,24 @@ internal sealed class EquivalencyComparison
         return comparedAny;
     }
 
-    /// <summary>A member that a proxy adds to the class it stands in for, when the expectation asks for it by name.</summary>
-    private EquivalencyMemberShape? FindMemberOfProxy(object actual, Type proxiedType, string name) =>
-        actual.GetType() is var type && type != proxiedType ? _shapes.GetShape(type)?.FindMember(name) : null;
+    /// <summary>
+    /// Finds the member an expectation asks for, or null when there is none. A proxy may have one that the class it
+    /// stands in for lacks, so the proxy's own shape is asked too. When there is no shape for it, whether it has the
+    /// member isn't known, and the comparison stops as it does for any missing shape. Only in a trial does this return false.
+    /// </summary>
+    private bool TryFindMember(object actual, Type actualType, EquivalencyTypeShape actualShape, string name, Type? declaredType, EquivalencyPath path, out EquivalencyMemberShape? member)
+    {
+        member = actualShape.FindMember(name);
+        var ownType = actual.GetType();
+        if (member is not null || ownType == actualType)
+            return true;
+
+        if (!TryGetShape(ownType, declaredType, path, out var ownShape))
+            return false;
+
+        member = ownShape.FindMember(name);
+        return true;
+    }
 
     /// <summary>
     /// Compares the items of two collections: two dictionaries by key, and any other two in order, unless order
@@ -1034,9 +1051,11 @@ internal sealed class EquivalencyComparison
     /// declared type would compare fewer members than the value has, and pass when they differ. Only in a trial does
     /// this return false.
     /// </summary>
-    private bool TryGetShape(object value, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape)
+    private bool TryGetShape(object value, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape) =>
+        TryGetShape(ProxiedType.Of(value.GetType()), declaredType, path, out shape);
+
+    private bool TryGetShape(Type type, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape)
     {
-        var type = ProxiedType.Of(value.GetType());
         shape = _shapes.GetShape(type, declaredType);
         if (shape is not null)
             return true;

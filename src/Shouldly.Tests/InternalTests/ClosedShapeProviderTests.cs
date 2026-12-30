@@ -313,6 +313,46 @@ public class ClosedShapeProviderTests
             new EquivalencyOptions().UseEquality<double>((expected, actual) => Math.Abs(expected - actual) < 0.01));
     }
 
+    // The class a proxy stands in for has a shape, but the proxy can't have one. So whether it has a member that the
+    // class lacks isn't known, and saying that it has none could be wrong.
+    [Fact]
+    public void ThrowsWhenAProxyMayHaveTheMemberAskedFor()
+    {
+        Compare("closed", ShapeProxy("c", radius: 1), new Shape { Label = "c" });
+        Compare("reflection", ShapeProxy("c", radius: 1), new Circle { Label = "c", Radius = 1 });
+
+        var message = Should.Throw<NotSupportedException>(() =>
+            Compare("closed", ShapeProxy("c", radius: 1), new Circle { Label = "c", Radius = 1 })).Message;
+        message.ShouldContain("no generated shape for ShapeProxy");
+        message.ShouldContain("Radius");
+    }
+
+    [Fact]
+    public void ThrowsWhenAnUnorderedMatchDependsOnAMemberAProxyMayHave()
+    {
+        var ignoreOrder = new EquivalencyOptions { IgnoreOrder = true };
+
+        Should.Throw<NotSupportedException>(() => Compare("closed",
+            new List<Shape> { ShapeProxy("c", radius: 1) },
+            new List<Shape> { new Circle { Label = "c", Radius = 1 } },
+            ignoreOrder));
+
+        // The labels differ, whatever else the proxy has.
+        Should.Throw<ShouldAssertException>(() => Compare("closed",
+            new List<Shape> { ShapeProxy("a", radius: 1) },
+            new List<Shape> { new Circle { Label = "c", Radius = 1 } },
+            ignoreOrder));
+    }
+
+    private static readonly Type ShapeProxyType = RuntimeType.Deriving(typeof(Shape), "ShapeProxy", "Radius", typeof(double));
+
+    private static Shape ShapeProxy(string label, double radius)
+    {
+        var proxy = (Shape)RuntimeType.Create(ShapeProxyType, "Radius", radius);
+        proxy.Label = label;
+        return proxy;
+    }
+
     private static void Compare(string provider, object actual, object expected, EquivalencyOptions? options = null) =>
         EquivalencyComparison.Assert(
             actual,
@@ -322,7 +362,8 @@ public class ClosedShapeProviderTests
             actualExpression: "actual",
             provider == "closed" ? Closed : ReflectionShapeProvider.Instance);
 
-    private class Shape
+    // Public, so that a type made at run time can derive from it.
+    public class Shape
     {
         public string? Label { get; set; }
     }
