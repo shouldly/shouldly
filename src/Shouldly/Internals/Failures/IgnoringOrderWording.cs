@@ -20,15 +20,15 @@ static class IgnoringOrderWording
         // The two matched, so there is nothing unpaired to find, and the caller's comparer isn't called again.
         if (sentence.Negated)
         {
-            var expectedFormatted = expectedValue.ToStringAwesomely();
-            var actualFormatted = sentence.Actual.ToStringAwesomely();
+            var expectedFormatted = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+            var actualFormatted = sentence.Actual.ToStringAsCompared(expectedValue, equality);
             var actual = equality.UsesCustomComparer
                 ? " (using a custom comparer)"
                 : actualFormatted == expectedFormatted
                     ? string.Empty
                     : $"\r\n{actualFormatted}";
             return $"""
-                    {sentence.Subject}
+                    {sentence.SubjectOr(actualFormatted)}
                         {sentence.Phrase} (ignoring order{caseSensitivity})
                     {expectedFormatted}
                         but was{actual}
@@ -37,7 +37,7 @@ static class IgnoringOrderWording
 
         var unpaired = equality.DifferencesBetween(sentence.Actual, expectedValue).Unpaired
                        ?? throw new("`sentence.Actual` and `expectedValue` should be IEnumerable");
-        var subject = sentence.Subject;
+        var subject = sentence.SubjectFromSource ? sentence.Subject : sentence.Actual.ToStringAsCompared(expectedValue, equality);
         var expectedFormattedValue = unpaired.Expected.ToStringAwesomely();
 
         // An item is only known to be missing from a side that was read to the end; the unread

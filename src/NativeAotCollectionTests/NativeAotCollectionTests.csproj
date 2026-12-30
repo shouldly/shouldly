@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Published with NativeAOT and run by test-nativeaot.ps1, as NativeAotTests is. An app of its own, because NativeAOT
+    keeps an interface on every type once anything in the app uses it: the code NativeAotTests holds, and the code
+    generated for it, would hide that Shouldly no longer keeps the ones it looks for.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Every trimming warning on its own, rather than one for each assembly. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <RestoreConfigFile>$(MSBuildThisFileDirectory)../NativeAotTests/nuget.config</RestoreConfigFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Shouldly" VersionOverride="$(Version)" />
+  </ItemGroup>
+</Project>
