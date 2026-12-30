@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 
 namespace Shouldly.Equivalency;
 
@@ -99,6 +100,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             return EquivalencyNodeKind.Leaf;
 
         if (typeof(IDictionary).IsAssignableFrom(type)
+            || typeof(NameValueCollection).IsAssignableFrom(type)
             || FindGenericInterface(type, typeof(IDictionary<,>)) != null
             || FindGenericInterface(type, typeof(IReadOnlyDictionary<,>)) != null)
             return EquivalencyNodeKind.Dictionary;
@@ -383,6 +385,14 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance)
         {
+            if (instance is NameValueCollection collection)
+            {
+                foreach (var entry in Internals.NameValueEntries.Of(collection))
+                    yield return new(entry.Key, entry.Value);
+
+                yield break;
+            }
+
             if (instance is IDictionary dictionary)
             {
                 foreach (DictionaryEntry entry in dictionary)
@@ -420,7 +430,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         public override IEnumerable GetElements(object instance) =>
             _elementsAccessor is not null
                 ? _elementsAccessor(instance)
-                : instance is IEnumerable enumerable
+                : instance.TryGetEnumerable(out var enumerable)
                     ? enumerable
                     : throw new InvalidOperationException($"Cannot enumerate elements of collection type {Type.FullName}.");
     }

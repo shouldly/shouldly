@@ -79,7 +79,18 @@ abstract class Equality
     /// enumerates its values does (issue #1537).
     /// </summary>
     public IEnumerable? ItemsOf(object value, object other) =>
-        Elements?.TypedItemsOf(value) ?? EqualityStep.ItemsOf(value, other);
+        (ComparesEntriesOf(value, other) ? null : Elements?.TypedItemsOf(value)) ?? EqualityStep.ItemsOf(value, other);
+
+    /// <summary>
+    /// Whether two sequences are compared by their entries, whatever elements this compares: they are both
+    /// <c>NameValueCollection</c>s. One that is an <see cref="IEnumerable{T}"/> too is most likely one of its keys, and
+    /// comparing those would leave its values out (issue #1541). A comparer of the caller's still gets its elements.
+    /// </summary>
+    private protected bool ComparesEntriesOf(object value, object other) =>
+        Elements is { ComparesByOwnRules: true } && NameValueEntries.TryReadBoth(value, other, out _, out _);
+
+    /// <summary>Whether it is Shouldly's own rules, with no comparer, tolerance or case option.</summary>
+    private protected abstract bool ComparesByOwnRules { get; }
 
     /// <summary>
     /// The items of <paramref name="value"/> when it is a sequence of the type this compares, and otherwise null.
@@ -90,7 +101,10 @@ abstract class Equality
     /// What tells <paramref name="actual"/> apart from <paramref name="expected"/> as this compares them, for the
     /// failure message of a check that found them unequal, or equal when they shouldn't have been.
     /// </summary>
-    public Differences DifferencesBetween(object? actual, object? expected) => new(this, actual, expected);
+    public Differences DifferencesBetween(object? actual, object? expected) =>
+        actual is not null && expected is not null && ComparesEntriesOf(actual, expected)
+            ? new(OfSequences(Equality<object?>.Default, IgnoresOrder), actual, expected)
+            : new(this, actual, expected);
 
     /// <summary>
     /// Compares by <paramref name="comparer"/>, a comparer of the caller's, alone.
@@ -371,9 +385,15 @@ abstract class Equality
                 anyOrder = UnorderedCollection.IgnoresOrder(actual, expected);
             }
 
-            return anyOrder
-                ? UnorderedCollection.MatchOneForOne(actual, expected, (a, e) => elements.Equal(a, e))
-                : MatchInOrder(actual, expected, (a, e) => elements.Equal(a, e));
+            // See ComparesEntriesOf.
+            return ReferenceEquals(elements, Equality<T>.Default) && NameValueEntries.TryReadBoth(actual, expected, out var actualEntries, out var expectedEntries)
+                ? Match(actualEntries, expectedEntries, Equality<DictionaryEntry>.Default)
+                : Match(actual, expected, elements);
+
+            bool Match<TItem>(IEnumerable<TItem> actualItems, IEnumerable<TItem> expectedItems, Equality<TItem> equality) =>
+                anyOrder
+                    ? UnorderedCollection.MatchOneForOne(actualItems, expectedItems, (a, e) => equality.Equal(a, e))
+                    : MatchInOrder(actualItems, expectedItems, (a, e) => equality.Equal(a, e));
         }
 
         public int GetHashCode(IEnumerable<T> obj) =>
@@ -454,6 +474,8 @@ sealed class Equality<T> : Equality
     }
 
     public override bool EqualObjects(object? actual, object? expected) => Equal((T?)actual, (T?)expected);
+
+    private protected override bool ComparesByOwnRules => ReferenceEquals(this, Default);
 
     // Boxed by an iterator of its own: the sequence's own non-generic enumerator may yield other items.
     private protected override IEnumerable? TypedItemsOf(object value) =>

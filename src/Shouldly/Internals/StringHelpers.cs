@@ -135,8 +135,13 @@ static class StringHelpers
             _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
         }
 
-        if (inspect == "[]" && original.ToString() != original.GetType().FullName)
-            inspect += " (" + original + ")";
+        if (inspect == "[]")
+        {
+            // An empty query string or set of headers writes itself as nothing, or as a blank line.
+            var text = original.ToString();
+            if (text != original.GetType().FullName && !string.IsNullOrWhiteSpace(text))
+                inspect += " (" + text + ")";
+        }
 
         return inspect;
     }

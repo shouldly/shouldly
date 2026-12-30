@@ -63,7 +63,7 @@ internal static class TypeTraits
         if (IsBuiltInLeaf(type))
             return NodeKind.Leaf;
 
-        if (Implements(type, "System.Collections.IDictionary") ||
+        if (HasEntriesShouldlyCanRead(type) ||
             Implements(type, "System.Collections.Generic.IDictionary`2") ||
             Implements(type, "System.Collections.Generic.IReadOnlyDictionary`2"))
             return NodeKind.Dictionary;
@@ -84,6 +84,14 @@ internal static class TypeTraits
 
         return NodeKind.Complex;
     }
+
+    /// <summary>
+    /// Whether a dictionary's entries can be read without knowing the types of its keys and values. A
+    /// <c>NameValueCollection</c> implements no dictionary interface, and enumerates only its keys.
+    /// </summary>
+    public static bool HasEntriesShouldlyCanRead(ITypeSymbol type) =>
+        Implements(type, "System.Collections.IDictionary") ||
+        BasesOf(type).Any(current => current.MetadataFullName() == "System.Collections.Specialized.NameValueCollection");
 
     public static bool DefinesEquality(ITypeSymbol type, Compilation compilation)
     {

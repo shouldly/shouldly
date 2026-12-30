@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Shouldly.Internals;
 using Shouldly.Internals.Failures;
 
@@ -747,7 +748,16 @@ internal sealed class EquivalencyComparison
             }
 
             matchedActual[matchIndex] = true;
-            CompareNodes(actualEntries[matchIndex].Value, expectedEntries[i].Value, valueTypes, path.AppendKey(expectedEntries[i].Key));
+
+            var keyPath = path.AppendKey(expectedEntries[i].Key);
+            var (actualValue, expectedValue) = (actualEntries[matchIndex].Value, expectedEntries[i].Value);
+
+            // The values under a key are shown together. Compared as any two arrays are, one value too many would be
+            // reported as a difference of counts, without the values.
+            if (actual is NameValueCollection && expected is NameValueCollection && IsEquivalent(actualValue, expectedValue, valueTypes, keyPath) == false)
+                AddDifference(EquivalencyDifferenceKind.ValueMismatch, keyPath, expectedValue, actualValue);
+            else
+                CompareNodes(actualValue, expectedValue, valueTypes, keyPath);
         }
 
         var unexpectedKeys = new List<object?>();
