@@ -2,7 +2,8 @@ str
     should be
 "line1\r\nline2"
     but was
-"line1␍␊line2"
+"line1␍
+line2"
     difference
                 ▼▼▼▼
 Expected: "line1\r\nline2"

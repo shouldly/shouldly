@@ -32,6 +32,9 @@ static class StringHelpers
         if (value is string text)
             return QuoteAndEscapeControlCharacters(text);
 
+        if (value is char character)
+            return char.IsControl(character) ? character.ToSafeString() : character.ToString();
+
         if (Numbers.IsNumber(value))
             return NumberAsInCSharp(value);
 
@@ -364,14 +367,15 @@ static class StringHelpers
 
     // Failure messages print strings on the "should be" / "but was" lines. A raw control
     // character there can recolour the terminal or move its cursor, so those characters
-    // are shown with the same escapes as the difference display.
+    // are shown with the same escapes as the difference display. A line feed is kept as a
+    // line break, so that multi-line text stays readable.
     private static string QuoteAndEscapeControlCharacters(string value)
     {
         var sb = new StringBuilder(value.Length + 2);
         sb.Append('"');
         foreach (var c in value)
         {
-            if (char.IsControl(c))
+            if (char.IsControl(c) && c != '\n')
                 sb.Append(c.ToSafeString());
             else
                 sb.Append(c);

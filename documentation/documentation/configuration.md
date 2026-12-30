@@ -144,7 +144,8 @@ uses `v`/`^` for terminals that can't render the arrows.
 
 ## EscapeStyle
 
-How control characters are rendered in difference output.
+How control characters are rendered in failure messages, both in difference output and in the values
+a message shows. A line feed in a string value is kept as a line break, so multi-line text stays readable.
 
 | Value              | `\r\n` renders as |
 | ------------------ | ----------------- |

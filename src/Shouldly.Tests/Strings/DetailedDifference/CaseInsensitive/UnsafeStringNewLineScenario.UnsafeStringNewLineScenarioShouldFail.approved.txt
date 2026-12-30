@@ -1,6 +1,7 @@
 str
     should be with options: Ignoring case
-"Stringone\r\nNewLine"
+"Stringone\r
+NewLine"
     but was
 "StringOneNoNewLine"
     difference

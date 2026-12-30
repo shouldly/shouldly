@@ -1,6 +1,7 @@
 str
     should be
-"Stringone\r\nNewLine"
+"Stringone\r
+NewLine"
     but was
 "StringOneNoNewLine"
     difference

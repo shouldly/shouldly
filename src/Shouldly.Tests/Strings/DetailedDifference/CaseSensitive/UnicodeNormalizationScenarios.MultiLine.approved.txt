@@ -1,8 +1,12 @@
 str
     should be
-"first line\ncafé\nlast line"
+"first line
+café
+last line"
     but was
-"first line\ncafé\nlast line"
+"first line
+café
+last line"
     difference
           first line
              ▼
