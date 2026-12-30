@@ -1,3 +1,4 @@
+using System.Globalization;
 using JetBrains.Annotations;
 
 namespace Shouldly;
@@ -134,6 +135,9 @@ static class Is
 #if NET5_0_OR_GREATER
         if (typeof(T) == typeof(Half) || typeof(T) == typeof(Half?))
             return value is Half h && Half.IsNaN(h);
+#else
+        if (IsHalfNaN(value))
+            return true;
 #endif
         if (typeof(T).IsValueType)
             return false;
@@ -148,6 +152,14 @@ static class Is
             _ => false
         };
     }
+
+#if !NET5_0_OR_GREATER
+    // netstandard2.0 has no Half, but the .NET a project runs on may.
+    private static bool IsHalfNaN(object? value) =>
+        value is IFormattable half &&
+        value.GetType().FullName == "System.Half" &&
+        half.ToString(null, CultureInfo.InvariantCulture) == NumberFormatInfo.InvariantInfo.NaNSymbol;
+#endif
 
     private static decimal Compare<T>(T? actual, T? expected, IComparer<T> comparer) =>
         comparer.Compare(actual!, expected!);

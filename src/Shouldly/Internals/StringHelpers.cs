@@ -62,6 +62,9 @@ static class StringHelpers
 
         if (value is TimeOnly timeOnly)
             return timeOnly.ToStringAwesomely();
+#else
+        if (value is IFormattable dateOrTime && IsDateOnlyOrTimeOnly(objectType))
+            return dateOrTime.ToString("O", CultureInfo.InvariantCulture);
 #endif
 
         if (value is ConstantExpression constantExpression)
@@ -458,5 +461,9 @@ static class StringHelpers
 
     private static string ToStringAwesomely(this TimeOnly value) =>
         value.ToString("O");
+#else
+    // netstandard2.0 has neither type, but the .NET a project runs on may.
+    private static bool IsDateOnlyOrTimeOnly(Type type) =>
+        type.FullName is "System.DateOnly" or "System.TimeOnly" && FrameworkTypes.ShipsWithDotNet(type);
 #endif
 }

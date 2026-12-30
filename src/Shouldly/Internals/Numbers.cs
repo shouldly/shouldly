@@ -9,17 +9,17 @@ static class Numbers
 {
     /// <summary>
     /// Whether <paramref name="value"/> is a number: a value of one of .NET's built-in numeric types (<c>Half</c>,
-    /// <c>nint</c>, <c>nuint</c>, <c>Int128</c> and <c>UInt128</c> included on .NET 10+), and not a <c>char</c>, an
-    /// enum or a <c>BigInteger</c>.
+    /// <c>Int128</c> and <c>UInt128</c> included on .NET 10+), and not a <c>char</c>, an enum or a <c>BigInteger</c>.
     /// </summary>
     public static bool IsNumber([NotNullWhen(true)] object? value)
     {
         return value is double or float or byte or sbyte or decimal or int or uint or long or ulong or short or ushort
+            or nint or nuint
 #if NET5_0_OR_GREATER
             or Half
 #endif
 #if NET8_0_OR_GREATER
-            or nint or nuint or Int128 or UInt128
+            or Int128 or UInt128
 #endif
             ;
     }
@@ -43,6 +43,11 @@ static class Numbers
     /// </summary>
     public static bool Equal(object expected, object actual)
     {
+#if !NET8_0_OR_GREATER
+        expected = WidenNativeInteger(expected);
+        actual = WidenNativeInteger(actual);
+#endif
+
         // A floating-point value compared with an integer or decimal, with no tolerance in effect, must hold exactly
         // the same value: converting either side to the other's type can round it and make distinct values equal
         // (#1427). Floating-point types widen into each other exactly, and integer types widen exactly too, so only
@@ -160,6 +165,18 @@ static class Numbers
     private static bool MixesSignedWithUnsigned(object expected, object actual) =>
         (expected is uint or ulong && actual is sbyte or short or int or long) ||
         (actual is uint or ulong && expected is sbyte or short or int or long);
+
+    /// <summary>
+    ///     A <c>nint</c> as a <see cref="long"/> and a <c>nuint</c> as a <see cref="ulong"/>, which hold every value of
+    ///     them. Neither is <see cref="IConvertible"/>, so they can't go through <see cref="Convert"/> themselves.
+    /// </summary>
+    private static object WidenNativeInteger(object value) =>
+        value switch
+        {
+            nint signed => (long)signed,
+            nuint unsigned => (ulong)unsigned,
+            _ => value
+        };
 #endif
 
     private static bool IsFloatingPoint(object value) =>

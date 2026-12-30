@@ -283,9 +283,9 @@ abstract class Equality
                type == typeof(uint) ||
                type == typeof(long) ||
                type == typeof(ulong) ||
-#if NET8_0_OR_GREATER
                type == typeof(nint) ||
                type == typeof(nuint) ||
+#if NET8_0_OR_GREATER
                type == typeof(Int128) ||
                type == typeof(UInt128) ||
 #endif
