@@ -15,7 +15,8 @@ namespace Shouldly.Equivalency;
 /// <c>Circle</c> in a <c>List&lt;Shape&gt;</c> is compared by a circle's members. The engine learns about types
 /// only from the <see cref="IEquivalencyShapeProvider"/>, which it tells both types, so that a provider with a
 /// closed set of shapes (a source-generated one) can stand in for the reflection provider: it resolves the types
-/// it knows, and for a type it can't resolve the assertion throws, rather than comparing less.
+/// it knows, and for a type it can't resolve the assertion throws, rather than comparing less. The one value not
+/// compared as the type it is, is a proxy made at run time (see <see cref="ProxiedType"/>).
 /// </remarks>
 internal sealed class EquivalencyComparison
 {
@@ -173,7 +174,7 @@ internal sealed class EquivalencyComparison
             {
                 AddDifference(
                     EquivalencyDifferenceKind.ValueMismatch,
-                    AnnotateWithType(path, expected.GetType(), declared.Expected),
+                    AnnotateWithType(path, ProxiedType.Of(expected.GetType()), declared.Expected),
                     expected,
                     actual,
                     _isTrial || ruleType is null ? null : ExplanationWording.ByRule(ruleType));
@@ -398,7 +399,7 @@ internal sealed class EquivalencyComparison
         if (shape.Members.Count == 0)
             return false;
 
-        var actualType = actual.GetType();
+        var actualType = ProxiedType.Of(actual.GetType());
         var actualShape = shape;
         if (actualType != shape.Type && !TryGetShape(actual, actualDeclaredType, path, out actualShape))
             return true; // There are members to compare, even if they can't be.
@@ -406,14 +407,14 @@ internal sealed class EquivalencyComparison
         var comparedAny = false;
         foreach (var member in shape.Members)
         {
-            if (_options.MembersToIgnore.Contains(member.Name) || IsLazyLoader(member))
+            if (_options.MembersToIgnore.Contains(member.Name))
                 continue;
 
             comparedAny = true;
 
             var differencesBefore = _differences.Count;
             var memberPath = Append(path, member.Name);
-            var actualMember = actualShape.FindMember(member.Name);
+            var actualMember = actualShape.FindMember(member.Name) ?? FindMemberOfProxy(actual, actualType, member.Name);
             if (actualMember is null)
             {
                 AddDifference(EquivalencyDifferenceKind.MissingMember, memberPath, member.Name, actual, _isTrial ? null : TypeDisplayName.Full(actualType));
@@ -448,16 +449,9 @@ internal sealed class EquivalencyComparison
         return comparedAny;
     }
 
-    /// <summary>
-    /// Whether a member holds EF Core's lazy loader (#1540). A lazy-loading proxy has a public one that its entity
-    /// doesn't, and an entity can be given one in its constructor. It is a service that loads the entity's data and is
-    /// none of it, with no members to compare, so without this neither two proxies nor a proxy and the entity it stands
-    /// for could be equivalent. It is recognized by the full name of the type the member is declared as, which
-    /// needs no reference to EF Core and is the same for a generated shape; not by the member's name, which
-    /// an entity could use for data. A type with nothing else to compare still has nothing to compare.
-    /// </summary>
-    private static bool IsLazyLoader(EquivalencyMemberShape member) =>
-        member.DeclaredType is { IsInterface: true, FullName: "Microsoft.EntityFrameworkCore.Infrastructure.ILazyLoader" };
+    /// <summary>A member that a proxy adds to the class it stands in for, when the expectation asks for it by name.</summary>
+    private EquivalencyMemberShape? FindMemberOfProxy(object actual, Type proxiedType, string name) =>
+        actual.GetType() is var type && type != proxiedType ? _shapes.GetShape(type)?.FindMember(name) : null;
 
     /// <summary>
     /// Compares the items of two collections: two dictionaries by key, and any other two in order, unless order
@@ -470,7 +464,7 @@ internal sealed class EquivalencyComparison
         // be a set or a dictionary, whose order isn't compared, so guessing could give the wrong answer.
         EquivalencyTypeShape? actualShape;
         if (actual is not IEnumerable or string)
-            actualShape = _shapes.GetShape(actual.GetType(), actualDeclaredType);
+            actualShape = _shapes.GetShape(ProxiedType.Of(actual.GetType()), actualDeclaredType);
         else if (!TryGetShape(actual, actualDeclaredType, path, out actualShape))
             return;
 
@@ -993,7 +987,7 @@ internal sealed class EquivalencyComparison
     /// </summary>
     private static bool ReadsAsAValue(object actual, object expected)
     {
-        if (actual.GetType() != expected.GetType())
+        if (ProxiedType.Of(actual.GetType()) != ProxiedType.Of(expected.GetType()))
             return false;
 
         try
@@ -1035,18 +1029,20 @@ internal sealed class EquivalencyComparison
     }
 
     /// <summary>
-    /// The shape of <paramref name="value"/>'s own type. A provider that knows a closed set of types can't always
-    /// give one, and then the comparison stops: carrying on with the shape of the declared type would compare
-    /// fewer members than the value has, and pass when they differ. Only in a trial does this return false.
+    /// The shape of <paramref name="value"/>'s own type, or of the type it is a proxy for. A provider that knows a
+    /// closed set of types can't always give one, and then the comparison stops: carrying on with the shape of the
+    /// declared type would compare fewer members than the value has, and pass when they differ. Only in a trial does
+    /// this return false.
     /// </summary>
     private bool TryGetShape(object value, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape)
     {
-        shape = _shapes.GetShape(value.GetType(), declaredType);
+        var type = ProxiedType.Of(value.GetType());
+        shape = _shapes.GetShape(type, declaredType);
         if (shape is not null)
             return true;
 
         StopForMissingShape(EquivalencyShapes.NoShapeFor(
-            value.GetType(),
+            type,
             path.Length == 0 ? "" : $" (at {string.Join(" > ", path.ToSegments(SafeToWrite)).Trim()})"));
         return false;
     }

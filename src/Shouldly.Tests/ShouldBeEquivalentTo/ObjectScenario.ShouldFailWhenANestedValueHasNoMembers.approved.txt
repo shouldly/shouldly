@@ -1,9 +1,9 @@
 Comparing object equivalence, at path:
-new Lookalike { Id = 1 } [Shouldly.Tests.ShouldBeEquivalentTo.LazyLoadingProxyScenario+Lookalike]
-    LazyLoader [Shouldly.Tests.ShouldBeEquivalentTo.LazyLoadingProxyScenario+Loader]
+new Holder { Id = 1 } [Shouldly.Tests.ShouldBeEquivalentTo.ObjectScenario+Holder]
+    Held [Shouldly.Tests.ShouldBeEquivalentTo.ObjectScenario+Empty]
 
     Found no public members to compare on
-Shouldly.Tests.ShouldBeEquivalentTo.LazyLoadingProxyScenario+Loader
+Shouldly.Tests.ShouldBeEquivalentTo.ObjectScenario+Empty
     which would make the assertion vacuously pass; register an equality rule for the type with UseEquality, or leave out the member that holds it with EquivalencyOptions.MembersToIgnore
 
 Additional Info:

@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Newtonsoft.Json.Linq;
 using Shouldly;
 
@@ -19,8 +18,6 @@ Passes("Newtonsoft.Json", () => JToken.Parse("""{"a":1}""").ShouldBe(JToken.Pars
 Fails("Newtonsoft.Json", "should be", () => JToken.Parse("""{"a":1}""")["a"].ShouldBe(2));
 Fails("a derived type", "Radius", () => new List<Shape> { new Circle { Radius = 1 } }.ShouldBeEquivalentTo(new List<Shape> { new Circle { Radius = 2 } }));
 Fails("an exception", "Message", () => new Result(new InvalidOperationException("a")).ShouldBeEquivalentTo(new Result(new InvalidOperationException("b"))));
-Passes("an entity with a lazy loader", () => new Blog(new LazyLoader()) { Title = "a" }.ShouldBeEquivalentTo(new Blog(new LazyLoader()) { Title = "a" }));
-Fails("an entity with a lazy loader", "Title", () => new Blog(new LazyLoader()) { Title = "a" }.ShouldBeEquivalentTo(new Blog(new LazyLoader()) { Title = "b" }));
 
 // With reflection, these two pass under NativeAOT when they should fail.
 Fails("the key of a grouping", "Key", () => new[] { "a" }.GroupBy(word => word[0]).ShouldBeEquivalentTo(new[] { "a" }.GroupBy(_ => 'z')));
@@ -125,12 +122,6 @@ internal class Page : List<int>
 }
 
 internal record Result(Exception? Error);
-
-internal class Blog(ILazyLoader lazyLoader)
-{
-    public string? Title { get; set; }
-    public ILazyLoader LazyLoader { get; } = lazyLoader;
-}
 
 internal readonly record struct Vector(double X, double Y)
 {
