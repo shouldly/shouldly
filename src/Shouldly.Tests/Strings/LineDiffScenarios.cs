@@ -168,6 +168,20 @@ public class LineDiffScenarios
         diff.ShouldContain($"Actual:   {sequence}new");
     }
 
+    [Fact]
+    public void ASurrogatePairThatDiffersOnlyInCaseIsNotTheFirstDifference()
+    {
+        var letters = new string('a', 500);
+
+        var diff = GetDiffLines(
+            $"first\n\U00010400{letters}old",
+            $"first\n\U00010428{letters}new",
+            StringCompareShould.IgnoreCase);
+
+        diff.ShouldContain($"Expected: ...{new string('a', 20)}old");
+        diff.ShouldContain($"Actual:   ...{new string('a', 20)}new");
+    }
+
     private static string[] GetDiffLines(string expected, string actual, StringCompareShould sensitivity = 0)
     {
         var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, sensitivity)).Message;

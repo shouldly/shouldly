@@ -200,14 +200,18 @@ class LineDiffFormatter
 
     private int FindCommonPrefixLength(string a, string b)
     {
+        var comparison = _caseSensitivity == Case.Insensitive
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
         var minLen = Math.Min(a.Length, b.Length);
-        for (var i = 0; i < minLen; i++)
+        var i = 0;
+        while (i < minLen)
         {
-            var equal = _caseSensitivity == Case.Insensitive
-                ? char.ToUpperInvariant(a[i]) == char.ToUpperInvariant(b[i])
-                : a[i] == b[i];
-            if (!equal)
+            // Surrogate pairs only have a case as a whole
+            var length = i + 1 < minLen && char.IsSurrogatePair(a, i) ? 2 : 1;
+            if (string.Compare(a, i, b, i, length, comparison) != 0)
                 return i;
+            i += length;
         }
         return minLen;
     }
