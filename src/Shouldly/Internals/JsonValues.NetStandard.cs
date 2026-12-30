@@ -14,6 +14,7 @@ static class JsonValues
     private const string Namespace = "System.Text.Json.";
     private const string NodeName = Namespace + "Nodes.JsonNode";
     private const string ObjectName = Namespace + "Nodes.JsonObject";
+    private const string ArrayName = Namespace + "Nodes.JsonArray";
     private const string ElementName = Namespace + "JsonElement";
     private const string DocumentName = Namespace + "JsonDocument";
 
@@ -98,6 +99,7 @@ static class JsonValues
         private readonly Type? _node;
         private readonly MethodInfo? _sameElements;
         private readonly MethodInfo? _sameNodes;
+        private readonly Lazy<Func<string, object>> _parse;
 
         public Library(Assembly assembly)
         {
@@ -106,10 +108,11 @@ static class JsonValues
             _node = assembly.GetType(NodeName);
             _sameElements = _element.GetMethod("DeepEquals", [_element, _element]);
             _sameNodes = _node?.GetMethod("DeepEquals", [_node, _node]);
+            _parse = new(FindParse);
         }
 
         public object Unwrap(object json) =>
-            _document.IsInstanceOfType(json) ? Get(json, _document, "RootElement") : json;
+            _document.IsInstanceOfType(json) ? Get(json, _document, "RootElement")! : json;
 
         public string? TextOf(object json) =>
             !IsElement(json) ? (string?)Call(_node!, "ToJsonString", json, [null]) :
@@ -135,15 +138,64 @@ static class JsonValues
                     "with ShouldlyConfiguration.UseEquality.");
             }
 
-            // A node can be read as an element whatever it holds, but not the other way around: an element may repeat a
-            // property name.
-            return IsElement(expected) || IsElement(actual)
-                ? SameElement(ToElement(expected), ToElement(actual))
-                : SameNodes(expected, actual);
+            return (IsElement(expected), IsElement(actual)) switch
+            {
+                (true, true) => SameElement(expected, actual),
+                (false, false) => SameNodes(expected, actual),
+                (false, true) => SameNodeAndElement(expected, actual),
+                (true, false) => SameNodeAndElement(actual, expected)
+            };
         }
 
         private bool SameNodes(object? expected, object? actual) =>
             (bool)Invoke(_sameNodes!, null, [expected, actual])!;
+
+        // Neither is turned into the other whole: an element may repeat a property name, which no node can, and a node may
+        // nest deeper than the library will write.
+        private bool SameNodeAndElement(object? node, object element)
+        {
+            var kind = KindOfElement(element);
+            if (node is null)
+                return kind == "Null";
+
+            switch (node.GetType().FullName)
+            {
+                case ObjectName:
+                    return kind == "Object" && SameObject(node, element);
+
+                case ArrayName:
+                    return kind == "Array" && SameArray(node, element);
+
+                default:
+                    // A single value, or a .NET array or object that a JsonValue wraps, is read as the JSON it writes.
+                    var document = _parse.Value(TextOf(node)!);
+                    using ((IDisposable)document)
+                        return SameElement(Unwrap(document), element);
+            }
+        }
+
+        private bool SameObject(object node, object element)
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+
+            // By the names as they are, though a node may be set to find its properties in any case.
+            var elementProperties = PropertiesOf(element);
+            var nodeProperties = ((IEnumerable)node).Cast<object>().ToList();
+            return nodeProperties.Count == elementProperties.Count &&
+                   nodeProperties.All(property =>
+                       elementProperties[(string)Get(property, property.GetType(), "Key")!].ToList() is [var value] &&
+                       SameNodeAndElement(Get(property, property.GetType(), "Value"), value));
+        }
+
+        private bool SameArray(object node, object element)
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+
+            var nodeItems = ((IEnumerable)node).Cast<object?>().ToList();
+            var elementItems = ItemsOf(element, "EnumerateArray").ToList();
+            return nodeItems.Count == elementItems.Count &&
+                   nodeItems.Zip(elementItems, SameNodeAndElement).All(same => same);
+        }
 
         // JsonElement.DeepEquals came with version 9. In version 8 this walks objects and arrays as it does, and a string
         // or a number is compared as a node.
@@ -189,14 +241,14 @@ static class JsonValues
 
         private ILookup<string, object> PropertiesOf(object element) =>
             ItemsOf(element, "EnumerateObject").ToLookup(
-                property => (string)Get(property, property.GetType(), "Name"),
-                property => Get(property, property.GetType(), "Value"));
+                property => (string)Get(property, property.GetType(), "Name")!,
+                property => Get(property, property.GetType(), "Value")!);
 
         private IEnumerable<object> ItemsOf(object element, string enumerate) =>
             ((IEnumerable)Call(_element, enumerate, element, [])!).Cast<object>();
 
         private string KindOfElement(object element) =>
-            Get(element, _element, "ValueKind").ToString()!;
+            Get(element, _element, "ValueKind")!.ToString()!;
 
         private bool IsElement(object json) => _element.IsInstanceOfType(json);
 
@@ -204,15 +256,13 @@ static class JsonValues
             !IsElement(json) || KindOfElement(json) != "Undefined";
 
         // The text may nest deeper than a parser allows by default, as what it was read from was allowed to.
-        private object ToElement(object json)
+        private Func<string, object> FindParse()
         {
-            if (IsElement(json))
-                return json;
-
             var optionsType = _element.Assembly.GetType(Namespace + "JsonDocumentOptions", throwOnError: true)!;
             var options = Activator.CreateInstance(optionsType)!;
             optionsType.GetProperty("MaxDepth")!.SetValue(options, int.MaxValue);
-            return Get(Invoke(_document.GetMethod("Parse", [typeof(string), optionsType])!, null, [TextOf(json), options])!, _document, "RootElement");
+            var parse = _document.GetMethod("Parse", [typeof(string), optionsType])!;
+            return json => Invoke(parse, null, [json, options])!;
         }
 
         private object? ToNode(object element)
@@ -223,8 +273,8 @@ static class JsonValues
             return Invoke(create, null, [element, null]);
         }
 
-        private static object Get(object instance, Type type, string property) =>
-            Invoke(type.GetProperty(property)!.GetMethod!, instance, [])!;
+        private static object? Get(object instance, Type type, string property) =>
+            Invoke(type.GetProperty(property)!.GetMethod!, instance, []);
 
         private static object? Call(Type type, string method, object instance, object?[] arguments) =>
             Invoke(type.GetMethod(method)!, instance, arguments);

@@ -154,6 +154,23 @@ public class JsonScenarios
         Wrapped(new[] { 1 }).ShouldNotBe(Element("""{"a":1}"""));
     }
 
+    // System.Text.Json writes no more than 1000 levels of a node by default, but reads as many as it is told to.
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1001)]
+    public void ANodeAndAnElementAreComparedHoweverDeepTheyNest(int depth)
+    {
+        var options = new JsonDocumentOptions { MaxDepth = depth };
+        string Nested(int value) => new string('[', depth) + value + new string(']', depth);
+        using var same = JsonDocument.Parse(Nested(1), options);
+        using var different = JsonDocument.Parse(Nested(2), options);
+        var node = JsonNode.Parse(Nested(1), documentOptions: options)!;
+
+        ((object)node).ShouldBe(same.RootElement);
+        ((object)same.RootElement).ShouldBe(node);
+        ((object)node).ShouldNotBe(different.RootElement);
+    }
+
     // What it wraps may nest deeper than a parser allows by default, as an element read with a higher MaxDepth can.
     [Fact]
     public void AJsonValueWrappingDeeplyNestedJsonIsComparedAsItsJson()
