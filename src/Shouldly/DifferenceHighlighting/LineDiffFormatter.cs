@@ -207,8 +207,9 @@ class LineDiffFormatter
         var i = 0;
         while (i < minLen)
         {
-            // Surrogate pairs only have a case as a whole
-            var length = i + 1 < minLen && char.IsSurrogatePair(a, i) ? 2 : 1;
+            // Surrogate pairs only have a case as a whole. Both sides must have one, so that the
+            // result doesn't depend on which side is passed first.
+            var length = i + 1 < minLen && char.IsSurrogatePair(a, i) && char.IsSurrogatePair(b, i) ? 2 : 1;
             if (string.Compare(a, i, b, i, length, comparison) != 0)
                 return i;
             i += length;

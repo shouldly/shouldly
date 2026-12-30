@@ -182,6 +182,24 @@ public class LineDiffScenarios
         diff.ShouldContain($"Actual:   ...{new string('a', 20)}new");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUnpairedSurrogateDoesNotShiftOneOfTheLines(bool swapSides)
+    {
+        var letters = new string('a', 500);
+        var unpaired = "\uD801xtail";
+        var paired = "\uD801\uDC00tail";
+        var (expected, actual) = swapSides ? (paired, unpaired) : (unpaired, paired);
+
+        var diff = GetDiffLines($"first\n{letters}{expected}", $"first\n{letters}{actual}");
+
+        // The two share the first half of the pair, so it is one of the 20 characters before the difference.
+        var shownPrefix = "..." + new string('a', 19);
+        diff.ShouldContain($"Expected: {shownPrefix}{expected}");
+        diff.ShouldContain($"Actual:   {shownPrefix}{actual}");
+    }
+
     private static string[] GetDiffLines(string expected, string actual, StringCompareShould sensitivity = 0)
     {
         var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, sensitivity)).Message;
