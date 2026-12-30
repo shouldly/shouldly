@@ -103,7 +103,7 @@ abstract class Equality
     /// </summary>
     public Differences DifferencesBetween(object? actual, object? expected) =>
         actual is not null && expected is not null && ComparesEntriesOf(actual, expected)
-            ? new(Equality<object?>.Default, actual, expected)
+            ? new(OfSequences(Equality<object?>.Default, IgnoresOrder), actual, expected)
             : new(this, actual, expected);
 
     /// <summary>

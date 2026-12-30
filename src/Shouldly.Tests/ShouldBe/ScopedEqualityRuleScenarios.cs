@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using Shouldly.Internals;
+using Shouldly.Tests.ShouldBe.EnumerableType;
 
 namespace Shouldly.Tests.ShouldBe;
 
@@ -51,6 +52,22 @@ public class ScopedEqualityRuleScenarios
         new[] { actual }.ShouldBe([same]);
         Should.Throw<ShouldAssertException>(() => actual.ShouldBe(different));
         Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(different));
+    }
+
+    // As for any sequence, a rule for the whole has no say when the order of its elements is ignored, so it mustn't have
+    // one in the failure message either.
+    [Fact]
+    public void IgnoringOrderComparesTheEntriesOfANameValueCollectionWhateverItsRuleSays()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<NameValueCollection>((_, _) => true);
+
+        IEnumerable<string?> actual = new NameValueCollectionScenario.KeySequence { { "a", "1" } };
+        var expected = new NameValueCollectionScenario.KeySequence { { "a", "2" } };
+
+        actual.ShouldBe(expected);
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, ignoreOrder: true))
+            .Message.ShouldContain("""["a"] should be ["2"] but was ["1"]""");
     }
 
     [Fact]

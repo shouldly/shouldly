@@ -112,7 +112,7 @@ public class NameValueCollectionScenario
         query.ShouldNotBe(["a", "c"]);
     }
 
-    private sealed class KeySequence : NameValueCollection, IEnumerable<string?>
+    internal sealed class KeySequence : NameValueCollection, IEnumerable<string?>
     {
         IEnumerator<string?> IEnumerable<string?>.GetEnumerator() => ((IEnumerable<string?>)AllKeys).GetEnumerator();
     }
