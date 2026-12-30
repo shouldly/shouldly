@@ -73,18 +73,18 @@ class LineDiffFormatter
             var previousEnd = h == 0 ? 0 : hunks[h - 1].ExpectedEnd;
             var contextStart = Math.Max(Math.Max(printedUpTo, previousEnd), hunk.ExpectedStart - MaxContextLines);
             if (contextStart > printedUpTo)
-                sb.AppendMessageLine($"{ContextPrefix}...");
+                sb.AppendLine($"{ContextPrefix}...");
 
             for (var i = contextStart; i < hunk.ExpectedStart; i++)
             {
-                sb.AppendMessageLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+                sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
             }
 
             // Down marker above expected line
             if (charDiffPos >= 0)
             {
                 sb.Append(' ', charDiffPos + ExpectedPrefix.Length);
-                sb.AppendMessageLine(downMarker.ToString());
+                sb.AppendLine(downMarker.ToString());
             }
 
             // Expected lines (removed from expected)
@@ -97,7 +97,7 @@ class LineDiffFormatter
             if (charDiffPos >= 0)
             {
                 sb.Append(' ', charDiffPos + ActualPrefix.Length);
-                sb.AppendMessageLine(upMarker.ToString());
+                sb.AppendLine(upMarker.ToString());
             }
 
             // Trailing context, stopping where the next hunk begins
@@ -105,23 +105,23 @@ class LineDiffFormatter
             var contextEnd = hunk.ExpectedEnd + Math.Min(MaxContextLines, nextStart - hunk.ExpectedEnd);
             for (var i = hunk.ExpectedEnd; i < contextEnd; i++)
             {
-                sb.AppendMessageLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+                sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
             }
 
             printedUpTo = contextEnd;
         }
 
         if (omittedHunks > 0)
-            sb.AppendMessageLine($"{ContextPrefix}... and {omittedHunks} more changed section(s) not shown");
+            sb.AppendLine($"{ContextPrefix}... and {omittedHunks} more changed section(s) not shown");
         else if (printedUpTo < expectedLines.Length)
-            sb.AppendMessageLine($"{ContextPrefix}...");
+            sb.AppendLine($"{ContextPrefix}...");
 
         if (alignmentSkipped)
-            sb.AppendMessageLine($"{ContextPrefix}Line alignment skipped for the large unmatched region.");
+            sb.AppendLine($"{ContextPrefix}Line alignment skipped for the large unmatched region.");
 
         // Remove final newline
         if (sb.Length > 0 && sb[^1] == '\n')
-            sb.Length -= StringHelpers.LineBreak.Length;
+            sb.Length -= Environment.NewLine.Length;
 
         return sb.ToString();
     }
@@ -133,12 +133,12 @@ class LineDiffFormatter
 
         for (var i = start; i < start + shown; i++)
         {
-            sb.AppendMessageLine($"{prefix}{DisplayLine(lines[i])}");
+            sb.AppendLine($"{prefix}{DisplayLine(lines[i])}");
         }
 
         var hidden = end - start - shown;
         if (hidden > 0)
-            sb.AppendMessageLine($"{prefix}... and {hidden} more line(s)");
+            sb.AppendLine($"{prefix}... and {hidden} more line(s)");
     }
 
     private static string DisplayLine(string line)

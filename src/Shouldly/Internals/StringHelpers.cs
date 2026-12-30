@@ -6,15 +6,6 @@ namespace Shouldly;
 
 static class StringHelpers
 {
-    // One line break, as the raw string literals the rest of a message is built from have it.
-    internal const string LineBreak = """
-
-
-        """;
-
-    internal static void AppendMessageLine(this StringBuilder message, string? line = null) =>
-        message.Append(line).Append(LineBreak);
-
     // The collections whose items are being formatted, outermost first, on this thread.
     [ThreadStatic]
     private static List<object>? _collectionsBeingFormatted;
@@ -409,8 +400,17 @@ static class StringHelpers
         return sb.ToString();
     }
 
+    [return: NotNullIfNotNull(nameof(s))]
     internal static string? NormalizeLineEndings(this string? s) =>
         s == null ? null : Regex.Replace(s, @"\r\n?", "\n");
+
+    /// <summary>
+    /// Ends every line of a failure message in <see cref="Environment.NewLine"/>, which test runners split messages
+    /// on. A message is put together from parts that may each use another line ending: raw string literals have that
+    /// of the source file they were compiled from, and text from the caller has its own.
+    /// </summary>
+    internal static string UsePlatformLineEndings(this string message) =>
+        message.NormalizeLineEndings().Replace("\n", Environment.NewLine);
 
     /// <summary>
     /// Formats a sequence as <c>[a, b, ...]</c> like <see cref="ToStringAwesomely(object?)"/>, but

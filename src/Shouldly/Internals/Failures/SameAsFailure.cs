@@ -17,13 +17,15 @@ sealed class SameAsFailure([CallerMemberName] string name = "") : Failure(name, 
         var actualValue = sentence.ActualText;
         var actual = subject == actualValue
             ? " not"
-            : StringHelpers.LineBreak + actualValue;
+            : $"\n{actualValue}";
 
-        var message = string.Join(StringHelpers.LineBreak,
-            subject,
-            "    should be same as",
-            expected.ToStringAwesomely(),
-            $"    but was{actual}");
+        var message =
+            $"""
+             {subject}
+                 should be same as
+             {expected.ToStringAwesomely()}
+                 but was{actual}
+             """;
 
         // With a null on either side there are not two instances to tell apart.
         if (sentence.Actual is { } actualInstance && expected is not null)
@@ -31,7 +33,10 @@ sealed class SameAsFailure([CallerMemberName] string name = "") : Failure(name, 
             var equalByValue = AreEqualByValue(actualInstance, expected)
                 ? " (the two are equal by value)"
                 : string.Empty;
-            message += $"{StringHelpers.LineBreak}    which is a different instance{equalByValue}";
+            message += $"""
+
+                            which is a different instance{equalByValue}
+                        """;
         }
 
         return message;

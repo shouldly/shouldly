@@ -50,7 +50,7 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
         var result = formatter.FormatLineDiff(expected, actual);
         var hint = DetectSmartHint(expected, actual);
         if (hint != null)
-            result += StringHelpers.LineBreak + hint;
+            result += Environment.NewLine + hint;
         return result;
     }
 
@@ -71,7 +71,7 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
             if (result == null) return null;
             var shortHint = DetectSmartHint(expected, actual);
             if (shortHint != null)
-                result += StringHelpers.LineBreak + shortHint;
+                result += Environment.NewLine + shortHint;
             return result;
         }
 
@@ -85,7 +85,7 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
         var showCount = regions.Count;
 
         if (totalDiffs > 1)
-            output.AppendMessageLine($"{totalDiffs} differences");
+            output.AppendLine($"{totalDiffs} differences");
 
         for (var i = 0; i < showCount; i++)
         {
@@ -94,12 +94,12 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
 
             if (i > 0)
             {
-                output.AppendMessageLine();
-                output.AppendMessageLine();
+                output.AppendLine();
+                output.AppendLine();
             }
 
             if (totalDiffs > 1)
-                output.AppendMessageLine($"[{i + 1}] at index {region.Start}:");
+                output.AppendLine($"[{i + 1}] at index {region.Start}:");
 
             var diff = new FormattedDetailedDifferenceString(
                 window.Actual, window.Expected, _sensitivity,
@@ -116,14 +116,14 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
 
         if (totalDiffs > showCount)
         {
-            output.AppendMessageLine();
+            output.AppendLine();
             output.Append($"  ... and {totalDiffs - showCount} more difference(s)");
         }
 
         var hint = DetectSmartHint(expected, actual);
         if (hint != null)
         {
-            output.AppendMessageLine();
+            output.AppendLine();
             output.Append(hint);
         }
 
@@ -234,8 +234,8 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
 
     private static string IndentLines(string text, string indent)
     {
-        var lines = text.Split([StringHelpers.LineBreak], StringSplitOptions.None);
-        return string.Join(StringHelpers.LineBreak, lines.Select(l => indent + l));
+        var lines = text.Split([Environment.NewLine], StringSplitOptions.None);
+        return string.Join(Environment.NewLine, lines.Select(l => indent + l));
     }
 
     private string? DetectSmartHint(string expected, string actual)
@@ -254,8 +254,8 @@ class StringDifferenceHighlighter : IStringDifferenceHighlighter
         var actualHasCrlf = actual.Contains("\r\n");
 
         // More nuanced: check if after normalizing line endings the strings are equal
-        var normalizedExpected = expected.NormalizeLineEndings()!;
-        var normalizedActual = actual.NormalizeLineEndings()!;
+        var normalizedExpected = expected.NormalizeLineEndings();
+        var normalizedActual = actual.NormalizeLineEndings();
 
         if (expectedHasCrlf && !actualHasCrlf && comparer.Equals(normalizedExpected, normalizedActual))
             return "Line endings differ: expected uses CRLF (\\r\\n), actual uses LF (\\n)";

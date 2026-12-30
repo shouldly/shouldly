@@ -56,14 +56,14 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
         }
 
         var sb = new StringBuilder();
-        sb.AppendMessageLine($"Comparing object equivalence, found {differences.Count} differences:");
+        sb.AppendLine($"Comparing object equivalence, found {differences.Count} differences:");
         foreach (var difference in differences)
         {
-            sb.AppendMessageLine();
-            sb.AppendMessageLine("at path:");
-            sb.AppendMessageLine(FormatPath(sentence.Subject, difference.PathSegments));
-            sb.AppendMessageLine();
-            sb.AppendMessageLine(GenerateBody(difference));
+            sb.AppendLine();
+            sb.AppendLine("at path:");
+            sb.AppendLine(FormatPath(sentence.Subject, difference.PathSegments));
+            sb.AppendLine();
+            sb.AppendLine(GenerateBody(difference));
         }
 
         return sb.ToString().TrimEnd();
@@ -199,10 +199,10 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
             var registration = type.IsGenericType
                 ? $"ShouldlyConfiguration.UseOwnEquality(typeof({TypeDisplayName.OpenGeneric(type)}))"
                 : $"ShouldlyConfiguration.UseOwnEquality<{name}>()";
-            sb.AppendMessageLine();
-            sb.AppendMessageLine();
-            sb.AppendMessageLine($"    {name}'s own equality says the {name} values above are equal, but ShouldBeEquivalentTo compares their members.");
-            sb.AppendMessageLine($"    To compare {name} by its own equality, register");
+            sb.AppendLine();
+            sb.AppendLine();
+            sb.AppendLine($"    {name}'s own equality says the {name} values above are equal, but ShouldBeEquivalentTo compares their members.");
+            sb.AppendLine($"    To compare {name} by its own equality, register");
             sb.Append(registration);
         }
 
@@ -234,7 +234,7 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
             foreach (var part in segments)
             {
                 result.Append(' ', i++ * IndentSize);
-                result.AppendMessageLine(part);
+                result.AppendLine(part);
             }
         }
 

@@ -54,6 +54,6 @@ public class ShouldMatchApprovedException : ShouldAssertException
                 {message}
                 """;
 
-        return msg;
+        return msg.UsePlatformLineEndings();
     }
 }

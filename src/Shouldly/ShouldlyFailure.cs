@@ -126,12 +126,12 @@ public sealed class ShouldlyFailure : ShouldAssertException
             var builder = new StringBuilder(message);
             foreach (var block in _context)
             {
-                builder.Append(StringHelpers.LineBreak).Append(StringHelpers.LineBreak).Append(block.Key).Append(':');
-                // Indent after each LF without changing the block's own line endings.
-                builder.Append(StringHelpers.LineBreak).Append("    ").Append(block.Value.Replace("\n", "\n    "));
+                builder.Append("\n\n").Append(block.Key).Append(':');
+                foreach (var line in block.Value.NormalizeLineEndings().Split('\n'))
+                    builder.Append("\n    ").Append(line);
             }
 
-            return builder.ToString();
+            return builder.ToString().UsePlatformLineEndings();
         }
     }
 }

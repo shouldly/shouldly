@@ -126,17 +126,17 @@ class FormattedDetailedDifferenceString
             if (topMarkers.Length > 0)
             {
                 sb.Append(' ', expectedMarkerOffset);
-                sb.AppendMessageLine(topMarkers);
+                sb.AppendLine(topMarkers);
             }
 
-            sb.AppendMessageLine($"{prefix}{expectedDisplay}");
+            sb.AppendLine($"{prefix}{expectedDisplay}");
             sb.Append($"Actual:   {actualDisplay}");
 
             // Bottom markers (actual edits)
             var bottomMarkers = BuildClusterMarkerLine(upMarker, actualDiffClusters, actualEdits!, actualEscapeStyle);
             if (bottomMarkers.Length > 0)
             {
-                sb.AppendMessageLine();
+                sb.AppendLine();
                 sb.Append(' ', actualMarkerOffset);
                 sb.Append(bottomMarkers);
             }
@@ -149,13 +149,13 @@ class FormattedDetailedDifferenceString
                 charOffsetOfDiff);
             if (codepointHint != null)
             {
-                sb.AppendMessageLine();
+                sb.AppendLine();
                 sb.Append(codepointHint);
             }
         }
         else
         {
-            sb.AppendMessageLine($"{prefix}{expectedDisplay}");
+            sb.AppendLine($"{prefix}{expectedDisplay}");
             sb.Append($"Actual:   {actualDisplay}");
         }
 

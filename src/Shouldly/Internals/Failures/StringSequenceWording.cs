@@ -27,7 +27,7 @@ static class StringSequenceWording
         }
         else
         {
-            actual = StringHelpers.LineBreak + actualValue;
+            actual = $"\n{actualValue}";
         }
 
         var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);

@@ -29,7 +29,7 @@ static class UnorderedWording
         return $"""
 
                     difference
-                {string.Join(StringHelpers.LineBreak, lines)}
+                {string.Join("\n", lines)}
                 """;
     }
 
