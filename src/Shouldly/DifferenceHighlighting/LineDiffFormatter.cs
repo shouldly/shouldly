@@ -220,10 +220,21 @@ class LineDiffFormatter
 
     private static string DisplayLine(string line)
     {
-        // Show trailing \r explicitly since it's invisible
-        if (line.Length > 0 && line[line.Length - 1] == '\r')
-            return line[..^1] + '\r'.ToSafeString();
-        return line;
+        // Escape the same characters that the marker column counts at their escaped width,
+        // so the markers stay in line with the text.
+        if (!line.Any(c => c.NeedsEscaping()))
+            return line;
+
+        var sb = new StringBuilder(line.Length + 8);
+        foreach (var c in line)
+        {
+            if (c.NeedsEscaping())
+                sb.Append(c.ToSafeString());
+            else
+                sb.Append(c);
+        }
+
+        return sb.ToString();
     }
 
     private int FindFirstCharDifference(string a, string b)

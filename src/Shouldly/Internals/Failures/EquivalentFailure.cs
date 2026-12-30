@@ -182,7 +182,7 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
         var typeName = TypeDisplayName.Full(exception.GetType());
         return string.IsNullOrEmpty(exception.Message)
             ? typeName
-            : $"{typeName}: {exception.Message}";
+            : $"{typeName}: {exception.Message.EscapeControlCharactersInExceptionMessage()}";
     }
 
     // Each note says why ShouldBe would call the values equal and how to have ShouldBeEquivalentTo agree. The rule is

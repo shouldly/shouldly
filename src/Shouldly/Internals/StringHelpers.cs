@@ -389,19 +389,28 @@ static class StringHelpers
     // character there can recolour the terminal or move its cursor, so those characters
     // are shown with the same escapes as the difference display. A line feed is kept as a
     // line break, so that multi-line text stays readable.
-    private static string QuoteAndEscapeControlCharacters(string value)
+    private static string QuoteAndEscapeControlCharacters(string value) =>
+        "\"" + EscapeControlCharacters(value, keepCarriageReturnInLineBreaks: false) + "\"";
+
+    // The message of an exception isn't compared with anything, so a CRLF in it is only a line break.
+    internal static string? EscapeControlCharactersInExceptionMessage(this string? message) =>
+        message == null ? null : EscapeControlCharacters(message, keepCarriageReturnInLineBreaks: true);
+
+    private static string EscapeControlCharacters(string value, bool keepCarriageReturnInLineBreaks)
     {
-        var sb = new StringBuilder(value.Length + 2);
-        sb.Append('"');
-        foreach (var c in value)
+        var sb = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
         {
-            if (char.IsControl(c) && c != '\n')
+            var c = value[i];
+            var isLineBreak = c == '\n'
+                || (keepCarriageReturnInLineBreaks && c == '\r' && i + 1 < value.Length && value[i + 1] == '\n');
+
+            if (char.IsControl(c) && !isLineBreak)
                 sb.Append(c.ToSafeString());
             else
                 sb.Append(c);
         }
 
-        sb.Append('"');
         return sb.ToString();
     }
 

@@ -219,6 +219,35 @@ public class LineDiffScenarios
         diff.ShouldContain($"Actual:   {shownPrefix}{actual}");
     }
 
+    [Theory]
+    [InlineData("\u001b[1m")]
+    [InlineData("\t")]
+    [InlineData("\u00A0")]
+    public void MarkersPointAtTheDifferenceAfterEscapedCharacters(string escaped)
+    {
+        var message = Should.Throw<ShouldAssertException>(() =>
+            $"first\n{escaped}new".ShouldBe($"first\n{escaped}old")).Message;
+        var lines = message.Split('\n').Select(line => line.TrimEnd()).ToArray();
+        var expectedLine = Array.FindIndex(lines, line => line.TrimStart().StartsWith("Expected: ", StringComparison.Ordinal));
+
+        var column = lines[expectedLine].IndexOf("old", StringComparison.Ordinal);
+        lines[expectedLine - 1].Length.ShouldBe(column + 1);
+        lines[expectedLine + 1].IndexOf("new", StringComparison.Ordinal).ShouldBe(column);
+        lines[expectedLine + 2].Length.ShouldBe(column + 1);
+        lines[expectedLine].ShouldNotContain(escaped);
+    }
+
+    [Fact]
+    public void ControlCharactersInTheDiffFollowTheEscapeStyle()
+    {
+        using var _ = EscapeStyleScope.For(EscapeStyle.Descriptive);
+
+        var diff = GetDiffLines("first\n\told", "first\n\tnew");
+
+        diff.ShouldContain("Expected: <TAB>old");
+        diff.ShouldContain("Actual:   <TAB>new");
+    }
+
     private static string[] GetDiffLines(string expected, string actual, StringCompareShould sensitivity = 0)
     {
         var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, sensitivity)).Message;
