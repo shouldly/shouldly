@@ -98,9 +98,10 @@ their own value.
 
 Note that the `difference` section has its own fixed limits, independent of this setting: it shows
 at most 3 differing regions, at most 20 changed lines per side in line mode, and windows each
-region to roughly 60 characters of surrounding context. `ShouldContain` and friends separately clip
-the searched string to 100 characters, since the useful information there is the substring, not the
-haystack.
+region to roughly 60 characters of surrounding context. In line mode, a line longer than 100
+characters is shortened to about 100 around its first difference. `ShouldContain` and friends
+separately clip the searched string to 100 characters, since the useful information there is the
+substring, not the haystack.
 
 
 ## MaxEnumerableItemsInMessages
