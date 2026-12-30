@@ -226,7 +226,7 @@ static class ExplanationWording
         {
             // ShouldBeEquivalentTo is no way out for a type it has nothing to compare by: one with no public members
             // or opaque contents, which it refuses, or one it compares as a single value, with the Equals that has just said no.
-            var advice = EquivalencyShapes.TryGetShape(expectedType) is { Kind: EquivalencyNodeKind.Leaf or EquivalencyNodeKind.Opaque } or { Kind: EquivalencyNodeKind.Complex, Members.Count: 0 }
+            var advice = EquivalencyShapes.TryGetShape(ProxiedType.Of(expectedType)) is { Kind: EquivalencyNodeKind.Leaf or EquivalencyNodeKind.Opaque } or { Kind: EquivalencyNodeKind.Complex, Members.Count: 0 }
                 ? ""
                 : "; use ShouldBeEquivalentTo to compare members";
             return new($"they are different instances, and {TypeDisplayName.Short(expectedType)} compares by reference{advice}");

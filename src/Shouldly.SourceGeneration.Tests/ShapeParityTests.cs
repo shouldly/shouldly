@@ -7,6 +7,7 @@ using System.Collections.Specialized;
 using System.Text;
 using System.Text.Json.Nodes;
 using Shouldly.Equivalency;
+using Shouldly.Tests.ShouldBeEquivalentTo;
 
 // Named and placed as .NET's own groupings are.
 namespace System.Linq
@@ -182,6 +183,17 @@ namespace Shouldly.SourceGeneration.Tests
             exception.Message.ShouldContain("[GenerateEquivalencyShape]");
 
             static void Compare(object value) => value.ShouldBeEquivalentTo(Activator.CreateInstance(value.GetType()));
+        }
+
+        // The key's ToString never ends, so the exception can't say where the value is by writing the key out.
+        [Fact]
+        public void ThrowsForATypeNothingSaidWouldTurnUpUnderAKeyThatCannotBeWrittenOut()
+        {
+            var exception = Should.Throw<NotSupportedException>(() => Create().ShouldBeEquivalentTo(Create()));
+            exception.Message.ShouldContain("ShapeParityTests+NeverMentioned");
+            exception.Message.ShouldContain(nameof(DeepNestingScenario.EndlessRecord));
+
+            static Dictionary<DeepNestingScenario.EndlessRecord, object> Create() => new() { [new(1)] = NeverMentioned.Create() };
         }
 
         [Fact]

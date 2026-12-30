@@ -16,7 +16,7 @@ A comparison strategy is selected per node in the object graph:
 
 | Node type | Strategy |
 | --- | --- |
-| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` on .NET 10 and later ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
+| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
 | Two values of a type with an equality rule, [given in the options](#deciding-equality-for-one-comparison) or [registered](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
 | Dictionaries (`IDictionary`, `IDictionary<,>`, `IReadOnlyDictionary<,>`, immutable variants) | Matched **by key**, recursing into values |
 | Sets (`ISet<>`, `IReadOnlySet<>`, immutable variants) | Order-insensitive |
@@ -25,7 +25,7 @@ A comparison strategy is selected per node in the object graph:
 
 A type that derives from one of .NET's collection classes and adds members of its own, such as a `List<T>` subclass with a `TotalCount`, has those members compared as well as its items. So does a grouping's `Key`. Members that .NET's own collection types and interfaces declare (`Count`, `Capacity`, `Comparer`, `Keys`, an array's `Length`) are not compared. Neither are the members of a collection type that implements the collection interfaces itself, which is compared by its items alone: nothing tells its state apart from how it holds its items or from views of them, such as a buffer's `Capacity` or a linked list's `Head` and `Tail`.
 
-Cyclic graphs are compared without configuration. Very deep non-cyclic graphs are still bounded by the call stack: a linked list of a thousand or more nodes can overflow it, which ends the test run.
+Cyclic graphs are compared without configuration, and so are structs with a computed property of their own type, such as a vector's `Normalized`. How deep a graph can go is bounded by the call stack: a linked list of about two thousand nodes fits in a 1.5 MB one. The assertion fails where the stack would run out, saying where it stopped. If it stopped because a property returns a new object each time, without end, [ignore that property](#equivalencyoptions) or compare its type [by its own equality](#deciding-equality-for-one-comparison).
 
 ## The expected value decides which members are compared
 
@@ -93,7 +93,15 @@ System.Object
     which would make the assertion vacuously pass; assert on specific members instead
 ```
 
-A type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override) is compared by that equality instead. Otherwise, an [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) for the type says how to compare it.
+A type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override) is compared by that equality instead. Otherwise, an [equality rule](shouldBe.md#equality-rules-in-shouldbeequivalentto) for the type says how to compare it, or `MembersToIgnore` leaves out the member that holds it.
+
+## Proxies
+
+A proxy that a library makes at run time, such as an EF Core lazy-loading proxy, is compared as the class it derives from. The members it adds, such as EF Core's `LazyLoader`, are not compared. So two proxies are compared by their entities' members, and so are a proxy and a plain entity, whichever is expected.
+
+This applies to a class made at run time that derives from a compiled class that isn't abstract. Other types made at run time, such as Dynamic LINQ's, are compared by all their members.
+
+Comparing an EF Core proxy reads its navigation properties, which loads them. Those of the actual value are read only when the expected value has them.
 
 ## Types to watch out for
 

@@ -16,7 +16,7 @@ namespace Shouldly.Internals;
 /// <para>
 /// Unlike an equality rule, this isn't registered: <c>System.Text.Json</c> is part of .NET, so Shouldly's
 /// .NET build can refer to it without reflection. An equality rule registered for one of these types still decides
-/// first. The netstandard2.0 build doesn't know the types, and its users register the rule.
+/// first. The netstandard2.0 build has a <c>JsonValues</c> of its own, which does the same by reflection.
 /// </para>
 /// <para>
 /// A JSON value is atomic against non-JSON values everywhere: comparing a <see cref="JsonArray"/> or
@@ -30,6 +30,8 @@ static class JsonValues
 {
     public static bool IsJsonType(Type type) =>
         type == typeof(JsonElement) || type == typeof(JsonDocument) || typeof(JsonNode).IsAssignableFrom(type);
+
+    public static bool IsJsonObject(Type type) => typeof(JsonObject).IsAssignableFrom(type);
 
     public static bool IsJson(object value) =>
         value is JsonNode or JsonElement or JsonDocument;

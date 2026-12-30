@@ -459,7 +459,7 @@ Shouldly doesn't reference Newtonsoft.Json. It finds the method by its name, in 
 
 #### System.Text.Json
 
-`JsonNode` (and so `JsonObject`, `JsonArray` and `JsonValue`), `JsonElement` and `JsonDocument` need no rule. On .NET 10 and later, `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them as JSON, wherever they sit: on their own, as a member, in a collection. Property order and whitespace don't count, and a failure message shows the JSON:
+`JsonNode` (and so `JsonObject`, `JsonArray` and `JsonValue`), `JsonElement` and `JsonDocument` need no rule. `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them as JSON, wherever they sit: on their own, as a member, in a collection. Property order and whitespace don't count, and a failure message shows the JSON:
 
 ```csharp
 JsonNode.Parse("""{"name":"Alice","roles":["admin"]}""")
@@ -481,7 +481,7 @@ Strings and numbers are compared as the runtime compares them, so `1.0` and `1` 
 
 A JSON value is a single value everywhere, so it equals only another JSON value: a `JsonArray` never equals a `List<JsonNode?>`, and a `JsonObject` never equals a `Dictionary<string, JsonNode?>`, regardless of static type, overload, or `ignoreOrder`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. To compare a `JsonArray`'s elements with a list, convert it explicitly (`jsonArray.ToList().ShouldBe(listOfNodes)`), or compare against a `JsonArray`.
 
-A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, and on .NET 9 and earlier, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`. Without a rule there, `ShouldBe` fails on two values that hold the same JSON, and `ShouldBeEquivalentTo` can pass on two that don't: it compares only the kind of JSON in a `JsonElement` or `JsonDocument`, and only the property names and array lengths in a `JsonNode`. Register `JsonNode.DeepEquals` and `JsonElement.DeepEquals` as above, and both assertions compare JSON. For two `JsonDocument`s, compare their `RootElement`s. `JsonElement.DeepEquals` needs version 9 or later of the `System.Text.Json` package, which .NET 8 doesn't include. A rule needs both values to be of its type, so to compare a `JsonNode` with a `JsonElement` there, convert the element first: `JsonSerializer.SerializeToNode(element).ShouldBe(node)`.
+A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, and on .NET 9 and earlier, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 8 or later of the library, which .NET 8 and .NET 9 include. With an older one, comparing two values that no rule covers throws a `NotSupportedException`. In version 8, `1.0` and `1` are different numbers.
 
 ## Enumerables of Numerics
 

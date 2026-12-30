@@ -141,6 +141,19 @@ public class JsonScenarios
         ((object)Node("""{"a":1,"b":[true,false,null,"x",1.0]}""")).ShouldBe(Element("""{ "b": [true, false, null, "\u0078", 1], "a": 1 }"""));
     }
 
+    // Guid and DateTimeOffset values have more than one text, and the runtime compares the values.
+    [Fact]
+    public void AJsonValueHoldingAGuidOrADateIsComparedByItsValue()
+    {
+        var guid = Wrapped(Guid.Parse("11111111-2222-3333-4444-aaaaaaaaaaaa"));
+        guid.ShouldBe(Element("\"11111111-2222-3333-4444-AAAAAAAAAAAA\""));
+        guid.ShouldNotBe(Element("\"11111111-2222-3333-4444-BBBBBBBBBBBB\""));
+
+        var date = Wrapped(new DateTimeOffset(2020, 1, 2, 0, 0, 0, TimeSpan.Zero));
+        date.ShouldBe(Element("\"2020-01-02T00:00:00Z\""));
+        date.ShouldNotBe(Element("\"2020-01-03T00:00:00Z\""));
+    }
+
     // JsonValue.Create(new[] { 1 }) is the JSON [1] without being a JsonArray, and compares as that JSON.
     [Fact]
     public void AJsonValueWrappingAnArrayOrObjectIsComparedAsItsJson()
@@ -152,6 +165,23 @@ public class JsonScenarios
         Wrapped(new[] { 1, 2 }).ShouldNotBe(Element("[2, 1]"));
         Wrapped(new Dictionary<string, int> { ["a"] = 1 }).ShouldNotBe(Element("""{"a":2}"""));
         Wrapped(new[] { 1 }).ShouldNotBe(Element("""{"a":1}"""));
+    }
+
+    // System.Text.Json writes no more than 1000 levels of a node by default, but reads as many as it is told to.
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1001)]
+    public void ANodeAndAnElementAreComparedHoweverDeepTheyNest(int depth)
+    {
+        var options = new JsonDocumentOptions { MaxDepth = depth };
+        string Nested(int value) => new string('[', depth) + value + new string(']', depth);
+        using var same = JsonDocument.Parse(Nested(1), options);
+        using var different = JsonDocument.Parse(Nested(2), options);
+        var node = JsonNode.Parse(Nested(1), documentOptions: options)!;
+
+        ((object)node).ShouldBe(same.RootElement);
+        ((object)same.RootElement).ShouldBe(node);
+        ((object)node).ShouldNotBe(different.RootElement);
     }
 
     // What it wraps may nest deeper than a parser allows by default, as an element read with a higher MaxDepth can.

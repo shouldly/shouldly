@@ -42,6 +42,8 @@ Neither runs trimmed. `test-nativeaot.ps1` publishes a small app with NativeAOT,
 
 A generated provider can't know every type. It throws for one it doesn't know, and never compares a value by the type it is declared as, which could have fewer members. .NET's collections are the exception: a LINQ iterator or a collection expression is no more than its items, so it needs no shape. Nor does an object compared with itself, such as a mock, whose type is made at run time.
 
+A proxy made at run time, such as EF Core's for lazy loading, can't have a generated shape, and with either provider is compared as the class it derives from. That can compare less than the value has, which `ProxiedType` limits: the class must be a compiled one that isn't abstract, so that types made at run time to hold data are still compared as what they are.
+
 With reflection on, a type without a generated shape falls back to it. The package turns reflection off for a project with `PublishAot` or `PublishTrimmed`, in ordinary runs too, so that a missing shape is found before publishing.
 
 ## A package of its own

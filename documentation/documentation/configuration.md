@@ -62,7 +62,7 @@ ShouldlyConfiguration.UseOwnEquality(t => t.Namespace == "NodaTime");
 
 Keep a global predicate rule scoped to a dedicated value-object library, namespace, or marker attribute (such as `NodaTime`, `UnitsNet`, or `[ValueObject]`) rather than a broad application namespace that mixes DTOs, records, and custom collections — the rule applies globally to both `ShouldBe` (stopping collection walking) and `ShouldBeEquivalentTo` (stopping member-wise comparison). Note also that `UseOwnEquality` delegates to the type's own `Equals`, so wrapped values inside a generic union such as `Result<List<int>, Error>` are compared the way that `Equals` compares them rather than structurally.
 
-`System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` need no rule on .NET 10 and later: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson). Nor does [Newtonsoft.Json's `JToken`](equality/shouldBe.md#newtonsoftjson), on any version of .NET.
+`System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` need no rule: every assertion, `ShouldBeEquivalentTo` included, [compares them as JSON](equality/shouldBe.md#systemtextjson). Nor does [Newtonsoft.Json's `JToken`](equality/shouldBe.md#newtonsoftjson).
 
 See [Types with their own equality](equality/shouldBe.md#types-with-their-own-equality) for details.
 
@@ -144,7 +144,8 @@ uses `v`/`^` for terminals that can't render the arrows.
 
 ## EscapeStyle
 
-How control characters are rendered in difference output.
+How control characters are rendered in failure messages, both in difference output and in the values
+a message shows. A line feed in a string value is kept as a line break, so multi-line text stays readable.
 
 | Value              | `\r\n` renders as |
 | ------------------ | ----------------- |

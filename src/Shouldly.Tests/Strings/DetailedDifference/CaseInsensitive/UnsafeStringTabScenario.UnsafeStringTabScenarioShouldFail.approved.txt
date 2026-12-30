@@ -2,7 +2,7 @@ str
     should be with options: Ignoring case
 "Stringone Tab"
     but was
-"StringOne	Tab"
+"StringOne\tTab"
     difference
                     ▼
 Expected: "Stringone Tab"
