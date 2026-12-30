@@ -26,6 +26,10 @@ Fails("an entity with a lazy loader", "Title", () => new Blog(new LazyLoader()) 
 Fails("the key of a grouping", "Key", () => new[] { "a" }.GroupBy(word => word[0]).ShouldBeEquivalentTo(new[] { "a" }.GroupBy(_ => 'z')));
 Fails("a member of a type of list", "Total", () => new Page { Total = 1 }.ShouldBeEquivalentTo(new Page { Total = 2 }));
 
+Passes("a struct with a computed member of its own type", () => new Vector(3, 4).ShouldBeEquivalentTo(new Vector(3, 4)));
+Fails("a struct with a computed member of its own type", "Y [System.Double]", () => new Vector(3, 4).ShouldBeEquivalentTo(new Vector(3, 5)));
+Fails("values that nest without end", "Stopped comparing at", () => new Endless(1).ShouldBeEquivalentTo(new Endless(1)));
+
 PrivateTypes.Test(Passes, Fails);
 
 var unknown = Unknown.Create();
@@ -126,6 +130,18 @@ internal class Blog(ILazyLoader lazyLoader)
 {
     public string? Title { get; set; }
     public ILazyLoader LazyLoader { get; } = lazyLoader;
+}
+
+internal readonly record struct Vector(double X, double Y)
+{
+    public double Length => Math.Sqrt(X * X + Y * Y);
+    public Vector Normalized => new(X / Length, Y / Length);
+}
+
+internal class Endless(int n)
+{
+    public int N => n;
+    public Endless Next => new(n + 1);
 }
 
 internal class Unknown

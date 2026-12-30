@@ -12,6 +12,9 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
 
     private const int IndentSize = 4;
 
+    // A longer path is shown by this many segments of its beginning and of its end.
+    private const int PathEndLength = 10;
+
     /// <summary>
     /// The differences the comparison found.
     /// </summary>
@@ -108,6 +111,14 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
                  Cannot compare members of
              {difference.Detail}
                  because its contents are not exposed through public properties; compare a derived value or register an equality rule with ShouldlyConfiguration.UseEquality
+             """,
+
+        // The values aren't shown: a value that nests without end can have a ToString that never ends either.
+        EquivalencyDifferenceKind.NestedTooDeeply =>
+            $"""
+                 Stopped comparing at
+             {difference.Detail}
+                 because the values are nested too deeply for the stack, so there may be more differences. A member that returns a new object each time can nest without end: leave it out with EquivalencyOptions.MembersToIgnore, or compare its type by its own equality with UseOwnEquality
              """,
 
         EquivalencyDifferenceKind.MemberAccessFailed => GenerateMemberAccessFailedBody(difference),
@@ -211,8 +222,16 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
         var result = new StringBuilder(subject);
         if (path != null)
         {
+            var segments = path.ToList();
+            var omitted = segments.Count - 2 * PathEndLength;
+            if (omitted > 1)
+            {
+                segments.RemoveRange(PathEndLength, omitted);
+                segments.Insert(PathEndLength, $"... {omitted} more levels ...");
+            }
+
             var i = 0;
-            foreach (var part in path)
+            foreach (var part in segments)
             {
                 result.Append(' ', i++ * IndentSize);
                 result.AppendLine(part);
