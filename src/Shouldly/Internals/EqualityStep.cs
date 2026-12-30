@@ -62,11 +62,7 @@ readonly struct EqualityStep
         if (expected is string != actual is string)
             return true;
 
-#if NET8_0_OR_GREATER
         return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
-#else
-        return false;
-#endif
     }
 
     /// <summary>

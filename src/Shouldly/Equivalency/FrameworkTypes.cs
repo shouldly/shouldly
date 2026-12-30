@@ -14,11 +14,9 @@ internal static class FrameworkTypes
         if (type.IsPrimitive || type.IsEnum || type == typeof(string))
             return true;
 
-#if NET8_0_OR_GREATER
         // JSON is compared as JSON, whole. Its members say little of it: a JsonElement's only its kind.
         if (Internals.JsonValues.IsJsonType(type))
             return true;
-#endif
 
         // User-defined delegate types live in the user's assembly (not System.*), so ShipsWithDotNet doesn't cover them.
         // Walking Target and Method is never what the user wants.

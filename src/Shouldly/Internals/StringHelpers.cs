@@ -37,11 +37,9 @@ static class StringHelpers
 
         var objectType = value.GetType();
 
-#if NET8_0_OR_GREATER
         // A JsonObject would otherwise read as a dictionary and a JsonArray as a list, and lose their JSON.
         if (JsonValues.TextOf(CapturedSequence.Original(value)) is { } json)
             return json;
-#endif
 
         if (value.TryGetEnumerable(out var enumerable))
             return FormatSequence(value, DictionaryEntries.Of(enumerable));
@@ -106,11 +104,9 @@ static class StringHelpers
         if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
             return value.ToStringAwesomely();
 
-#if NET8_0_OR_GREATER
         // JSON reads as its text, not as the items it holds.
         if (JsonValues.IsJson(CapturedSequence.Original(value)))
             return value.ToStringAwesomely();
-#endif
 
         return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
             ? FormatSequence(value, items)
