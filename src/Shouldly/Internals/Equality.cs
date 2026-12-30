@@ -72,6 +72,21 @@ abstract class Equality
             : Equality<object?>.Default.Equal(actual, expected);
 
     /// <summary>
+    /// The items of <paramref name="value"/> as this compares them with those of <paramref name="other"/>, or null when it
+    /// isn't a sequence: read through the <see cref="IEnumerable{T}"/> of the elements it compares, when it compares
+    /// sequences, and otherwise as Shouldly's own rules read them (see <see cref="EqualityStep.ItemsOf"/>). A collection can implement
+    /// more than one, and its non-generic <see cref="IEnumerable"/> may enumerate another, as a dictionary that
+    /// enumerates its values does (issue #1537).
+    /// </summary>
+    public IEnumerable? ItemsOf(object value, object other) =>
+        Elements?.TypedItemsOf(value) ?? EqualityStep.ItemsOf(value, other);
+
+    /// <summary>
+    /// The items of <paramref name="value"/> when it is a sequence of the type this compares, and otherwise null.
+    /// </summary>
+    private protected abstract IEnumerable? TypedItemsOf(object value);
+
+    /// <summary>
     /// What tells <paramref name="actual"/> apart from <paramref name="expected"/> as this compares them, for the
     /// failure message of a check that found them unequal, or equal when they shouldn't have been.
     /// </summary>
@@ -165,7 +180,7 @@ abstract class Equality
     /// decides instead, so a type such as <c>JToken</c>, which enumerates its children, isn't compared by shape alone.
     /// With <paramref name="ignoreOrder"/> the caller has asked for the elements to be matched in any order, which a
     /// whole-value rule (such as the order-sensitive <c>JToken.DeepEquals</c>) can't honour, so the elements are
-    /// matched instead, each by its rules.
+    /// matched instead, each by its rules. Two values with no elements are still compared by the rule.
     /// </remarks>
     public static Equality<IEnumerable<T>> OfSequences<T>(Equality<T> elements, bool ignoreOrder = false) =>
         ReferenceEquals(elements, Equality<T>.Default) && !ignoreOrder
@@ -325,6 +340,12 @@ abstract class Equality
                 if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
                     return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 
+                // With no items on either side there is no order to ignore, and nothing to match. A rule may still
+                // tell the two apart, as JToken.DeepEquals does two single values.
+                if (ReferenceEquals(elements, Equality<T>.Default) && !expected.Any() && !actual.Any() &&
+                    EqualityStep.ByRule(expected, actual) is { } ruled)
+                    return ruled.Verdict;
+
                 anyOrder = true;
             }
             else if (ReferenceEquals(elements, Equality<T>.Default))
@@ -433,4 +454,8 @@ sealed class Equality<T> : Equality
     }
 
     public override bool EqualObjects(object? actual, object? expected) => Equal((T?)actual, (T?)expected);
+
+    // Boxed by an iterator of its own: the sequence's own non-generic enumerator may yield other items.
+    private protected override IEnumerable? TypedItemsOf(object value) =>
+        value is IEnumerable<T> items ? items.Select(static item => (object?)item) : null;
 }

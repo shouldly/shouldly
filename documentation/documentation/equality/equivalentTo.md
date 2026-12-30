@@ -16,7 +16,7 @@ A comparison strategy is selected per node in the object graph:
 
 | Node type | Strategy |
 | --- | --- |
-| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` on .NET 10 and later ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
+| Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` ([compared as JSON](shouldBe.md#systemtextjson)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
 | Two values of a type with an equality rule, [given in the options](#deciding-equality-for-one-comparison) or [registered](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
 | Dictionaries (`IDictionary`, `IDictionary<,>`, `IReadOnlyDictionary<,>`, immutable variants) | Matched **by key**, recursing into values |
 | Sets (`ISet<>`, `IReadOnlySet<>`, immutable variants) | Order-insensitive |
@@ -103,7 +103,7 @@ Comparing a proxy reads its navigation properties, which loads them. Those of th
 
 ## Types to watch out for
 
-- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter` or `HttpContent` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
+- **Opaque types:** two distinct instances of `Stream`, `StringBuilder`, `Regex`, `TextReader`, `TextWriter`, `HttpContent`, `SafeHandle` or `CriticalHandle` always fail without an equality rule, even when they hold the same thing. Their public properties don't show their contents, so comparing those could pass when the contents differ.
 - **Types that hide state behind methods:** only public properties and fields are compared, so any other type whose state is exposed through methods can pass with different values. Kafka's `Header` is one: its value comes from `GetValueBytes()`.
 - **Dates:** two `DateTimeOffset` values for the same instant with different offsets are equivalent, and `DateTime.Kind` is ignored, as in `ShouldBe`.
 - **Exceptions:** a thrown exception doesn't match a newly constructed one, because `TargetSite`, `Source` and `StackTrace` differ. Compare the members that matter, `exception.ShouldBeEquivalentTo(new { Message = "Not found" })`, or add those three to `MembersToIgnore`.
@@ -195,7 +195,7 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 
 The generator also stops at a member whose type has more than eight generic types or arrays inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less.
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less. An object compared with itself needs no shape, so the same mock can be on both sides, although its type is made at run time and can't be named.
 
 Most of .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. Less common ones do, and these are the likeliest to turn up. Name them when the call doesn't show their type:
 

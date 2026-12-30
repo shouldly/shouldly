@@ -37,44 +37,12 @@ static class StringHelpers
 
         var objectType = value.GetType();
 
-#if NET8_0_OR_GREATER
         // A JsonObject would otherwise read as a dictionary and a JsonArray as a list, and lose their JSON.
         if (JsonValues.TextOf(CapturedSequence.Original(value)) is { } json)
             return json;
-#endif
 
         if (value.TryGetEnumerable(out var enumerable))
-        {
-            // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
-            // be formatted again inside itself until the stack overflows.
-            var original = CapturedSequence.Original(value);
-            if (IsBeingFormatted(original))
-                return "[" + EnumerableTruncationMarker + "]";
-
-            string inspect;
-            (_collectionsBeingFormatted ??= []).Add(original);
-            try
-            {
-                inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
-            }
-            finally
-            {
-                _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
-            }
-
-            if (inspect == "[]")
-            {
-                value = CapturedSequence.Original(value);
-                objectType = value.GetType();
-
-                if (value.ToString() != objectType.FullName)
-                {
-                    inspect += " (" + value + ")";
-                }
-            }
-
-            return inspect;
-        }
+            return FormatSequence(value, DictionaryEntries.Of(enumerable));
 
         if (value is Enum @enum)
             return @enum.ToStringAwesomely();
@@ -121,6 +89,53 @@ static class StringHelpers
             return WithHashCode(toString, value);
 
         return toString; // ToString() may return null.
+    }
+
+    /// <summary>
+    /// The text of a value compared with <paramref name="other"/>. When both are sequences, it holds the items that were
+    /// compared, which needn't be those <see cref="ToStringAwesomely(object?)"/> shows: a collection can enumerate more
+    /// than one kind of item, and a dictionary is only compared by its entries with another (issue #1537).
+    /// </summary>
+    /// <param name="value">The value to format.</param>
+    /// <param name="other">The value it was compared with.</param>
+    /// <param name="equality">How the assertion compared them, or null when that isn't known.</param>
+    internal static string? ToStringAsCompared(this object? value, object? other, Equality? equality)
+    {
+        if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
+            return value.ToStringAwesomely();
+
+        // JSON reads as its text, not as the items it holds.
+        if (JsonValues.IsJson(CapturedSequence.Original(value)))
+            return value.ToStringAwesomely();
+
+        return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
+            ? FormatSequence(value, items)
+            : value.ToStringAwesomely();
+    }
+
+    private static string FormatSequence(object value, IEnumerable items)
+    {
+        // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
+        // be formatted again inside itself until the stack overflows.
+        var original = CapturedSequence.Original(value);
+        if (IsBeingFormatted(original))
+            return "[" + EnumerableTruncationMarker + "]";
+
+        string inspect;
+        (_collectionsBeingFormatted ??= []).Add(original);
+        try
+        {
+            inspect = "[" + string.Join(", ", FormatItemsCapped(items)) + "]";
+        }
+        finally
+        {
+            _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
+        }
+
+        if (inspect == "[]" && original.ToString() != original.GetType().FullName)
+            inspect += " (" + original + ")";
+
+        return inspect;
     }
 
     // A number reads as it would in source code, whatever the culture: "1,5d" is no literal, is hard to read in a list,

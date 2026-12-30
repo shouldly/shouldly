@@ -11,12 +11,24 @@ sealed class CompleteInFailure([CallerMemberName] string name = "") : Failure(na
     public FailureMessage With(string what, TimeSpan timeout) =>
         new(this, sentence => Word(sentence, what, timeout));
 
-    internal static string Word(Sentence sentence, object? expectedValue, TimeSpan? timeout) =>
+    /// <summary>
+    /// The delegate returned null rather than a task.
+    /// </summary>
+    public FailureMessage WithNullTaskFromDelegate(TimeSpan timeout) =>
+        new(this, sentence => Word(sentence, "Task", timeout, NullTaskWording.Outcome));
+
+    /// <summary>
+    /// The task was null.
+    /// </summary>
+    public FailureMessage WithNoTask(TimeSpan timeout) =>
+        new(this, sentence => Word(sentence, "Task", timeout, "but was null"));
+
+    internal static string Word(Sentence sentence, object? expectedValue, TimeSpan? timeout, string outcome = "but did not") =>
         $"""
 
          {expectedValue}
              should complete in
          {timeout}
-             but did not
+             {outcome}
          """;
 }

@@ -14,7 +14,7 @@ static class StringWording
 
         // With no source text to show, the rendered value stands in for it. Using the same echo means the
         // "but was" line below collapses to " not" instead of repeating it.
-        var subject = sentence.SubjectFromSource ? sentence.Subject : actualValue;
+        var subject = sentence.SubjectOr(actualValue);
         var withOption = string.IsNullOrEmpty(strings.Options) ? null : $" with options: {strings.Options}";
 
         string actual;

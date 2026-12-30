@@ -37,6 +37,12 @@ readonly struct Sentence
     public string? ActualText => Actual.ToStringAwesomely();
 
     /// <summary>
+    /// The subject, for a wording that shows the actual value as <paramref name="valueText"/>. A value that stands in
+    /// for source text is then shown the same way in both places.
+    /// </summary>
+    public string? SubjectOr(string? valueText) => SubjectFromSource ? Subject : valueText;
+
+    /// <summary>
     /// Whether the subject already reads as <paramref name="valueText"/>, which happens when there was no source
     /// text and the value stood in for it. Repeating the value would then add nothing.
     /// </summary>

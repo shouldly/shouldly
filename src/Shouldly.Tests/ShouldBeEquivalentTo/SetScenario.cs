@@ -29,6 +29,34 @@ public class SetScenario
         subject.ShouldBeEquivalentTo(expected);
     }
 
+    // #1562: matching sets of complex items in reverse order used to collect every difference and
+    // build full paths and explanations for each candidate pair, though a trial only needs yes or no.
+    [Fact]
+    public void ShouldPassForLargeSetsOfComplexItemsInDifferentOrder()
+    {
+        var subject = new HashSet<Item>(Enumerable.Range(0, 1500).Select(i => new Item { Id = i }));
+        var expected = new HashSet<Item>(Enumerable.Range(0, 1500).Reverse().Select(i => new Item { Id = i }));
+
+        subject.ShouldBeEquivalentTo(expected);
+    }
+
+    // A trial that stops at the first difference must still leave the assertion's own failure
+    // message with the full path and explanation of the unmatched item.
+    [Fact]
+    public void ShouldReportTheUnmatchedItemForLargeSetsOfComplexItems()
+    {
+        var subject = new HashSet<Item>(Enumerable.Range(0, 1500).Select(i => new Item { Id = i }));
+        var expected = new HashSet<Item>(Enumerable.Range(0, 1500).Select(i => new Item { Id = i == 1499 ? -1 : i }));
+
+        Should.Throw<ShouldAssertException>(() => subject.ShouldBeEquivalentTo(expected))
+            .Message.ShouldContain("but was not found");
+    }
+
+    private class Item
+    {
+        public int Id { get; set; }
+    }
+
     [Fact]
     public void ShouldFailWhenSetIsTooShort()
     {

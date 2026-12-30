@@ -62,11 +62,7 @@ readonly struct EqualityStep
         if (expected is string != actual is string)
             return true;
 
-#if NET8_0_OR_GREATER
         return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
-#else
-        return false;
-#endif
     }
 
     /// <summary>
@@ -86,7 +82,7 @@ readonly struct EqualityStep
         // Anything it can enumerate, a Memory<T> included. Multidimensional arrays must match in rank and
         // dimension lengths instead of flattening, and the order an inherently unordered dictionary or set
         // enumerates in isn't part of its value (#1430).
-        if (expected.TryGetEnumerable(out var expectedItems) && actual.TryGetEnumerable(out var actualItems))
+        if (ItemsOf(expected, actual) is { } expectedItems && ItemsOf(actual, expected) is { } actualItems)
         {
             if (!HaveSameArrayShape(expected, actual))
                 return new(EqualityStepKind.ArrayShapeMismatch);
@@ -105,6 +101,30 @@ readonly struct EqualityStep
 
         return new(EqualityStepKind.OwnEquality);
     }
+
+    /// <summary>
+    /// The items of <paramref name="value"/> as it is compared with <paramref name="other"/>, or null when it isn't a
+    /// sequence. Two dictionaries are compared by their entries, whatever else either enumerates (see
+    /// <see cref="DictionaryEntries"/>). Against anything else, a dictionary is read as it enumerates itself.
+    /// <c>ShouldBeEquivalentTo</c> agrees.
+    /// </summary>
+    public static IEnumerable? ItemsOf(object value, object other)
+    {
+        if (!value.TryGetEnumerable(out var items))
+            return null;
+
+        return UnorderedCollection.AreBothDictionaries(value, other) ? DictionaryEntries.Of(items) : items;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="value"/> could be compared with <paramref name="other"/> item by item: the other is a
+    /// sequence too, and neither is a string.
+    /// </summary>
+    public static bool CanBeWalkedAgainst(object value, [NotNullWhen(true)] object? other) =>
+        value is not string &&
+        !NullEquivalence.IsNull(other) &&
+        other.TryGetEnumerable(out _) &&
+        !AreDifferentKindsOfValue(other, value);
 
     /// <summary>
     /// Whether two collections agree on multidimensional array shape. When neither is a multidimensional array

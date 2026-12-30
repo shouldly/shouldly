@@ -13,10 +13,8 @@ internal static class TypeInspection
     /// Whether <paramref name="type"/> is a record class or record struct with compiler-synthesized equality:
     /// its <c>Equals(T)</c>, the one <see cref="IEquatable{T}"/> of itself calls, is written by the compiler.
     /// </summary>
-    [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Looks for a record's compiler-generated Equals(T) on a type that has a live instance or is being shaped for equivalency. If trimming removed it, the type isn't taken for a record.")]
     public static bool IsRecord(Type type) =>
-        type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, null, [type], null) is { } equals &&
+        FindEquals(type, type) is { } equals &&
         equals.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
 
     /// <summary>
@@ -36,14 +34,12 @@ internal static class TypeInspection
     /// and a <c>Memory&lt;T&gt;</c> / <c>ReadOnlyMemory&lt;T&gt;</c> / <c>ReadOnlySequence&lt;T&gt;</c>, whose
     /// <c>Equals</c> compares which buffer it wraps.
     /// </summary>
-    [UnconditionalSuppressMessage("Trimming", "IL2070",
-        Justification = "Equals(object) is virtual on System.Object, so it or its override is kept for any type that has a live instance or is being shaped for equivalency.")]
     public static bool DefinesEquality(Type type)
     {
         if (IsExcludedFromOwnEquality(type))
             return false;
 
-        var equals = type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, null, [typeof(object)], null);
+        var equals = FindEquals(type, typeof(object));
         if (equals?.DeclaringType is { } declaringType && declaringType != typeof(object) && declaringType != typeof(ValueType))
             return true;
 
@@ -80,6 +76,33 @@ internal static class TypeInspection
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The public, non-generic instance <c>Equals</c> of <paramref name="type"/> that takes exactly a
+    /// <paramref name="parameterType"/>, the most derived when a base type has one too.
+    /// </summary>
+    /// <remarks>
+    /// Not <c>Type.GetMethod</c>, which looks for the overload that a call would bind to, and throws
+    /// <see cref="AmbiguousMatchException"/> when it can't choose: between <c>Equals(T)</c> and
+    /// <c>Equals&lt;U&gt;(T)</c>, or, for a type without an <c>Equals(T)</c>, between ones that take two of its
+    /// interfaces.
+    /// </remarks>
+    [UnconditionalSuppressMessage("Trimming", "IL2070",
+        Justification = "Looks for Equals on a type that has a live instance or is being shaped for equivalency. Equals(object) is virtual on System.Object, so it or its override is kept. If trimming removed a record's compiler-generated Equals(T), the type isn't taken for a record.")]
+    private static MethodInfo? FindEquals(Type type, Type parameterType)
+    {
+        MethodInfo? found = null;
+        foreach (var member in type.GetMember(nameof(Equals), MemberTypes.Method, BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (member is MethodInfo { IsGenericMethodDefinition: false } method &&
+                method.GetParameters() is [var parameter] &&
+                parameter.ParameterType == parameterType &&
+                (found is null || method.DeclaringType!.IsSubclassOf(found.DeclaringType!)))
+                found = method;
+        }
+
+        return found;
     }
 
     private static bool IsExcludedFromOwnEquality(Type type)
