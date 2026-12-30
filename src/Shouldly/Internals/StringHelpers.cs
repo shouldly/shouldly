@@ -104,11 +104,9 @@ static class StringHelpers
         if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
             return value.ToStringAwesomely();
 
-#if NET8_0_OR_GREATER
         // JSON reads as its text, not as the items it holds.
         if (JsonValues.IsJson(CapturedSequence.Original(value)))
             return value.ToStringAwesomely();
-#endif
 
         return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
             ? FormatSequence(value, items)
