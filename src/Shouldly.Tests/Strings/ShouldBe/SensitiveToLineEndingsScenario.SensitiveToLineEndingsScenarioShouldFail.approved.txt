@@ -1,6 +1,6 @@
 str
     should be
-"line1
+"line1\r
 line2"
     but was
 "line1

@@ -2,7 +2,7 @@ str
     should be
 "Stringone Tab"
     but was
-"StringOne	Tab"
+"StringOne\tTab"
     difference
                  ▼  ▼
 Expected: "Stringone Tab"

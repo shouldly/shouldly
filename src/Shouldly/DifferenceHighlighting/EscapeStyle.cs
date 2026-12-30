@@ -1,7 +1,7 @@
 namespace Shouldly;
 
 /// <summary>
-/// Controls how control characters are displayed in string difference output
+/// Controls how control characters are displayed in failure messages
 /// </summary>
 public enum EscapeStyle
 {

@@ -2,7 +2,7 @@ str
     should be
 "Stringone BackslashV"
     but was
-"StringOneBackslashV"
+"StringOne\vBackslashV"
     difference
                  ▼  ▼
 Expected: "Stringone BackslashV"

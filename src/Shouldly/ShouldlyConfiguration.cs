@@ -131,7 +131,8 @@ public static partial class ShouldlyConfiguration
     public static DiffStyle DiffStyle { get; set; } = DiffStyle.Unicode;
 
     /// <summary>
-    /// Controls how control characters are displayed in string difference output.
+    /// Controls how control characters are displayed in failure messages, both in string difference output and
+    /// in the values a message shows. A line feed in a string value is kept as a line break.
     /// CStyle uses escape sequences (\r, \n), ControlPictures uses Unicode symbols (␍, ␊),
     /// Descriptive uses ASCII-safe names (&lt;CR&gt;, &lt;LF&gt;).
     /// </summary>

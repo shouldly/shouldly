@@ -29,8 +29,11 @@ static class StringHelpers
         if (NullEquivalence.IsNull(value))
             return "null";
 
-        if (value is string)
-            return "\"" + value + "\"";
+        if (value is string text)
+            return QuoteAndEscapeControlCharacters(text);
+
+        if (value is char character)
+            return char.IsControl(character) ? character.ToSafeString() : character.ToString();
 
         if (Numbers.IsNumber(value))
             return NumberAsInCSharp(value);
@@ -330,7 +333,7 @@ static class StringHelpers
                     '\r' => "\u240D", // ␍ CR
                     '\u007F' => "\u2421", // ␡ DEL
                     _ when c <= 0x26 => ((char)(0x2400 + c)).ToString(), // Other control chars
-                    _ => $"\\u{(int)c:X4};"
+                    _ => $"\\u{(int)c:X4}"
                 };
             }
 
@@ -367,7 +370,7 @@ static class StringHelpers
                 case '\0':
                     return @"\0";
                 default:
-                    return $"\\u{(int)c:X4};";
+                    return $"\\u{(int)c:X4}";
             }
         }
 
@@ -376,6 +379,26 @@ static class StringHelpers
 
     internal static bool NeedsEscaping(this char c) =>
         char.IsControl(c) || (char.IsWhiteSpace(c) && c != ' ');
+
+    // Failure messages print strings on the "should be" / "but was" lines. A raw control
+    // character there can recolour the terminal or move its cursor, so those characters
+    // are shown with the same escapes as the difference display. A line feed is kept as a
+    // line break, so that multi-line text stays readable.
+    private static string QuoteAndEscapeControlCharacters(string value)
+    {
+        var sb = new StringBuilder(value.Length + 2);
+        sb.Append('"');
+        foreach (var c in value)
+        {
+            if (char.IsControl(c) && c != '\n')
+                sb.Append(c.ToSafeString());
+            else
+                sb.Append(c);
+        }
+
+        sb.Append('"');
+        return sb.ToString();
+    }
 
     internal static string? NormalizeLineEndings(this string? s) =>
         s == null ? null : Regex.Replace(s, @"\r\n?", "\n");
