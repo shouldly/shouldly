@@ -181,20 +181,21 @@ class LineDiffFormatter
         if (start == 0 && line.Length <= MaxLineLength)
             return line;
 
-        // Don't cut through a surrogate pair or a combining sequence.
+        // Don't cut through a surrogate pair or a combining sequence. Rounding outwards keeps
+        // the difference in the window, however long the sequences are.
         var clusterStarts = StringInfo.ParseCombiningCharacters(line);
-        start = PreviousClusterStart(clusterStarts, start);
-        var end = line.Length - start <= MaxLineLength
-            ? line.Length
-            : PreviousClusterStart(clusterStarts, start + MaxLineLength);
+        var end = FindClusterStart(clusterStarts, start + MaxLineLength, roundUp: true) ?? line.Length;
+        start = FindClusterStart(clusterStarts, start, roundUp: false) ?? 0;
 
         return (start > 0 ? "..." : "") + line[start..end] + (end < line.Length ? "..." : "");
     }
 
-    private static int PreviousClusterStart(int[] clusterStarts, int index)
+    private static int? FindClusterStart(int[] clusterStarts, int index, bool roundUp)
     {
         var found = Array.BinarySearch(clusterStarts, index);
-        return clusterStarts[found >= 0 ? found : ~found - 1];
+        if (found < 0)
+            found = roundUp ? ~found : ~found - 1;
+        return found >= 0 && found < clusterStarts.Length ? clusterStarts[found] : null;
     }
 
     private int FindCommonPrefixLength(string a, string b)

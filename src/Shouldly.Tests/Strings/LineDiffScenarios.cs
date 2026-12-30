@@ -157,6 +157,17 @@ public class LineDiffScenarios
         diff.Count(line => line.EndsWith("\U0001F600...", StringComparison.Ordinal)).ShouldBe(2);
     }
 
+    [Fact]
+    public void ALongCombiningSequenceDoesNotHideTheDifference()
+    {
+        var sequence = "a" + new string('\u0301', 100);
+
+        var diff = GetDiffLines($"first\n{sequence}old", $"first\n{sequence}new");
+
+        diff.ShouldContain($"Expected: {sequence}old");
+        diff.ShouldContain($"Actual:   {sequence}new");
+    }
+
     private static string[] GetDiffLines(string expected, string actual, StringCompareShould sensitivity = 0)
     {
         var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, sensitivity)).Message;
