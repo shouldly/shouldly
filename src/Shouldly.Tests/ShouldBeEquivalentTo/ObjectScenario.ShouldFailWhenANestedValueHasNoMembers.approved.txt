@@ -1,0 +1,10 @@
+Comparing object equivalence, at path:
+new Holder { Id = 1 } [Shouldly.Tests.ShouldBeEquivalentTo.ObjectScenario+Holder]
+    Held [Shouldly.Tests.ShouldBeEquivalentTo.ObjectScenario+Empty]
+
+    Found no public members to compare on
+Shouldly.Tests.ShouldBeEquivalentTo.ObjectScenario+Empty
+    which would make the assertion vacuously pass; register an equality rule for the type with UseEquality, or leave out the member that holds it with EquivalencyOptions.MembersToIgnore
+
+Additional Info:
+    Some additional context

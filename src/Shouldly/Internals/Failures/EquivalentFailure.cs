@@ -103,7 +103,7 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
             $"""
                  Found no public members to compare on
              {difference.Detail}
-                 which would make the assertion vacuously pass; assert on specific members instead
+                 which would make the assertion vacuously pass; {VacuousComparisonAdvice(difference)}
              """,
 
         EquivalencyDifferenceKind.OpaqueType =>
@@ -132,6 +132,12 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
 
         _ => GenerateValueMismatchBody(difference.Expected, difference.Actual),
     };
+
+    // The path of the value the assertion was called on is one segment, its type.
+    private static string VacuousComparisonAdvice(EquivalencyDifference difference) =>
+        difference.PathSegments.Count > 1
+            ? "register an equality rule for the type with UseEquality, or leave out the member that holds it with EquivalencyOptions.MembersToIgnore"
+            : "assert on specific members instead";
 
     private static string GenerateMemberAccessFailedBody(EquivalencyDifference difference)
     {
