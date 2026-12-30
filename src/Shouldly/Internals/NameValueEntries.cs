@@ -25,4 +25,26 @@ static class NameValueEntries
 
         return entries;
     }
+
+    /// <summary>
+    /// The entries of two values that are both <see cref="NameValueCollection"/>s. False when either isn't one.
+    /// </summary>
+    public static bool TryReadBoth(
+        object actual,
+        object expected,
+        [NotNullWhen(true)] out List<DictionaryEntry>? actualEntries,
+        [NotNullWhen(true)] out List<DictionaryEntry>? expectedEntries)
+    {
+        if (CapturedSequence.Original(actual) is NameValueCollection actualCollection &&
+            CapturedSequence.Original(expected) is NameValueCollection expectedCollection)
+        {
+            actualEntries = Of(actualCollection);
+            expectedEntries = Of(expectedCollection);
+            return true;
+        }
+
+        actualEntries = null;
+        expectedEntries = null;
+        return false;
+    }
 }

@@ -89,6 +89,34 @@ public class NameValueCollectionScenario
         HttpUtility.ParseQueryString("a=1").ShouldBe(Of(("a", "1")));
     }
 
+    // One that is a sequence of its keys too is compared as one by the overloads for sequences, which must not leave its
+    // values out either.
+    [Fact]
+    public void OneThatIsASequenceOfItsKeysIsComparedByItsEntries()
+    {
+        IEnumerable<string?> query = new KeySequence { { "a", "1" }, { "b", "2" } };
+
+        query.ShouldBe(new KeySequence { { "b", "2" }, { "a", "1" } });
+        query.ShouldBe(new KeySequence { { "b", "2" }, { "a", "1" } }, ignoreOrder: true);
+        query.ShouldNotBe(new KeySequence { { "b", "9" }, { "a", "1" } });
+        query.ShouldNotBe(new KeySequence { { "a", "1" }, { "b", "9" } });
+
+        foreach (var ignoreOrder in new[] { false, true })
+        {
+            Should.Throw<ShouldAssertException>(() => query.ShouldBe(new KeySequence { { "b", "9" }, { "a", "1" } }, ignoreOrder))
+                .Message.ShouldContain("""["b"] should be ["9"] but was ["2"]""");
+        }
+
+        // Against a list there are only the keys to compare.
+        query.ShouldBe(["a", "b"]);
+        query.ShouldNotBe(["a", "c"]);
+    }
+
+    private sealed class KeySequence : NameValueCollection, IEnumerable<string?>
+    {
+        IEnumerator<string?> IEnumerable<string?>.GetEnumerator() => ((IEnumerable<string?>)AllKeys).GetEnumerator();
+    }
+
     [Fact]
     public void ItIsComparedAtAnyDepth()
     {
