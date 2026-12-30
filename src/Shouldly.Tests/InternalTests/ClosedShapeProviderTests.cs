@@ -344,6 +344,37 @@ public class ClosedShapeProviderTests
             ignoreOrder));
     }
 
+    // The generated shapes' provider can tell that a List<int> is a sequence without its being registered, but not what
+    // members it has. That too is unknown, rather than the end of the comparison, while there are other pairs to try.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TriesOtherPairsWhenTheMembersOfACollectionAreNotKnown(bool isProxy)
+    {
+        EquivalencyShapeRegistry.AddComplex(typeof(Counted), EquivalencyShapeTraits.None,
+            new EquivalencyShapeMember(nameof(Counted.Count), typeof(int), counted => ((Counted)counted).Count));
+        var list = isProxy
+            ? RuntimeType.Create(RuntimeType.Deriving(typeof(List<int>), "ListProxy", "Added", typeof(string)), "Added", "a")
+            : new List<int>();
+        var counted = new Counted();
+
+        CompareRegistered(new[] { list, counted }, new[] { counted, list });
+
+        // Here the only pair there is can't be compared.
+        Should.Throw<NotSupportedException>(() => CompareRegistered(new[] { list }, new object[] { counted }))
+            .Message.ShouldContain("to read 'Count' from");
+        Should.Throw<NotSupportedException>(() => CompareRegistered(list, counted))
+            .Message.ShouldContain("to read 'Count' from");
+
+        static void CompareRegistered(object actual, object expected) =>
+            EquivalencyComparison.Assert(actual, expected, new() { IgnoreOrder = true }, null, "actual", RegisteredShapeProvider.Instance);
+    }
+
+    private class Counted
+    {
+        public int Count { get; set; }
+    }
+
     private static readonly Type ShapeProxyType = RuntimeType.Deriving(typeof(Shape), "ShapeProxy", "Radius", typeof(double));
 
     private static Shape ShapeProxy(string label, double radius)

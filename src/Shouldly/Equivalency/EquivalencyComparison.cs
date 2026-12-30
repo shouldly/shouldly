@@ -458,16 +458,26 @@ internal sealed class EquivalencyComparison
     /// </summary>
     private bool TryFindMember(object actual, Type actualType, EquivalencyTypeShape actualShape, string name, Type? declaredType, EquivalencyPath path, out EquivalencyMemberShape? member)
     {
-        member = actualShape.FindMember(name);
-        var ownType = actual.GetType();
-        if (member is not null || ownType == actualType)
+        member = null;
+        try
+        {
+            member = actualShape.FindMember(name);
+            var ownType = actual.GetType();
+            if (member is not null || ownType == actualType)
+                return true;
+
+            if (!TryGetShape(ownType, declaredType, path, out var ownShape))
+                return false;
+
+            member = ownShape.FindMember(name);
             return true;
-
-        if (!TryGetShape(ownType, declaredType, path, out var ownShape))
+        }
+        catch (NotSupportedException missingShape) when (_isTrial)
+        {
+            // The shape of a collection that wasn't registered knows its items but not its members, and throws.
+            StopForMissingShape(missingShape);
             return false;
-
-        member = ownShape.FindMember(name);
-        return true;
+        }
     }
 
     /// <summary>
