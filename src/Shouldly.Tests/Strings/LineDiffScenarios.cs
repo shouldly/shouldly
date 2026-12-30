@@ -83,6 +83,80 @@ public class LineDiffScenarios
         });
     }
 
+    [Fact]
+    public void LongLinesAreShortenedAroundTheFirstDifference()
+    {
+        var expected = "<svg>\n" + string.Concat(Enumerable.Range(0, 600).Select(i => $"M{i} 4h7v1h-7z")) + "\n</svg>";
+        var actual = expected.Replace("M500 4h7", "M500 4h8");
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+        var lines = message.Split('\n').Select(line => line.TrimEnd()).ToArray();
+        var expectedLine = Array.FindIndex(lines, line => line.TrimStart().StartsWith("Expected: ...", StringComparison.Ordinal));
+
+        // The markers point at the changed character of the shortened lines.
+        var column = lines[expectedLine].IndexOf("M500 4h7", StringComparison.Ordinal) + "M500 4h".Length;
+        lines[expectedLine - 1].Length.ShouldBe(column + 1);
+        lines[expectedLine + 1].IndexOf("M500 4h8", StringComparison.Ordinal).ShouldBe(column - "M500 4h".Length);
+        lines[expectedLine + 2].Length.ShouldBe(column + 1);
+
+        lines[expectedLine].ShouldEndWith("...");
+        lines.Skip(expectedLine - 2).ShouldAllBe(line => line.Length < 150);
+    }
+
+    [Fact]
+    public void ALongLineIsShortenedAroundItsDifferenceFromTheMostSimilarLine()
+    {
+        var prefix = new string('a', 500);
+
+        var diff = GetDiffLines($"first\n{prefix}old\nlast", $"first\nadded\n{prefix}new\nlast");
+
+        var shownPrefix = "..." + new string('a', 20);
+        diff.ShouldBe(new[]
+        {
+            "first",
+            $"Expected: {shownPrefix}old",
+            "Actual:   added",
+            $"Actual:   {shownPrefix}new",
+            "last"
+        });
+    }
+
+    [Fact]
+    public void LongContextLinesAreShortened()
+    {
+        var context = new string('a', 500);
+
+        var diff = GetDiffLines($"{context}\nold", $"{context}\nnew");
+
+        diff[0].ShouldBe(new string('a', 100) + "...");
+    }
+
+    [Fact]
+    public void ALineEndingDifferenceIsShownOnALongLine()
+    {
+        var line = new string('a', 500);
+
+        var diff = GetDiffLines($"{line}\r\nlast", $"{line}\nlast");
+
+        var shownLine = "..." + new string('a', 20);
+        diff.ShouldContain($"Expected: {shownLine}\\r");
+        diff.ShouldContain($"Actual:   {shownLine}");
+    }
+
+    [Fact]
+    public void ShorteningDoesNotSplitSurrogatePairs()
+    {
+        var emoji = string.Concat(Enumerable.Repeat("\U0001F600", 300));
+
+        var diff = GetDiffLines($"first\n{emoji}xold{emoji}", $"first\n{emoji}xnew{emoji}");
+
+        // 20 characters before the difference start in the middle of an emoji.
+        var shownPrefix = "..." + string.Concat(Enumerable.Repeat("\U0001F600", 10)) + "x";
+        diff.ShouldContain(line => line.StartsWith($"Expected: {shownPrefix}old", StringComparison.Ordinal));
+        diff.ShouldContain(line => line.StartsWith($"Actual:   {shownPrefix}new", StringComparison.Ordinal));
+        diff.Count(line => line.EndsWith("\U0001F600...", StringComparison.Ordinal)).ShouldBe(2);
+    }
+
     private static string[] GetDiffLines(string expected, string actual, StringCompareShould sensitivity = 0)
     {
         var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, sensitivity)).Message;

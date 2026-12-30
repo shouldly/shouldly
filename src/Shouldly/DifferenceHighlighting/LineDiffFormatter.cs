@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Shouldly.DifferenceHighlighting;
 
 class LineDiffFormatter
@@ -7,6 +9,11 @@ class LineDiffFormatter
     // Cap on the changed lines shown per side. The differ runs on untruncated values, so
     // without this a pair of large, wholly different documents would echo both in full.
     private const int MaxChangedLines = 20;
+
+    // Longer lines are cut to a window around their first difference, so a file with one very
+    // long line (SVG, minified JSON) stays readable. The sizes match the single-line diff.
+    private const int MaxLineLength = 100;
+    private const int MaxCharsBeforeDifference = 20;
 
     // Limit the table used to align the lines between the common prefix and suffix.
     // Large unmatched regions still get a bounded preview without line alignment.
@@ -64,9 +71,14 @@ class LineDiffFormatter
                 continue;
             }
 
+            var shownExpected = ShortenChangedLines(
+                expectedLines, hunk.ExpectedStart, visibleExpected, actualLines, hunk.ActualStart, visibleActual);
+            var shownActual = ShortenChangedLines(
+                actualLines, hunk.ActualStart, visibleActual, expectedLines, hunk.ExpectedStart, visibleExpected);
+
             // Only place character markers when both lines will be visible.
             var charDiffPos = removedCount == 1 && addedCount == 1 && visibleExpected == 1 && visibleActual == 1
-                ? FindFirstCharDifference(expectedLines[hunk.ExpectedStart], actualLines[hunk.ActualStart])
+                ? FindFirstCharDifference(shownExpected[0], shownActual[0])
                 : -1;
 
             // Keep context clear of the previous change, including changes hidden by the budget.
@@ -77,7 +89,7 @@ class LineDiffFormatter
 
             for (var i = contextStart; i < hunk.ExpectedStart; i++)
             {
-                sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+                sb.AppendLine($"{ContextPrefix}{DisplayLine(ShortenLine(expectedLines[i], 0))}");
             }
 
             // Down marker above expected line
@@ -88,10 +100,10 @@ class LineDiffFormatter
             }
 
             // Expected lines (removed from expected)
-            AppendChangedLines(sb, expectedLines, hunk.ExpectedStart, hunk.ExpectedEnd, ExpectedPrefix, ref expectedBudget);
+            AppendChangedLines(sb, shownExpected, removedCount, ExpectedPrefix, ref expectedBudget);
 
             // Actual lines (added in actual)
-            AppendChangedLines(sb, actualLines, hunk.ActualStart, hunk.ActualEnd, ActualPrefix, ref actualBudget);
+            AppendChangedLines(sb, shownActual, addedCount, ActualPrefix, ref actualBudget);
 
             // Up marker below actual line
             if (charDiffPos >= 0)
@@ -105,7 +117,7 @@ class LineDiffFormatter
             var contextEnd = hunk.ExpectedEnd + Math.Min(MaxContextLines, nextStart - hunk.ExpectedEnd);
             for (var i = hunk.ExpectedEnd; i < contextEnd; i++)
             {
-                sb.AppendLine($"{ContextPrefix}{DisplayLine(expectedLines[i])}");
+                sb.AppendLine($"{ContextPrefix}{DisplayLine(ShortenLine(expectedLines[i], 0))}");
             }
 
             printedUpTo = contextEnd;
@@ -126,19 +138,77 @@ class LineDiffFormatter
         return sb.ToString();
     }
 
-    private static void AppendChangedLines(StringBuilder sb, string[] lines, int start, int end, string prefix, ref int budget)
+    private static void AppendChangedLines(StringBuilder sb, string[] shownLines, int count, string prefix, ref int budget)
     {
-        var shown = Math.Min(end - start, budget);
-        budget -= shown;
+        budget -= shownLines.Length;
 
-        for (var i = start; i < start + shown; i++)
+        foreach (var line in shownLines)
         {
-            sb.AppendLine($"{prefix}{DisplayLine(lines[i])}");
+            sb.AppendLine($"{prefix}{DisplayLine(line)}");
         }
 
-        var hidden = end - start - shown;
+        var hidden = count - shownLines.Length;
         if (hidden > 0)
             sb.AppendLine($"{prefix}... and {hidden} more line(s)");
+    }
+
+    private string[] ShortenChangedLines(
+        string[] lines, int start, int count,
+        string[] otherLines, int otherStart, int otherCount)
+    {
+        var shortened = new string[count];
+        for (var i = 0; i < count; i++)
+        {
+            var line = lines[start + i];
+
+            // The lines of a hunk aren't paired up, so take the other side's most similar line:
+            // the one that starts to differ last.
+            var firstDifference = 0;
+            for (var j = 0; j < otherCount; j++)
+            {
+                var other = otherLines[otherStart + j];
+                if (Math.Max(line.Length, other.Length) > MaxLineLength && !LinesEqual(line, other))
+                    firstDifference = Math.Max(firstDifference, FindCommonPrefixLength(line, other));
+            }
+
+            shortened[i] = ShortenLine(line, Math.Max(0, firstDifference - MaxCharsBeforeDifference));
+        }
+        return shortened;
+    }
+
+    private static string ShortenLine(string line, int start)
+    {
+        if (start == 0 && line.Length <= MaxLineLength)
+            return line;
+
+        // Don't cut through a surrogate pair or a combining sequence.
+        var clusterStarts = StringInfo.ParseCombiningCharacters(line);
+        start = PreviousClusterStart(clusterStarts, start);
+        var end = line.Length - start <= MaxLineLength
+            ? line.Length
+            : PreviousClusterStart(clusterStarts, start + MaxLineLength);
+
+        return (start > 0 ? "..." : "") + line[start..end] + (end < line.Length ? "..." : "");
+    }
+
+    private static int PreviousClusterStart(int[] clusterStarts, int index)
+    {
+        var found = Array.BinarySearch(clusterStarts, index);
+        return clusterStarts[found >= 0 ? found : ~found - 1];
+    }
+
+    private int FindCommonPrefixLength(string a, string b)
+    {
+        var minLen = Math.Min(a.Length, b.Length);
+        for (var i = 0; i < minLen; i++)
+        {
+            var equal = _caseSensitivity == Case.Insensitive
+                ? char.ToUpperInvariant(a[i]) == char.ToUpperInvariant(b[i])
+                : a[i] == b[i];
+            if (!equal)
+                return i;
+        }
+        return minLen;
     }
 
     private static string DisplayLine(string line)
