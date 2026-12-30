@@ -121,6 +121,22 @@ public class LineDiffScenarios
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALongLineIsShortenedAroundItsDifferenceFromALineThatIsNotShown(bool swapSides)
+    {
+        var prefix = new string('a', 500);
+        var unrelated = string.Join("\n", Enumerable.Range(1, 20).Select(i => $"unrelated {i}"));
+        var many = $"first\n{unrelated}\n{prefix}old\nlast";
+        var one = $"first\n{prefix}new\nlast";
+
+        var diff = swapSides ? GetDiffLines(one, many) : GetDiffLines(many, one);
+
+        diff.ShouldContain(line => line.EndsWith("... and 1 more line(s)", StringComparison.Ordinal));
+        diff.ShouldContain($"{(swapSides ? "Expected: " : "Actual:   ")}...{new string('a', 20)}new");
+    }
+
     [Fact]
     public void LongContextLinesAreShortened()
     {

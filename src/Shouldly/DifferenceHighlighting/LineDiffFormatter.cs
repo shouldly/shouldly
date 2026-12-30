@@ -71,10 +71,11 @@ class LineDiffFormatter
                 continue;
             }
 
+            // The most similar line can be one that isn't shown, so compare with all of the other side's.
             var shownExpected = ShortenChangedLines(
-                expectedLines, hunk.ExpectedStart, visibleExpected, actualLines, hunk.ActualStart, visibleActual);
+                expectedLines, hunk.ExpectedStart, visibleExpected, actualLines, hunk.ActualStart, addedCount);
             var shownActual = ShortenChangedLines(
-                actualLines, hunk.ActualStart, visibleActual, expectedLines, hunk.ExpectedStart, visibleExpected);
+                actualLines, hunk.ActualStart, visibleActual, expectedLines, hunk.ExpectedStart, removedCount);
 
             // Only place character markers when both lines will be visible.
             var charDiffPos = removedCount == 1 && addedCount == 1 && visibleExpected == 1 && visibleActual == 1
