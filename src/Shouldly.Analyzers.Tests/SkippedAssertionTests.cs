@@ -179,4 +179,18 @@ public class SkippedAssertionTests
                 """;
         }
     }
+
+    [Theory]
+    [InlineData(0, false, """person.ShouldNotBeNull().Partner.ShouldNotBeNull().Partner.ShouldNotBeNull().Name.ShouldBe("x");""")]
+    [InlineData(1, false, """((person?.Partner).ShouldNotBeNull().Partner?.Name).ShouldBe("x");""")]
+    [InlineData(0, true, """person.ShouldNotBeNull().Partner.ShouldNotBeNull().Partner.ShouldNotBeNull().Partner.ShouldNotBeNull().Partner.ShouldNotBeNull().Name.ShouldBe("x");""")]
+    [InlineData(1, true, """(((person?.Partner).ShouldNotBeNull().Partner?.Partner).ShouldNotBeNull().Partner?.Name).ShouldBe("x");""")]
+    public Task FixAllRewritesAssertionsThatShareAConditionalChain(int codeActionIndex, bool threeAssertions, string expected)
+    {
+        var statement = threeAssertions
+            ? """{|SHLDLY1001:{|SHLDLY1001:{|SHLDLY1001:person?.Partner.ShouldNotBeNull|}().Partner?.Partner.ShouldNotBeNull|}().Partner?.Name.ShouldBe|}("x");"""
+            : """{|SHLDLY1001:{|SHLDLY1001:person?.Partner.ShouldNotBeNull|}().Partner?.Name.ShouldBe|}("x");""";
+
+        return Verify.FixAllInOnePass<SkippedAssertionCodeFix>(Snippet.Around(statement), Snippet.Around(expected), codeActionIndex);
+    }
 }

@@ -74,26 +74,35 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         if (root is null)
             return document;
 
-        var assertionsByChain = new Dictionary<ConditionalAccessExpressionSyntax, InvocationExpressionSyntax>();
+        var assertionsByChain = new Dictionary<ConditionalAccessExpressionSyntax, HashSet<InvocationExpressionSyntax>>();
         foreach (var diagnostic in diagnostics)
         {
-            if (AssertionCall.Find(root, diagnostic.Location.SourceSpan) is { } assertion &&
-                NullConditionalChain.Around(assertion) is { Count: > 0 } accesses &&
-                !assertionsByChain.ContainsKey(accesses[0]))
-                assertionsByChain.Add(accesses[0], assertion);
+            if (AssertionCall.Find(root, diagnostic.Location.SourceSpan) is not { } assertion ||
+                NullConditionalChain.Around(assertion) is not { Count: > 0 } accesses)
+                continue;
+
+            if (!assertionsByChain.TryGetValue(accesses[0], out var assertions))
+                assertionsByChain.Add(accesses[0], assertions = []);
+
+            assertions.Add(assertion);
         }
 
         if (assertionsByChain.Count == 0)
             return document;
 
-        // A lambda inside an assertion can contain another assertion. Fix the inner one first so the
-        // outer rewrite retains that edit. At each depth, apply all independent fixes together.
-        var layers = assertionsByChain
-            .GroupBy(pair => pair.Key.Ancestors().OfType<ConditionalAccessExpressionSyntax>().Count(assertionsByChain.ContainsKey))
-            .OrderByDescending(group => group.Key);
-        document = document.WithSyntaxRoot(root.TrackNodes(assertionsByChain.Values));
+        // Fix nested chains before their parents and process assertions in a shared chain from left to right.
+        // Each step can change the following assertion's receiver, so bind it again before fixing it.
+        var batches = assertionsByChain.SelectMany(pair =>
+        {
+            var depth = pair.Key.Ancestors().OfType<ConditionalAccessExpressionSyntax>().Count(assertionsByChain.ContainsKey);
+            return pair.Value.OrderBy(assertion => assertion.Span.End)
+                .Select((assertion, position) => (Assertion: assertion, Depth: depth, Position: position));
+        }).GroupBy(entry => (entry.Depth, entry.Position))
+            .OrderByDescending(group => group.Key.Depth)
+            .ThenBy(group => group.Key.Position);
+        document = document.WithSyntaxRoot(root.TrackNodes(assertionsByChain.Values.SelectMany(assertions => assertions)));
 
-        foreach (var layer in layers)
+        foreach (var batch in batches)
         {
             root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
@@ -101,9 +110,9 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
                 return document;
 
             var replacements = new Dictionary<ConditionalAccessExpressionSyntax, ExpressionSyntax>();
-            foreach (var entry in layer)
+            foreach (var entry in batch)
             {
-                if (root.GetCurrentNode(entry.Value) is not { } assertion ||
+                if (root.GetCurrentNode(entry.Assertion) is not { } assertion ||
                     GetFixes(assertion, model, cancellationToken) is not { } fixes)
                     continue;
 
