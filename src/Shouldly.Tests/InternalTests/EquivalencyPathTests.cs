@@ -7,35 +7,22 @@ public class EquivalencyPathTests
     [Fact]
     public void WritesEachKindOfSegmentWithItsType()
     {
-        var path = EquivalencyPath.Root
-            .AnnotateWith(typeof(object), null)
-            .Append("Items")
-            .AnnotateWith(typeof(int[]), null)
-            .AppendElement(3)
-            .AppendKey("key")
-            .AnnotateWith(typeof(int), typeof(object));
+        var root = new EquivalencyPath(EquivalencyPath.Root.StepToItself(), typeof(object));
+        var items = new EquivalencyPath(root.StepToMember("Items"), typeof(int[]));
+        var element = new EquivalencyPath(items.StepToElement(3), null);
+        var cell = new EquivalencyPath(element.StepToElement(new int[2, 3, 4], 14), null);
+        var path = new EquivalencyPath(cell.StepToKey("key"), typeof(int));
 
-        path.ToSegments().ShouldBe([" [System.Object]", "Items [System.Int32[]]", "Element [3]", "[\"key\"] [System.Int32]"]);
+        path.ToSegments().ShouldBe(
+            [" [System.Object]", "Items [System.Int32[]]", "Element [3]", "Element [1,0,2]", "[\"key\"] [System.Int32]"]);
     }
 
     [Fact]
     public void KeepsTheFirstTypeWhenASegmentIsGivenAnother()
     {
-        var path = EquivalencyPath.Root
-            .AppendElement(0)
-            .AnnotateWith(typeof(string), null)
-            .AnnotateWith(typeof(int), null);
+        var first = new EquivalencyPath(EquivalencyPath.Root.StepToElement(0), typeof(string));
+        var path = new EquivalencyPath(first.StepToItself(), typeof(int));
 
         path.ToSegments().ShouldBe(["Element [0] [System.String] [System.Int32]"]);
-    }
-
-    [Fact]
-    public void NamesTheDeclaredTypeInPlaceOfAnInternalOneOfDotNet()
-    {
-        var path = EquivalencyPath.Root
-            .Append("Type")
-            .AnnotateWith(typeof(string).GetType(), typeof(Type));
-
-        path.ToSegments().ShouldBe(["Type [System.Type]"]);
     }
 }

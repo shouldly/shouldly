@@ -242,7 +242,13 @@ internal sealed class RegisteredTypeShape : EquivalencyTypeShape
         if (_allMembers is null && Kind is not EquivalencyNodeKind.Leaf)
             throw EquivalencyShapes.NoShapeFor(Type, $" to read '{name}' from");
 
-        return _allMembers?.FirstOrDefault(member => member.Name == name);
+        foreach (var member in _allMembers ?? [])
+        {
+            if (member.Name == name)
+                return member;
+        }
+
+        return null;
     }
 
     public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance)
