@@ -481,7 +481,7 @@ Strings and numbers are compared as the runtime compares them: .NET 9 and later 
 
 A JSON value is a single value everywhere, so it equals only another JSON value: a `JsonArray` never equals a `List<JsonNode?>`, and a `JsonObject` never equals a `Dictionary<string, JsonNode?>`, regardless of static type, overload, or `ignoreOrder`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. To compare a `JsonArray`'s elements with a list, convert it explicitly (`jsonArray.ToList().ShouldBe(listOfNodes)`), or compare against a `JsonArray`.
 
-A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 8 or later of the package. With an older one, comparing two values that no rule covers throws a `NotSupportedException`. In version 8, `1.0` and `1` are different numbers.
+A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 9 or later of the package. Version 8 can compare a `JsonNode`, but not two `JsonElement`s. Where the version in use can't compare two values, and no rule covers them, the assertion throws a `NotSupportedException`.
 
 ## Enumerables of Numerics
 

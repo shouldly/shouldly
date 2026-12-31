@@ -421,11 +421,9 @@ static class UnorderedCollection
             if (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
                 return Kind.Dictionary;
 
+            isSet |= definition == typeof(ISet<>);
 #if NET8_0_OR_GREATER
-            isSet |= definition == typeof(ISet<>) || definition == typeof(IReadOnlySet<>);
-#else
-            isSet |= definition == typeof(ISet<>) ||
-                     definition.FullName == "System.Collections.Generic.IReadOnlySet`1";
+            isSet |= definition == typeof(IReadOnlySet<>);
 #endif
         }
 

@@ -12,7 +12,7 @@ As [for Newtonsoft.Json](0004-newtonsoft-tokens-compared-by-deepequals.md), that
 
 - **Both builds give the same answers and messages**, with nothing to register. `NetStandardTests` runs the .NET build's JSON tests against the `netstandard2.0` build.
 - **What makes two strings or numbers equal is for the version in use to say.** To version 8, `1` and `1.0` differ.
-- **It needs version 8 or later**, which brought `JsonNode.DeepEquals`. With an older one, comparing two values that no rule covers throws. `JsonElement.DeepEquals` came with version 9, so in version 8 Shouldly walks elements itself.
+- **It needs version 9 or later**, which brought `JsonElement.DeepEquals`. Version 8 has only `JsonNode.DeepEquals`, so it can compare nodes but not two elements. Comparing two values that no rule covers, with a version that can't, throws.
 
 ## Considered options
 
