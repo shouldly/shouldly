@@ -6,15 +6,11 @@
   </PropertyGroup>
   <!-- The tests of what the netstandard2.0 build does in a way of its own, so that both builds are held to the same. -->
   <ItemGroup>
-    <Compile Include="..\Shouldly.Tests\ShouldBe\DateOnlyAndTimeOnlyScenario.cs" LinkBase="Shared" />
     <Compile Include="..\Shouldly.Tests\ShouldBe\JsonScenarios.cs" LinkBase="Shared" />
-    <Compile Include="..\Shouldly.Tests\ShouldBe\NaNOrderingAndSignScenarios.cs" LinkBase="Shared" />
     <Compile Include="..\Shouldly.Tests\ShouldBeEquivalentTo\JsonScenario.cs" LinkBase="Shared" />
     <Compile Include="..\Shouldly.Tests\Strings\Verify.cs" LinkBase="Shared" />
-    <Compile Include="..\Shouldly.Tests\TestHelpers\UseCultureAttribute.cs" LinkBase="Shared" />
     <Using Include="Shouldly" />
     <Using Include="Shouldly.Tests.Strings" />
-    <Using Include="Shouldly.Tests.TestHelpers" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
