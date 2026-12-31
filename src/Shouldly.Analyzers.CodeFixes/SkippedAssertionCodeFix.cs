@@ -18,37 +18,113 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     private const string AssertNotNullTitle = "Assert that the value is not null first";
     private const string AlwaysAssertTitle = "Run the assertion when the value is null too";
 
+    private static readonly FixAllProvider FixAll = FixAllProvider.Create(
+        FixDocumentAsync,
+        ImmutableArray.Create(FixAllScope.Document, FixAllScope.Project, FixAllScope.Solution,
+            FixAllScope.ContainingMember, FixAllScope.ContainingType));
+
     /// <inheritdoc />
     public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(Rules.SkippedByNullConditional.Id);
 
     /// <inheritdoc />
-    public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+    public override FixAllProvider GetFixAllProvider() => FixAll;
 
     /// <inheritdoc />
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null || AssertionCall.Find(root, context.Span) is not { } assertion)
+        if (root is null || model is null || AssertionCall.Find(root, context.Span) is not { } assertion ||
+            GetFixes(assertion, model, context.CancellationToken) is not { } fixes)
             return;
 
-        var accesses = NullConditionalChain.Around(assertion);
-        if (accesses.Count == 0)
-            return;
-
-        var assertNotNull = AssertNotNull(accesses, assertion, model, context.CancellationToken);
-        Register(AssertNotNullTitle, assertNotNull);
-
-        // The two are the same for person?.ShouldNotBeNull().
-        if (AlwaysAssert(accesses, assertion, model) is { } alwaysAssert && !alwaysAssert.IsEquivalentTo(assertNotNull))
+        Register(AssertNotNullTitle, fixes.AssertNotNull);
+        if (fixes.AlwaysAssert is { } alwaysAssert && !alwaysAssert.IsEquivalentTo(fixes.AssertNotNull))
             Register(AlwaysAssertTitle, alwaysAssert);
 
         void Register(string title, ExpressionSyntax replacement) => context.RegisterCodeFix(
             CodeAction.Create(
                 title,
-                _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(accesses[0], replacement.WithTriviaFrom(accesses[0])))),
+                _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(fixes.Access, replacement.WithTriviaFrom(fixes.Access)))),
                 equivalenceKey: title),
             context.Diagnostics);
+    }
+
+    private static (ConditionalAccessExpressionSyntax Access, ExpressionSyntax AssertNotNull, ExpressionSyntax? AlwaysAssert)? GetFixes(
+        InvocationExpressionSyntax assertion, SemanticModel model, CancellationToken cancellationToken)
+    {
+        var accesses = NullConditionalChain.Around(assertion);
+        if (accesses.Count == 0)
+            return null;
+
+        return (accesses[0], AssertNotNull(accesses, assertion, model, cancellationToken), AlwaysAssert(accesses, assertion, model));
+    }
+
+    private static async Task<Document?> FixDocumentAsync(FixAllContext context, Document document, ImmutableArray<Diagnostic> diagnostics)
+    {
+        var cancellationToken = context.CancellationToken;
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        if (root is null)
+            return document;
+
+        var assertionsByChain = new Dictionary<ConditionalAccessExpressionSyntax, HashSet<InvocationExpressionSyntax>>();
+        foreach (var diagnostic in diagnostics)
+        {
+            if (AssertionCall.Find(root, diagnostic.Location.SourceSpan) is not { } assertion ||
+                NullConditionalChain.Around(assertion) is not { Count: > 0 } accesses)
+                continue;
+
+            if (!assertionsByChain.TryGetValue(accesses[0], out var assertions))
+                assertionsByChain.Add(accesses[0], assertions = []);
+
+            assertions.Add(assertion);
+        }
+
+        if (assertionsByChain.Count == 0)
+            return document;
+
+        // Fix nested chains before their parents and process assertions in a shared chain from left to right.
+        // Each step can change the following assertion's receiver, so bind it again before fixing it.
+        var batches = assertionsByChain.SelectMany(pair =>
+        {
+            var depth = pair.Key.Ancestors().OfType<ConditionalAccessExpressionSyntax>().Count(assertionsByChain.ContainsKey);
+            return pair.Value.OrderBy(assertion => assertion.Span.End)
+                .Select((assertion, position) => (Assertion: assertion, Depth: depth, Position: position));
+        }).GroupBy(entry => (entry.Depth, entry.Position))
+            .OrderByDescending(group => group.Key.Depth)
+            .ThenBy(group => group.Key.Position);
+        document = document.WithSyntaxRoot(root.TrackNodes(assertionsByChain.Values.SelectMany(assertions => assertions)));
+
+        foreach (var batch in batches)
+        {
+            root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            if (root is null || model is null)
+                return document;
+
+            var replacements = new Dictionary<ConditionalAccessExpressionSyntax, ExpressionSyntax>();
+            foreach (var entry in batch)
+            {
+                if (root.GetCurrentNode(entry.Assertion) is not { } assertion ||
+                    GetFixes(assertion, model, cancellationToken) is not { } fixes)
+                    continue;
+
+                var replacement = context.CodeActionEquivalenceKey switch
+                {
+                    AssertNotNullTitle => fixes.AssertNotNull,
+                    AlwaysAssertTitle => fixes.AlwaysAssert,
+                    _ => null
+                };
+
+                if (replacement is not null)
+                    replacements.Add(fixes.Access, replacement.WithTriviaFrom(fixes.Access));
+            }
+
+            if (replacements.Count > 0)
+                document = document.WithSyntaxRoot(root.ReplaceNodes(replacements.Keys, (original, _) => replacements[original]));
+        }
+
+        return document;
     }
 
     /// <summary>

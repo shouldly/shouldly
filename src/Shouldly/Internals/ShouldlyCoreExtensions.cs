@@ -44,7 +44,7 @@ public static class ShouldlyCoreExtensions
         }
         catch (ArgumentException ex)
         {
-            throw new ShouldAssertException(ex.Message, ex);
+            throw new ShouldAssertException(ex.Message.UsePlatformLineEndings(), ex);
         }
     }
 

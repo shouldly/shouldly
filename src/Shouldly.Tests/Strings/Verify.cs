@@ -16,7 +16,7 @@ public static class Verify
             ? v => MatchGetHashCode.Replace(messageScrubber(v), "(000000)")
             : v => MatchGetHashCode.Replace(v, "(000000)");
 
-        var message = scrub(Should.Throw<ShouldAssertException>(action).Message);
+        var message = scrub(MessageOf(action));
 
         message.ShouldMatchApproved(c => c.NoDiff(), testMethodName: testMethodName, sourceFilePath: sourceFilePath);
     }
@@ -27,7 +27,26 @@ public static class Verify
             ? v => MatchGetHashCode.Replace(messageScrubber(v), "(000000)")
             : v => MatchGetHashCode.Replace(v, "(000000)");
 
-        var actual = scrub(Should.Throw<ShouldAssertException>(action).Message);
+        var actual = scrub(MessageOf(action));
         actual.ShouldBe(errorMessage, StringCompareShould.IgnoreLineEndings);
+    }
+
+    /// <summary>
+    /// Checks that every line of a failure message ends in <see cref="Environment.NewLine"/> (#1547).
+    /// </summary>
+    public static void ShouldEndEveryLineAlike(string message)
+    {
+        var withoutLineEndings = message.Replace(Environment.NewLine, "");
+        (withoutLineEndings.Contains('\r') || withoutLineEndings.Contains('\n'))
+            .ShouldBeFalse("A failure message should end every line in Environment.NewLine:\n" +
+                           message.Replace("\r", "\\r").Replace("\n", "\\n\n"));
+    }
+
+    // The comparisons above ignore line endings, so a message that mixes them has to be caught here.
+    private static string MessageOf(Action action)
+    {
+        var message = Should.Throw<ShouldAssertException>(action).Message;
+        ShouldEndEveryLineAlike(message);
+        return message;
     }
 }
