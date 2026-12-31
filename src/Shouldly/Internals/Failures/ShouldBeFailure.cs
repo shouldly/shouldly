@@ -49,11 +49,18 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
     // walked either, so Word reports the mismatch cleanly instead of looking for unpaired items.
     private FailureMessage IgnoringOrder(object? expected, Equality equality) =>
         new(this, sentence =>
-            !IsWalkable(sentence.Actual) || !IsWalkable(expected) || EqualityStep.AreDifferentKindsOfValue(expected!, sentence.Actual!)
-                ? Word(sentence, expected, equality)
-                : !UnorderedCollection.IgnoresOrder(sentence.Actual, expected)
-                    ? IgnoringOrderWording.Word(sentence, expected, equality)
-                    : WordEquality(sentence, expected, equality, equality.Case));
+            sentence.Actual is { } actual && expected is not null && equality.ComparesWhatUnionsHold(actual, expected)
+                ? Unions.TryGetHeldSequences(actual, expected, out var heldActual, out var heldExpected)
+                    ? WordIgnoringOrder(sentence.About(heldActual), heldExpected, Equality.OfSequences(Equality<object?>.Default, ignoreOrder: true))
+                    : Word(sentence, expected, equality)
+                : WordIgnoringOrder(sentence, expected, equality));
+
+    private string WordIgnoringOrder(Sentence sentence, object? expected, Equality equality) =>
+        !IsWalkable(sentence.Actual) || !IsWalkable(expected) || EqualityStep.AreDifferentKindsOfValue(expected!, sentence.Actual!)
+            ? Word(sentence, expected, equality)
+            : !UnorderedCollection.IgnoresOrder(sentence.Actual, expected)
+                ? IgnoringOrderWording.Word(sentence, expected, equality)
+                : WordEquality(sentence, expected, equality, equality.Case);
 
     // A sequence of strings that should have equalled another says how case was treated, unless an equality rule
     // judged the two whole instead of comparing their string elements.

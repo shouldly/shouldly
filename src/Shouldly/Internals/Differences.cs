@@ -81,10 +81,11 @@ sealed class Differences
     }
 
     // Whether the check could have walked the two: a string or a JSON value is never walked against a collection
-    // of another kind.
+    // of another kind, and a union is compared as what it holds.
     private bool CouldBeWalked =>
         Actual is not null && Expected is not null &&
         !(Actual is string && Expected is string) &&
+        !Equality.ComparesWhatUnionsHold(Actual, Expected) &&
         !EqualityStep.AreDifferentKindsOfValue(Expected, Actual);
 
     private SequenceDifference? FindInOrder()

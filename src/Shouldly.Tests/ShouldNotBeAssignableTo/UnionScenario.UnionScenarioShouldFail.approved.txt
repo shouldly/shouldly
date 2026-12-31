@@ -1,0 +1,8 @@
+pet
+    should not be assignable to
+System.IEquatable`1[Shouldly.Tests.TestHelpers.Cat]
+    but was
+Shouldly.Tests.TestHelpers.Cat
+
+Additional Info:
+    Some additional context

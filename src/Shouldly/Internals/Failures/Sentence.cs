@@ -33,6 +33,9 @@ readonly struct Sentence
     /// <summary>Whether the assertion requires something not to hold, so it fails when it does.</summary>
     public bool Negated { get; }
 
+    /// <summary>The same sentence, worded about <paramref name="actual"/>: what a union under test holds.</summary>
+    public Sentence About(object actual) => new(Phrase, Negated, Subject, SubjectFromSource, actual);
+
     /// <summary>The actual value as a failure message shows it.</summary>
     public string? ActualText => Actual.ToStringAwesomely();
 

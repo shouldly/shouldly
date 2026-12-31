@@ -133,6 +133,18 @@ nullableValue.ShouldNotBeNull().IntProperty
 ```
 <!-- endInclude -->
 
+## Union types
+
+A C# 15 union that holds nothing counts as null, just as the `null` pattern matches it. So does a union that holds another value that counts as null, such as an empty union or a default `ImmutableArray<T>`:
+
+```cs
+Pet? pet = default(Pet);
+pet.ShouldBeNull();    // passes
+pet.ShouldNotBeNull(); // fails
+```
+
+See [union types in `ShouldBe`](shouldBe.md#union-types).
+
 ## An assertion after `?.` can be skipped
 
 An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes. Shouldly's analyzer warns about this, with [SHLDLY1001](../analyzers/shldly1001.md):

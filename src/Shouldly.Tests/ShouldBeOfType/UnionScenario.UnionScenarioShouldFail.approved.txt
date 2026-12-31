@@ -1,0 +1,8 @@
+pet
+    should be of type
+Shouldly.Tests.TestHelpers.Dog
+    but was
+Shouldly.Tests.TestHelpers.Cat
+
+Additional Info:
+    Some additional context

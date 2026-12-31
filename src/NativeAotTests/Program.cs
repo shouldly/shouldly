@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Text.Json.Nodes;
 using System.Web;
+using System.Xml;
 using Newtonsoft.Json.Linq;
 using Shouldly;
 
@@ -15,6 +16,8 @@ Passes("a LINQ iterator", () => Enumerable.Range(1, 3).Select(i => i * 2).Should
 Passes("memory", () => new ReadOnlyMemory<int>([1, 2]).ShouldBeEquivalentTo(new[] { 1, 2 }));
 Fails("memory of a class", "Quantity", () => Lines(quantity: 1).ShouldBeEquivalentTo(Lines(quantity: 2)));
 Passes("JSON", () => JsonNode.Parse("""{"a":1}""")!.ShouldBeEquivalentTo(JsonNode.Parse("""{ "a": 1 }""")));
+Passes("XML", () => Xml("<a>1</a>").ShouldBeEquivalentTo(Xml("<a>1</a>")));
+Fails("XML", "<b>2</b>", () => Xml("<a>1</a>").ShouldBeEquivalentTo(Xml("<b>2</b>")));
 Passes("a query string", () => HttpUtility.ParseQueryString("a=1&b=2").ShouldBeEquivalentTo(HttpUtility.ParseQueryString("b=2&a=1")));
 Fails("a query string", "[\"a\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBeEquivalentTo(HttpUtility.ParseQueryString("a=2")));
 Fails("a query string, with ShouldBe", "[\"a\"] should be [\"2\"] but was [\"1\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBe(HttpUtility.ParseQueryString("a=2")));
@@ -34,6 +37,23 @@ Passes("a struct with a computed member of its own type", () => new Vector(3, 4)
 Fails("a struct with a computed member of its own type", "Y [System.Double]", () => new Vector(3, 4).ShouldBeEquivalentTo(new Vector(3, 5)));
 Fails("values that nest without end", "Stopped comparing at", () => new Endless(1).ShouldBeEquivalentTo(new Endless(1)));
 
+// Read through .NET 11's IUnion.
+Passes("a union", () => Pet("Rex").ShouldBe(new Dog("Rex")));
+Fails("a union", "Dog { Name = Rex }", () => Pet("Rex").ShouldBe(new Dog("Fido")));
+Passes("the type of what a union holds", () => Pet("Rex").ShouldBeOfType<Dog>().Name.ShouldBe("Rex"));
+Fails("the type of what a union holds", "Dog", () => Pet("Rex").ShouldNotBeOfType<Dog>());
+Fails("what a union is assignable to", "Animal", () => Pet("Rex").ShouldNotBeAssignableTo<Animal>());
+Passes("an empty union", () => ((Pet?)default(Pet)).ShouldBeNull());
+Passes("a union member", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(Pet("Rex"))));
+Fails("a union member", "Name [System.String]", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(Pet("Fido"))));
+Fails("a union member that holds another type", "Pet", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(new Fish { Fins = 2 })));
+
+// Without IUnion, read by generated code.
+Passes("a hand-written union", () => new Outcome("done").ShouldBeEquivalentTo(new Outcome("done")));
+Fails("a hand-written union", "\"done\"", () => new Outcome("done").ShouldBe(new Outcome("failed")));
+Fails("the type of what a hand-written union holds", "System.String", () => new Outcome("done").ShouldNotBeOfType<string>());
+Throws<NotSupportedException>("a hand-written union no call mentions", "[GenerateEquivalencyShape]", () => new UnknownOutcome("done").ShouldNotBeOfType<string>());
+
 // Obsolete, but as safe to trim as ShouldSatisfy: nothing walks the stack here, so the failure starts with the value.
 #pragma warning disable CS0618
 Fails("ShouldSatisfyAllConditions", "Address { Street = Main Street", () => new Address("Main Street", 1).ShouldSatisfyAllConditions(() => 1.ShouldBe(2)));
@@ -49,6 +69,15 @@ Throws<NotSupportedException>("a type no call mentions", "[GenerateEquivalencySh
 
 Console.WriteLine(failures == 0 ? "Every check passed." : $"{failures} failed.");
 return failures;
+
+static Pet Pet(string name) => new Dog(name);
+
+static XmlDocument Xml(string xml)
+{
+    var document = new XmlDocument();
+    document.LoadXml(xml);
+    return document;
+}
 
 static ReadOnlyMemory<Line> Lines(int quantity) => new[] { new Line { Quantity = quantity } };
 
@@ -150,6 +179,31 @@ internal class Endless(int n)
 {
     public int N => n;
     public Endless Next => new(n + 1);
+}
+
+internal abstract record Animal(string Name);
+
+internal record Dog(string Name) : Animal(Name);
+
+internal class Fish
+{
+    public int Fins { get; set; }
+}
+
+internal union Pet(Dog, Fish);
+
+internal record Owner(Pet Pet);
+
+[System.Runtime.CompilerServices.Union]
+internal sealed class Outcome(string? value)
+{
+    public object? Value => value;
+}
+
+[System.Runtime.CompilerServices.Union]
+internal sealed class UnknownOutcome(string? value)
+{
+    public object? Value => value;
 }
 
 internal class Unknown

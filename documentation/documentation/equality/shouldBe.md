@@ -67,6 +67,21 @@ A `Tuple` never equals a `ValueTuple`. To write the expected value as a tuple li
 
 Records, anonymous types and structs are compared with their own `Equals`, so a record's collection member is compared by reference. Use `ShouldBeEquivalentTo` to compare them member by member.
 
+### Union types
+
+A C# 15 union is compared as what it holds, the same way a pattern match on it reads it. A union equals the value it holds, and two unions are equal when what they hold is equal. What a union holds is compared by the rules above, so numbers compare across types and collections element by element. A failure message shows what the union holds, and an empty union shows as `null`:
+
+```cs
+public union Pet(Cat, Dog);
+
+Pet pet = new Dog("Rex");
+pet.ShouldBe(new Dog("Rex"));           // passes
+((object)pet).ShouldBe(new Dog("Rex")); // passes: the union equals what it holds
+pet.ShouldBe(new Dog("Fido"));          // fails: should be Dog { Name = Fido } but was Dog { Name = Rex }
+```
+
+An [equality rule](../configuration.md#useequality) for the union's own type decides before what it holds is compared, except that `ignoreOrder: true` matches the elements of two unions that hold collections, as it does for any collection with a rule. A hand-written union (a class or struct marked `[Union]`, with a `Value` property) is read the same way. So is a union in a project that targets a runtime older than .NET 11 and declares `UnionAttribute` and `IUnion` itself, or gets them from a package such as Polyfill. Under trimming and NativeAOT, those two kinds [need generated code](equivalentTo.md#unions).
+
 ### Options and other wrappers
 
 A type that wraps another value, such as F#'s `option` or a `Result<T>` of your own, is compared with its own `Equals`, and that usually asks the wrapped value's `Equals`. `HashSet<T>`, `List<T>` and the other .NET collections compare by reference there, so two options holding equal collections aren't equal. `ShouldBeEquivalentTo` compares what they hold:
@@ -482,6 +497,24 @@ Strings and numbers are compared as the runtime compares them: .NET 9 and later 
 A JSON value is a single value everywhere, so it equals only another JSON value: a `JsonArray` never equals a `List<JsonNode?>`, and a `JsonObject` never equals a `Dictionary<string, JsonNode?>`, regardless of static type, overload, or `ignoreOrder`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. To compare a `JsonArray`'s elements with a list, convert it explicitly (`jsonArray.ToList().ShouldBe(listOfNodes)`), or compare against a `JsonArray`.
 
 A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 9 or later of the package. Version 8 can compare a `JsonNode`, but not two `JsonElement`s. Where the version in use can't compare two values, and no rule covers them, the assertion throws a `NotSupportedException`.
+
+#### System.Xml
+
+`XmlNode` (and so `XmlDocument`, `XmlElement`, `XmlAttribute` and the rest) needs no rule. `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them by the XML they write, their `OuterXml`, wherever they sit, and a failure message shows it:
+
+```
+actual
+    should be
+<user>Bob</user>
+    but was
+<user>Alice</user>
+```
+
+The comparison is strict: the order of attributes counts, and so do comments, namespace prefixes, the XML declaration, and `<a />` against `<a></a>`. Whitespace that only lays out elements doesn't, unless the document was loaded with `PreserveWhitespace` or `xml:space="preserve"` applies to it. To compare XML in another way, [register a rule](../configuration.md#useequality) for `XmlNode`, which replaces this one.
+
+A node is a single value, so it equals only another node of the same kind: an `XmlElement` never equals a list of its child nodes, nor the `XmlDocument` it is the root of. Two `XmlEntity`s or `XmlNotation`s, which a document type declares, write no XML of their own, so comparing them without a rule throws a `NotSupportedException`.
+
+LINQ to XML's `XElement` and `XDocument` are compared by reference in `ShouldBe`, unless you register `XNode.DeepEquals`.
 
 ## Enumerables of Numerics
 

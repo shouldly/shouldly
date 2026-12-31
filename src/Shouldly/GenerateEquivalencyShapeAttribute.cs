@@ -9,6 +9,10 @@ namespace Shouldly;
 /// needs one when nothing says ahead of time that a value of it will turn up: a <c>Circle</c> held as a <c>Shape</c>,
 /// or a value passed through a helper as an <c>object</c>. Put it on the type, or name the type on the assembly:
 /// <code>[assembly: GenerateEquivalencyShape(typeof(Circle))]</code>
+/// <para>
+/// In a trimmed or NativeAOT app, so does a C# 15 union that doesn't implement .NET 11's <c>IUnion</c>, for any
+/// assertion to read it.
+/// </para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
 public sealed class GenerateEquivalencyShapeAttribute : Attribute

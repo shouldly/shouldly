@@ -22,6 +22,16 @@ public class ShapeWriterTests
             """);
 
     [Fact]
+    public void WritesHowToReadAUnion() =>
+        Write(new ShapeModel.Union("", "Pet", new TypeReference.Named("global::Pet"),
+            new MemberModel.Read("Value", new TypeReference.Named("global::Pet"), new TypeReference.Named("global::System.Object")))).ShouldBeCode(
+            """
+            // Pet
+            Registry.AddUnion(typeof(global::Pet),
+                new Member("Value", typeof(global::System.Object), static o => ((global::Pet)o).Value));
+            """);
+
+    [Fact]
     public void WritesAComplexTypeAndItsMembers() =>
         Write(new ShapeModel.Complex("", "Order", Order, ShapeTraits.None,
         [

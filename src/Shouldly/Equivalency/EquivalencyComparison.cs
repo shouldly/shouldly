@@ -201,6 +201,23 @@ internal sealed class EquivalencyComparison
         if (ReferenceEquals(actual, expected) && actual is not ValueType)
             return;
 
+        // The declared type is the union's, which says nothing of what it holds.
+        var actualIsUnion = Unions.TryGetContents(actual, out var actualContents);
+        var expectedIsUnion = Unions.TryGetContents(expected, out var expectedContents);
+        if (actualIsUnion || expectedIsUnion)
+        {
+            // A union that is a class can hold itself.
+            if (!HasSufficientStack())
+                throw new NestedTooDeeplyException(path, expected.GetType());
+
+            CompareNodes(
+                actualIsUnion ? actualContents : actual,
+                expectedIsUnion ? expectedContents : expected,
+                new(actualIsUnion ? null : declared.Actual, expectedIsUnion ? null : declared.Expected, declared.ByAValue),
+                path);
+            return;
+        }
+
         // The expected value's own type decides how the node is compared and which members are selected, so a
         // member or element declared as a base type or an interface is compared by all that the value has.
         if (!TryGetShape(expected, declared.Expected, path, out var shape))
@@ -389,8 +406,11 @@ internal sealed class EquivalencyComparison
     {
         null => null,
         List<object?> items => items.ConvertAll(item => item is List<object?> ? item.GetType() : SafeToWrite(item)),
-        _ => _shapes.GetShape(value.GetType())?.Kind == EquivalencyNodeKind.Leaf ? value : value.GetType()
+        _ => LeafOrType(Unions.Unwrap(value))
     };
+
+    private object? LeafOrType(object? value) =>
+        value is null || _shapes.GetShape(value.GetType())?.Kind == EquivalencyNodeKind.Leaf ? value : value.GetType();
 
     /// <summary>Ends a comparison that is running out of stack.</summary>
     private sealed class NestedTooDeeplyException(EquivalencyPath path, Type type) : Exception

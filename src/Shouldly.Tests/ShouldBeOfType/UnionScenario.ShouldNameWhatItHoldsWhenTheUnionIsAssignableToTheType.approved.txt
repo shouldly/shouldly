@@ -1,0 +1,8 @@
+pet
+    should be of type
+System.Object
+    but was
+Shouldly.Tests.TestHelpers.Dog
+
+Additional Info:
+    Some additional context

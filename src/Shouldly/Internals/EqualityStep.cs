@@ -36,7 +36,8 @@ readonly struct EqualityStep
 
     /// <summary>
     /// The step that compares two values that are neither null nor the same instance, in the order Shouldly takes
-    /// them: an equality rule, then JSON, a string, a number, a collection, a tuple, and last the type's own equality.
+    /// them: an equality rule, then JSON, a union, a string, a number, a collection, a tuple, and last the type's own
+    /// equality.
     /// </summary>
     public static EqualityStep For(object expected, object actual) =>
         // A registered equality rule decides before anything else, so a value it covers is never walked.
@@ -52,17 +53,21 @@ readonly struct EqualityStep
             : null;
 
     /// <summary>
-    /// Whether only one of the two is a string, or only one is a <c>System.Text.Json</c> value. Each is a single
-    /// value, though it can be enumerated, so it is never walked against a collection of another kind: a string isn't
-    /// a <c>char[]</c> or an empty dictionary, and an empty <c>JsonArray</c> and an empty <c>JsonObject</c>, which
-    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees.
+    /// Whether only one of the two is a string, only one is a <c>System.Text.Json</c> value, or only one is an
+    /// <c>XmlNode</c>. Each is a single value, though it can be enumerated, so it is never walked against a collection
+    /// of another kind: a string isn't a <c>char[]</c> or an empty dictionary, an empty <c>JsonArray</c> and an empty
+    /// <c>JsonObject</c>, which differ, don't both equal an empty list, and an XML element isn't the list of its child
+    /// nodes. <c>ShouldBeEquivalentTo</c> agrees.
     /// </summary>
     public static bool AreDifferentKindsOfValue(object expected, object actual)
     {
         if (expected is string != actual is string)
             return true;
 
-        return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
+        expected = CapturedSequence.Original(expected);
+        actual = CapturedSequence.Original(actual);
+        return JsonValues.IsJson(expected) != JsonValues.IsJson(actual) ||
+               XmlValues.IsXml(expected) != XmlValues.IsXml(actual);
     }
 
     /// <summary>
@@ -70,6 +75,9 @@ readonly struct EqualityStep
     /// </summary>
     public static EqualityStep Structural(object expected, object actual)
     {
+        if (Unions.IsUnion(expected) || Unions.IsUnion(actual))
+            return new(EqualityStepKind.Union);
+
         if (AreDifferentKindsOfValue(expected, actual))
             return new(EqualityStepKind.OwnEquality);
 
@@ -161,6 +169,9 @@ enum EqualityStepKind
 
     /// <summary>Two System.Text.Json values, compared as JSON.</summary>
     Json,
+
+    /// <summary>At least one is a union, compared by what it holds.</summary>
+    Union,
 
     /// <summary>Two strings, compared ordinally.</summary>
     String,

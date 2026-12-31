@@ -117,6 +117,12 @@ internal static class ShapeWriter
         if (shape is ShapeModel.Leaf)
             yield break;
 
+        if (shape is ShapeModel.Union union)
+        {
+            yield return Member(union.Value, types);
+            yield break;
+        }
+
         yield return Traits(shape.Traits);
         switch (shape)
         {
