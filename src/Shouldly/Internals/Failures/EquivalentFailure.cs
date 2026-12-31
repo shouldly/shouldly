@@ -146,7 +146,8 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
 
         if (expectedEx is not null && actualEx is not null)
         {
-            return expectedEx == actualEx
+            // Different messages can read the same once they are escaped.
+            return expectedEx == actualEx && difference.ExpectedException!.Message == difference.ActualException!.Message
                 ? $"""
                        Reading member threw on both actual and expected
                    {expectedEx}

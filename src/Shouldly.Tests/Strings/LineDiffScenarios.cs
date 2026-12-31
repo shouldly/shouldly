@@ -334,6 +334,8 @@ public class LineDiffScenarios
     [Theory]
     [InlineData("\t", "\\t", "␉")]
     [InlineData("\u001b", "\\u001B", "␛")]
+    [InlineData("\u0085", "\\u0085", "<U+0085>")]
+    [InlineData("\u00A0", "\\u00A0", "<U+00A0>")]
     public void AnEscapedCharacterAndLiteralEscapeTextLookDifferent(string character, string literal, string shown)
     {
         var diff = GetDiffLines($"a{literal}b\nz", $"a{character}b\nz");

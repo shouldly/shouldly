@@ -94,8 +94,18 @@ public class ControlCharacterEscapeScenario
         message.ShouldNotContain("\u001b");
     }
 
-    private class ThrowingMember
+    [Fact]
+    public void MembersThatThrowDifferentMessagesAreNotShownAsOneException()
     {
-        public int Value => throw new InvalidOperationException("\u001b[4P");
+        var message = Should.Throw<ShouldAssertException>(() =>
+            new ThrowingMember("\a").ShouldBeEquivalentTo(new ThrowingMember(@"\a"))).Message;
+
+        message.ShouldContain("Reading member threw on expected");
+        message.ShouldContain("and on actual");
+    }
+
+    private class ThrowingMember(string message = "\u001b[4P")
+    {
+        public int Value => throw new InvalidOperationException(message);
     }
 }

@@ -390,10 +390,17 @@ static class StringHelpers
         text.Replace("\r", '\r'.ToSafeString(FallbackEscapeStyle));
 
     // The style for text that looks the same as an escaped character in the C# style.
-    internal static EscapeStyle FallbackEscapeStyle =>
+    private static EscapeStyle FallbackEscapeStyle =>
         ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures;
 
-    internal static string EscapeCharacters(this string text, EscapeStyle? escapeStyleOverride = null)
+    // Some characters, such as U+00A0, have no control picture and would get the C# escape again.
+    private static string ToFallbackString(char c)
+    {
+        var shown = c.ToSafeString(FallbackEscapeStyle);
+        return shown[0] == '\\' ? c.ToSafeString(EscapeStyle.Descriptive) : shown;
+    }
+
+    internal static string EscapeCharacters(this string text, bool useFallback = false)
     {
         if (!text.Any(c => c.NeedsEscaping()))
             return text;
@@ -402,7 +409,7 @@ static class StringHelpers
         foreach (var c in text)
         {
             if (c.NeedsEscaping())
-                sb.Append(c.ToSafeString(escapeStyleOverride));
+                sb.Append(useFallback ? ToFallbackString(c) : c.ToSafeString());
             else
                 sb.Append(c);
         }

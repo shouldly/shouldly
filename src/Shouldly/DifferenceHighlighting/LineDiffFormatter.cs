@@ -241,7 +241,7 @@ class LineDiffFormatter
             for (var i = 0; i < lines.Length; i++)
             {
                 if (collisions.Contains(DisplayLine(lines[i])))
-                    lines[i] = lines[i].EscapeCharacters(StringHelpers.FallbackEscapeStyle);
+                    lines[i] = lines[i].EscapeCharacters(useFallback: true);
             }
         }
     }
