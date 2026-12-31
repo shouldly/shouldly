@@ -146,6 +146,14 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
 
         if (expectedEx is not null && actualEx is not null)
         {
+            // Different messages can read the same once they are escaped and their line endings are made alike.
+            if (difference.ExpectedException!.Message != difference.ActualException!.Message &&
+                expectedEx.NormalizeLineEndings() == actualEx.NormalizeLineEndings())
+            {
+                expectedEx = FormatException(difference.ExpectedException, useFallback: true);
+                actualEx = FormatException(difference.ActualException, useFallback: true);
+            }
+
             return expectedEx == actualEx
                 ? $"""
                        Reading member threw on both actual and expected
@@ -177,12 +185,12 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
                 """;
     }
 
-    private static string FormatException(Exception exception)
+    private static string FormatException(Exception exception, bool useFallback = false)
     {
         var typeName = TypeDisplayName.Full(exception.GetType());
         return string.IsNullOrEmpty(exception.Message)
             ? typeName
-            : $"{typeName}: {exception.Message}";
+            : $"{typeName}: {exception.Message.EscapeControlCharactersInExceptionMessage(useFallback)}";
     }
 
     // Each note says why ShouldBe would call the values equal and how to have ShouldBeEquivalentTo agree. The rule is

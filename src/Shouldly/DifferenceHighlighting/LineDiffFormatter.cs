@@ -77,7 +77,7 @@ class LineDiffFormatter
             var shownActual = ShortenChangedLines(
                 actualLines, hunk.ActualStart, visibleActual, expectedLines, hunk.ExpectedStart, removedCount);
 
-            DistinguishCarriageReturns(shownExpected, shownActual);
+            DistinguishEscapedCharacters(shownExpected, shownActual);
 
             // Only place character markers when both lines will be visible.
             var charDiffPos = removedCount == 1 && addedCount == 1 && visibleExpected == 1 && visibleActual == 1
@@ -220,35 +220,37 @@ class LineDiffFormatter
         return minLen;
     }
 
-    // A real carriage return and the two characters "\r" can look identical.
+    // A real tab and the two characters "\t" look identical once the tab is escaped.
     // Only change the lines that collide, after shortening and before placing markers.
-    private void DistinguishCarriageReturns(string[] expected, string[] actual)
+    private void DistinguishEscapedCharacters(string[] expected, string[] actual)
     {
-        if (ShouldlyConfiguration.EscapeStyle != EscapeStyle.CStyle ||
-            (!expected.Any(line => line.Contains(@"\r")) && !actual.Any(line => line.Contains(@"\r"))))
-            return;
-
-        var collisions = new HashSet<string>(expected.Select(DisplayLine), _lineComparer);
-        collisions.IntersectWith(actual.Select(DisplayLine));
+        // The same line on both sides is no collision, so a moved line keeps its usual escapes.
+        var collisions = new HashSet<string>(
+            expected.Concat(actual)
+                .Distinct(_lineComparer)
+                .GroupBy(DisplayLine, _lineComparer)
+                .Where(lines => lines.Count() > 1)
+                .Select(lines => lines.Key),
+            _lineComparer);
         if (collisions.Count == 0)
             return;
 
-        ShowReturns(expected);
-        ShowReturns(actual);
+        ShowEscapedCharacters(expected);
+        ShowEscapedCharacters(actual);
 
-        void ShowReturns(string[] lines)
+        void ShowEscapedCharacters(string[] lines)
         {
             for (var i = 0; i < lines.Length; i++)
             {
-                if (lines[i].Contains('\r') && collisions.Contains(DisplayLine(lines[i])))
-                    lines[i] = lines[i].WithVisibleCarriageReturns();
+                if (collisions.Contains(DisplayLine(lines[i])))
+                    lines[i] = lines[i].EscapeCharacters(useFallback: true);
             }
         }
     }
 
-    // A carriage return is invisible at the end of a line, and would break the line anywhere else.
-    private static string DisplayLine(string line) =>
-        line.Replace("\r", '\r'.ToSafeString());
+    // Escapes the same characters that the marker column counts at their escaped width,
+    // so the markers stay in line with the text.
+    private static string DisplayLine(string line) => line.EscapeCharacters();
 
     private int FindFirstCharDifference(string a, string b)
     {

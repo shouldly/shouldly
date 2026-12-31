@@ -70,7 +70,7 @@ sealed class ThrowFailure(bool extensionForm = false, bool exactly = false, [Cal
             $"""
 
                  with message
-             "{exceptionMessage}"
+             "{exceptionMessage.EscapeControlCharactersInExceptionMessage()}"
              """
             : string.Empty;
 

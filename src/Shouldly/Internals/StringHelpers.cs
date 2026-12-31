@@ -387,26 +387,68 @@ static class StringHelpers
 
     // Use the same fallback as the character diff when "\r" is also literal text.
     internal static string WithVisibleCarriageReturns(this string text) =>
-        text.Replace("\r", '\r'.ToSafeString(ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii
-            ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures));
+        text.Replace("\r", '\r'.ToSafeString(FallbackEscapeStyle));
+
+    // The style for text that looks the same as an escaped character in the C# style.
+    private static EscapeStyle FallbackEscapeStyle =>
+        ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures;
+
+    // Shows a character differently from how the current style shows it.
+    private static string ToFallbackString(char c)
+    {
+        if (c.ToSafeString()[0] != '\\')
+            return c.ToSafeString(EscapeStyle.CStyle);
+
+        // Some characters, such as U+00A0, have no control picture and would get the C# escape again.
+        var shown = c.ToSafeString(FallbackEscapeStyle);
+        return shown[0] == '\\' ? c.ToSafeString(EscapeStyle.Descriptive) : shown;
+    }
+
+    internal static string EscapeCharacters(this string text, bool useFallback = false)
+    {
+        if (!text.Any(c => c.NeedsEscaping()))
+            return text;
+
+        var sb = new StringBuilder(text.Length + 8);
+        foreach (var c in text)
+        {
+            if (c.NeedsEscaping())
+                sb.Append(useFallback ? ToFallbackString(c) : c.ToSafeString());
+            else
+                sb.Append(c);
+        }
+
+        return sb.ToString();
+    }
 
     // Failure messages print strings on the "should be" / "but was" lines. A raw control
     // character there can recolour the terminal or move its cursor, so those characters
     // are shown with the same escapes as the difference display. A line feed is kept as a
     // line break, so that multi-line text stays readable.
-    private static string QuoteAndEscapeControlCharacters(string value)
+    private static string QuoteAndEscapeControlCharacters(string value) =>
+        "\"" + EscapeControlCharacters(value, keepCarriageReturnInLineBreaks: false) + "\"";
+
+    // The message of an exception is rarely compared with anything, so a CRLF in it is only a line break. When two
+    // different messages would read the same, useFallback shows every control character, that one included, another way.
+    internal static string? EscapeControlCharactersInExceptionMessage(this string? message, bool useFallback = false) =>
+        message == null ? null : EscapeControlCharacters(message, keepCarriageReturnInLineBreaks: !useFallback, useFallback);
+
+    private static string EscapeControlCharacters(
+        string value, bool keepCarriageReturnInLineBreaks, bool useFallback = false)
     {
-        var sb = new StringBuilder(value.Length + 2);
-        sb.Append('"');
-        foreach (var c in value)
+        var sb = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
         {
-            if (char.IsControl(c) && c != '\n')
-                sb.Append(c.ToSafeString());
+            var c = value[i];
+            var isLineBreak = c == '\n'
+                || (keepCarriageReturnInLineBreaks && c == '\r' && i + 1 < value.Length && value[i + 1] == '\n');
+
+            if (char.IsControl(c) && !isLineBreak)
+                sb.Append(useFallback ? ToFallbackString(c) : c.ToSafeString());
             else
                 sb.Append(c);
         }
 
-        sb.Append('"');
         return sb.ToString();
     }
 
