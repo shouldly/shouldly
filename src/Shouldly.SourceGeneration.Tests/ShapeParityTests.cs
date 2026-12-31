@@ -4,11 +4,16 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Net;
+using System.Numerics;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Xml;
+using Microsoft.CodeAnalysis;
 using Shouldly.Equivalency;
+using Shouldly.SourceGeneration.Reading;
 using Shouldly.Tests.ShouldBeEquivalentTo;
 
 // Named and placed as .NET's own groupings are.
@@ -56,7 +61,8 @@ namespace Shouldly.SourceGeneration.Tests
             [
                 1, 1.5m, "a", 'a', DayOfWeek.Friday, Guid.Empty, DateTime.MinValue, DateOnly.MinValue, TimeSpan.Zero, new Uri("https://a.b"),
                 new Version(1, 2), typeof(int), new Action(() => { }), JsonNode.Parse("[1]")!, new object(), new StringBuilder(), Stream.Null, new XmlDocument(),
-                new IPEndPoint(IPAddress.Loopback, 80), new DnsEndPoint("example.test", 80),
+                DateTimeOffset.MinValue, TimeOnly.MinValue, BigInteger.One, Half.One, Int128.One, UInt128.One, new Index(1), new Range(1, 2),
+                CultureInfo.InvariantCulture, IPAddress.Loopback, new IPEndPoint(IPAddress.Loopback, 80), new DnsEndPoint("example.test", 80),
                 new long[1], new long[1, 1], new long[1][], new Queue<long>(), new Stack<long>(), new LinkedList<long>(), new ArrayList(),
                 new HashSet<long>(), new SortedSet<long>(), new Dictionary<long, long>(), new SortedDictionary<long, long>(), new SortedList<long, long>(),
                 new OrderedDictionary<long, long>(), new Hashtable(), new SortedList(), new OrderedDictionary(), new ConcurrentDictionary<long, long>(),
@@ -64,7 +70,7 @@ namespace Shouldly.SourceGeneration.Tests
                 ImmutableArray<long>.Empty, ImmutableList<long>.Empty, ImmutableHashSet<long>.Empty, ImmutableSortedSet<long>.Empty,
                 ImmutableDictionary<long, long>.Empty, ImmutableSortedDictionary<long, long>.Empty,
                 new[] { 1L }.ToFrozenSet(), new Dictionary<long, long> { [1] = 1 }.ToFrozenDictionary(), new Dictionary<long, long>().Keys,
-                new Memory<long>(), new ReadOnlyMemory<long>(), new BitArray(1), new NameValueCollection(), new System.Net.WebHeaderCollection(),
+                new Memory<long>(), new ReadOnlyMemory<long>(), new BitArray(1), new NameValueCollection(), new WebHeaderCollection(),
                 System.Web.HttpUtility.ParseQueryString(""), new StringDictionary(), new DictionaryEntry(),
                 Enumerable.Range(1, 3).Where(i => i > 1), Enumerable.Range(1, 3).Select(i => (long)i), Iterate(), CollectionExpression()
             ];
@@ -88,19 +94,25 @@ namespace Shouldly.SourceGeneration.Tests
             static IEnumerable<long> CollectionExpression() => [1, 2];
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void ComparesEndPointsDeclaredAsTheirBaseType(bool dns)
+        // The generator writes no shape for a type it takes to be built in, so Shouldly has to take it to be too.
+        [Fact]
+        public void TheGeneratorAndShouldlyAgreeOnWhichTypesAreBuiltIn()
         {
-            var actual = new { Address = Address(dns, 80) };
-            actual.ShouldBeEquivalentTo(new { Address = Address(dns, 80) });
-            Should.Throw<ShouldAssertException>(() =>
-                actual.ShouldBeEquivalentTo(new { Address = Address(dns, 81) }));
+            var compilation = TestCompilation.Compile("");
+            var types = compilation.References
+                .Select(compilation.GetAssemblyOrModuleSymbol)
+                .OfType<IAssemblySymbol>()
+                .Where(assembly => assembly.Name.StartsWith("System.", StringComparison.Ordinal))
+                .SelectMany(assembly => Assembly.Load(assembly.Name).GetExportedTypes()
+                    .Select(type => (Type: type, Symbol: assembly.GetTypeByMetadataName(type.FullName!))))
+                .Where(pair => pair.Symbol is not null)
+                .ToList();
+            types.Count.ShouldBeGreaterThan(1000);
 
-            static EndPoint Address(bool useDns, int port) => useDns
-                ? new DnsEndPoint("example.test", port)
-                : new IPEndPoint(IPAddress.Loopback, port);
+            types
+                .Where(pair => TypeTraits.IsBuiltInLeaf(pair.Symbol!) != FrameworkTypes.IsBuiltInLeaf(pair.Type))
+                .Select(pair => pair.Type.FullName)
+                .ShouldBeEmpty();
         }
 
         [Fact]
