@@ -25,9 +25,9 @@ internal sealed class EquivalencyComparison
     private readonly EquivalencyOptions _options;
     private readonly List<EquivalencyDifference> _differences = [];
 
-    // The types, in the order first met, of values that differed member by member though their type's own equality
-    // calls them equal (see ConsultOwnEquality), each with the index of the first of those differences. A failure
-    // names each once, if it shows that difference.
+    // The types of values that differed member by member though their type's own equality calls them equal (see
+    // ConsultOwnEquality): one for each value, with the index of the first of its differences. A failure names each type
+    // once, if it shows that difference of any of its values.
     private readonly List<(Type Type, int FirstDifference)> _equalByOwnEquality = [];
 
     // Pairs already compared. Made when first needed, as a trial that fails never does.
@@ -130,6 +130,7 @@ internal sealed class EquivalencyComparison
         var equalByOwnEquality = comparison._equalByOwnEquality
             .Where(note => note.FirstDifference < shown.Count)
             .Select(note => note.Type)
+            .Distinct()
             .ToList();
 
         throw Fail.ShouldBeEquivalentTo.With(shown, comparison._differences.Count, equalByOwnEquality)
@@ -363,6 +364,7 @@ internal sealed class EquivalencyComparison
         var dropped = _differences.Count - limit;
         if (dropped > 0)
             _differences.RemoveRange(limit, dropped);
+        _equalByOwnEquality.RemoveAll(note => note.FirstDifference >= limit);
 
         _differences.Add(new(
             EquivalencyDifferenceKind.NestedTooDeeply,
@@ -580,7 +582,10 @@ internal sealed class EquivalencyComparison
             if (_differences.Count == beforeItem)
                 continue;
 
-            if (_differences.Count == beforeItem + 1 && _differences[beforeItem].IsBetweenPlainValues)
+            if (_differences.Count == beforeItem + 1 &&
+                _differences[beforeItem].IsBetweenPlainValues &&
+                EquivalencyDifference.IsPlainOrNull(actualList[i]) &&
+                EquivalencyDifference.IsPlainOrNull(expectedList[i]))
                 differingItems?.Add(i);
             else
                 differingItems = null;
@@ -593,13 +598,21 @@ internal sealed class EquivalencyComparison
     /// <summary>
     /// Reports the differing items of two sequences of plain values as one difference, which shows both sequences and
     /// marks the items, when there are more than a message shows. Listing them would leave most out, at several lines
-    /// each. They are still listed when none of them is among the items a message shows of a sequence.
+    /// each. They are still listed when none of them is among the items a message shows of a sequence, or when the two
+    /// sides of one that is read the same: only a listed item says how they differ.
     /// </summary>
     private void FoldItems(List<object?> actual, List<object?> expected, List<int> differingItems, EquivalencyPath path, int before)
     {
         if (differingItems.Count <= ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages ||
             differingItems[0] >= ShouldlyConfiguration.MaxEnumerableItemsInMessages)
             return;
+
+        // Each differing item is one difference, in the same order.
+        for (var i = 0; i < differingItems.Count && differingItems[i] < ShouldlyConfiguration.MaxEnumerableItemsInMessages; i++)
+        {
+            if (_differences[before + i].Detail is not null)
+                return;
+        }
 
         _differences.RemoveRange(before, _differences.Count - before);
         _differences.Add(new(EquivalencyDifferenceKind.ItemsMismatch, path, expected, actual, differingItems: differingItems));
@@ -1018,8 +1031,9 @@ internal sealed class EquivalencyComparison
 
         if (equal)
         {
-            if (!_equalByOwnEquality.Exists(note => note.Type == shape.Type))
-                _equalByOwnEquality.Add((shape.Type, before.Differences));
+            // Noted for each of the type's values, as which of them the failure shows isn't known yet. A value inside
+            // another of its type is noted first, and its differences can be left out when the outer one's are shown.
+            _equalByOwnEquality.Add((shape.Type, before.Differences));
         }
         else if (differingMembers.Count > 1 && !shape.IsRecord && !HasUncomparableMember(before) && ReadsAsAValue(actual, expected))
         {

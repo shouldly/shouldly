@@ -104,8 +104,9 @@ internal sealed class EquivalencyDifference
             : null;
 
     /// <summary>
-    /// Whether this is only that one plain value isn't another: a number, a date or the like, whose text is short and
-    /// is never the same for two that differ, so that the two say everything there is to say.
+    /// Whether this is only that one plain value isn't another: a number, a date or the like, whose text is short. The
+    /// two say everything there is to say, unless they read the same, as <see cref="Detail"/> then explains: .NET
+    /// Framework writes a double to 15 digits.
     /// </summary>
     public bool IsBetweenPlainValues =>
         Kind == EquivalencyDifferenceKind.ValueMismatch &&
@@ -114,7 +115,8 @@ internal sealed class EquivalencyDifference
         IsPlainOrNull(Expected) &&
         IsPlainOrNull(Actual);
 
-    private static bool IsPlainOrNull(object? value) =>
+    /// <summary>Whether a value is null or a plain one, as <see cref="IsBetweenPlainValues"/> means it.</summary>
+    public static bool IsPlainOrNull(object? value) =>
         value is null or bool or char or Enum or Guid or DateTime or DateTimeOffset or TimeSpan
 #if NET8_0_OR_GREATER
             or DateOnly or TimeOnly

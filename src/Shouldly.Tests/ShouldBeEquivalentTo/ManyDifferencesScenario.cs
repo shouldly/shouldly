@@ -103,6 +103,36 @@ public class ManyDifferencesScenario
             .ShouldContain("found 20 differences");
     }
 
+    // Shown whole, the objects would say neither which member differs nor how.
+    [Fact]
+    public void ShouldListObjectsThatDifferByOneNumber()
+    {
+        var message = MessageOf(() => Twenty(() => new Count(0)).ShouldBeEquivalentTo(Twenty(() => new Count(1))));
+        message.ShouldContain("found 20 differences");
+        message.ShouldContain("Value [System.Int32]");
+
+        MessageOf(() => Twenty(() => new[] { 0 }).ShouldBeEquivalentTo(Twenty(() => new[] { 1 })))
+            .ShouldContain("found 20 differences");
+
+        static T[] Twenty<T>(Func<T> create) => Enumerable.Range(0, 20).Select(_ => create()).ToArray();
+    }
+
+    // .NET Framework writes a double to 15 digits, so there the two read the same, and only a listed item says why.
+    [Fact]
+    public void ShouldTellApartNumbersThatDifferInTheLastDigit()
+    {
+        var message = MessageOf(() =>
+            Enumerable.Repeat(1d, 20).ToArray().ShouldBeEquivalentTo(Enumerable.Repeat(1.0000000000000002d, 20).ToArray()));
+
+#if NETFRAMEWORK
+        message.ShouldContain("found 20 differences");
+        message.ShouldContain("their exact numeric values differ");
+#else
+        message.ShouldContain("1.0000000000000002d, 1.0000000000000002d");
+        message.ShouldEndWith("*1d*, *1d*]");
+#endif
+    }
+
     [Fact]
     public void ShouldMarkNullsAndNaN()
     {
@@ -146,6 +176,19 @@ public class ManyDifferencesScenario
         MessageOf(() => actual.ShouldBeEquivalentTo(expected)).ShouldContain("Tag's own equality");
     }
 
+    // The outer tag's version is shown, and the inner tag's left out.
+    [Fact]
+    public void ShouldKeepANoteOnATypeOfWhichItShowsOneValueOfTwo()
+    {
+        using var _ = MaxEquivalencyDifferencesScope.Of(1);
+        var actual = new Tag("a", 1, new Tag("b", 1));
+        var expected = new Tag("a", 2, new Tag("b", 2));
+
+        var message = MessageOf(() => actual.ShouldBeEquivalentTo(expected));
+        message.ShouldNotContain("Inner");
+        message.ShouldContain("Tag's own equality");
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -168,6 +211,11 @@ public class ManyDifferencesScenario
 
     private record Reading(string Name, int[] Values);
 
+    private class Count(int value)
+    {
+        public int Value { get; } = value;
+    }
+
     private record Family(Person[] Members, Tag Tag);
 
     private class Broken
@@ -176,11 +224,13 @@ public class ManyDifferencesScenario
     }
 
     // Equal by its name alone.
-    private sealed class Tag(string name, int version) : IEquatable<Tag>
+    private sealed class Tag(string name, int version, Tag? inner = null) : IEquatable<Tag>
     {
         public string Name { get; } = name;
 
         public int Version { get; } = version;
+
+        public Tag? Inner { get; } = inner;
 
         public bool Equals(Tag? other) => other?.Name == Name;
 
