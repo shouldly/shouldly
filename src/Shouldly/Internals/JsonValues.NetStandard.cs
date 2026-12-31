@@ -132,13 +132,7 @@ static class JsonValues
                 return HasValue(expected) == HasValue(actual);
 
             if (_sameNodes is null)
-            {
-                // Going on without it would compare their members, which say little of the JSON.
-                throw new NotSupportedException(
-                    $"Shouldly compares System.Text.Json values by {NodeName}.DeepEquals, and can't find it in {_element.Assembly.FullName}. " +
-                    "Reference version 8 or later of the System.Text.Json package, or register how to compare them before any test runs, " +
-                    "with ShouldlyConfiguration.UseEquality.");
-            }
+                throw CannotCompare(NodeName);
 
             return (IsElement(expected), IsElement(actual)) switch
             {
@@ -203,47 +197,16 @@ static class JsonValues
                    nodeItems.Zip(elementItems, SameNodeAndElement).All(same => same);
         }
 
-        // JsonElement.DeepEquals came with version 9. In version 8 this walks objects and arrays as it does, and a string
-        // or a number is compared as a node.
-        private bool SameElement(object expected, object actual)
-        {
-            if (_sameElements is not null)
-                return (bool)Invoke(_sameElements, null, [expected, actual])!;
+        private bool SameElement(object expected, object actual) =>
+            _sameElements is not null
+                ? (bool)Invoke(_sameElements, null, [expected, actual])!
+                : throw CannotCompare(ElementName);
 
-            var kind = KindOfElement(expected);
-            if (kind != KindOfElement(actual))
-                return false;
-
-            switch (kind)
-            {
-                case "Object":
-                    // Properties are matched by name, in any order. Those that share a name are matched in the order they come in.
-                    var actualProperties = PropertiesOf(actual);
-                    var expectedProperties = PropertiesOf(expected);
-                    return expectedProperties.Count == actualProperties.Count &&
-                           expectedProperties.All(named => SameItems(named, actualProperties[named.Key]));
-
-                case "Array":
-                    return SameItems(ItemsOf(expected, "EnumerateArray"), ItemsOf(actual, "EnumerateArray"));
-
-                case "String" or "Number":
-                    return SameNodes(_toNode.Value(expected), _toNode.Value(actual));
-
-                default:
-                    // true, false and null are each the only value of their kind.
-                    return true;
-            }
-        }
-
-        private bool SameItems(IEnumerable<object> expected, IEnumerable<object> actual)
-        {
-            RuntimeHelpers.EnsureSufficientExecutionStack();
-
-            var expectedItems = expected.ToList();
-            var actualItems = actual.ToList();
-            return expectedItems.Count == actualItems.Count &&
-                   expectedItems.Zip(actualItems, SameElement).All(same => same);
-        }
+        // Going on without the method would compare the values' members, which say little of the JSON.
+        private NotSupportedException CannotCompare(string typeName) =>
+            new($"Shouldly compares System.Text.Json values by {typeName}.DeepEquals, and can't find it in {_element.Assembly.FullName}. " +
+                "Reference version 9 or later of the System.Text.Json package, or register how to compare them before any test runs, " +
+                "with ShouldlyConfiguration.UseEquality.");
 
         private ILookup<string, object> PropertiesOf(object element) =>
             ItemsOf(element, "EnumerateObject").ToLookup(

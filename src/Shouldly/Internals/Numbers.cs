@@ -9,7 +9,7 @@ static class Numbers
 {
     /// <summary>
     /// Whether <paramref name="value"/> is a number: a value of one of .NET's built-in numeric types (<c>Half</c>,
-    /// <c>nint</c>, <c>nuint</c>, <c>Int128</c> and <c>UInt128</c> included on .NET 10+), and not a <c>char</c>, an
+    /// <c>nint</c>, <c>nuint</c>, <c>Int128</c> and <c>UInt128</c> included on .NET 8+), and not a <c>char</c>, an
     /// enum or a <c>BigInteger</c>.
     /// </summary>
     public static bool IsNumber([NotNullWhen(true)] object? value)

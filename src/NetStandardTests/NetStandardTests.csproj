@@ -16,8 +16,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" />
     <PackageReference Include="GitHubActionsTestLogger" PrivateAssets="all" />
-    <!-- Shouldly's netstandard2.0 build, which .NET Framework, .NET 8 and .NET 9 projects get. NuGet would never give it
-         to this one, but it is the way to test that build on every platform. -->
+    <!-- Shouldly's netstandard2.0 build, which .NET Framework projects get. NuGet would never give it to this one, but it is the way to test that build on every platform. -->
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" SetTargetFramework="TargetFramework=netstandard2.0" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>
