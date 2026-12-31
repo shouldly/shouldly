@@ -6,7 +6,7 @@ namespace Shouldly;
 
 static class StringHelpers
 {
-    // The collections whose items are being formatted, outermost first, on this thread.
+    // The collections and unions whose contents are being formatted, outermost first, on this thread.
     [ThreadStatic]
     private static List<object>? _collectionsBeingFormatted;
 
@@ -28,6 +28,9 @@ static class StringHelpers
     {
         if (NullEquivalence.IsNull(value))
             return "null";
+
+        if (Unions.TryGetContents(value, out var contents))
+            return FormatUnion(value, contents);
 
         if (value is string text)
             return QuoteAndEscapeControlCharacters(text);
@@ -108,6 +111,9 @@ static class StringHelpers
     /// <param name="equality">How the assertion compared them, or null when that isn't known.</param>
     internal static string? ToStringAsCompared(this object? value, object? other, Equality? equality)
     {
+        value = Unions.Unwrap(value);
+        other = Unions.Unwrap(other);
+
         if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
             return value.ToStringAwesomely();
 
@@ -118,6 +124,27 @@ static class StringHelpers
         return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
             ? FormatSequence(value, items)
             : value.ToStringAwesomely();
+    }
+
+    private static string? FormatUnion(object value, object? contents)
+    {
+        // A union that is a class can hold itself.
+        var original = CapturedSequence.Original(value);
+        if (original is ValueType)
+            return contents.ToStringAwesomely();
+
+        if (IsBeingFormatted(original))
+            return EnumerableTruncationMarker;
+
+        (_collectionsBeingFormatted ??= []).Add(original);
+        try
+        {
+            return contents.ToStringAwesomely();
+        }
+        finally
+        {
+            _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
+        }
     }
 
     private static string FormatSequence(object value, IEnumerable items)

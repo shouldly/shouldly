@@ -18,6 +18,7 @@ A comparison strategy is selected per node in the object graph:
 | --- | --- |
 | Leaf values: primitives, enums, `string` (ordinal), `Guid`, `DateTime`/`DateTimeOffset`/`TimeSpan`, `Uri`, `Type`, delegates, any other type that ships with .NET and defines its own equality (`CultureInfo`, `IPAddress`, `Encoding`, `Complex`, `Vector3`; tuples and `Memory<T>` excepted, which are compared by their items), `System.Text.Json`'s `JsonNode`, `JsonElement` and `JsonDocument` ([compared as JSON](shouldBe.md#systemtextjson)), `XmlNode` ([compared by its XML](shouldBe.md#systemxml)), and a type with no public members that defines its own equality (`IEquatable<T>` or an `Equals` override, such as NodaTime's `Instant`) | Compared with `Equals` on the expected value, with [exact cross-numeric equality](../upgrade/4to5.md#numbers-of-different-types-are-compared-exactly) (`int 1` ≡ `long 1` ≡ `double 1.0`, but `decimal 0.1` ≢ `double 0.1`); `float`/`double` honour [`DefaultFloatingPointTolerance`](../configuration.md#defaultfloatingpointtolerance) |
 | Two values of a type with an equality rule, [given in the options](#deciding-equality-for-one-comparison) or [registered](shouldBe.md#equality-rules-in-shouldbeequivalentto) | Compared by the rule, as one value, whatever the type is |
+| C# 15 unions | Compared by what they hold, [as in `ShouldBe`](shouldBe.md#union-types). An empty union is null |
 | Dictionaries (`IDictionary`, `IDictionary<,>`, `IReadOnlyDictionary<,>`, immutable variants) and [`NameValueCollection`](../enumerable/shouldBe.md#namevaluecollection) | Matched **by key**, recursing into values |
 | Sets (`ISet<>`, `IReadOnlySet<>`, immutable variants) | Order-insensitive |
 | Other collections | Order-sensitive, element-by-element, recursing; container type ignored (array ≡ `List<T>`); multidimensional arrays compared by rank and dimensions. Order-insensitive against a dictionary or set, [as in `ShouldBe`](../enumerable/shouldBe.md#dictionaries-and-sets): a `HashSet<T>` has no order to compare with a list's, while a sorted or ordered collection is compared in order |
@@ -222,6 +223,18 @@ Most of .NET's own collections and common values, such as a `List<T>`, a LINQ qu
 - a dictionary that isn't an `IDictionary`, such as an `ExpandoObject` or a regular expression's `GroupCollection`.
 
 A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
+
+### Unions
+
+A C# 15 union gets a shape for each type it can hold. On .NET 11, that is all a `union` needs.
+
+Trimming removes what Shouldly reads two other kinds of union by: a hand-written one that doesn't implement .NET's `IUnion`, and any union compiled for .NET 10 or earlier. The generated code reads those too, for every assertion and not only `ShouldBeEquivalentTo`. When no `ShouldBeEquivalentTo` call mentions the union, name it:
+
+```csharp
+[assembly: GenerateEquivalencyShape(typeof(Pet))]
+```
+
+Without that, an assertion on such a union throws a `NotSupportedException` that says so.
 
 ### When reflection is used
 

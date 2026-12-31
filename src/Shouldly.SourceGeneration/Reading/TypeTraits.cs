@@ -129,6 +129,42 @@ internal static class TypeTraits
          Implements(type, "System.Collections.Generic.IReadOnlyList`1"));
 
     /// <summary>
+    /// The property that says what a C# 15 union holds, or null for any other type. Keep in step with Shouldly's Unions.
+    /// </summary>
+    public static IPropertySymbol? FindValueOfUnion(INamedTypeSymbol type)
+    {
+        // The symbol of a union declaration doesn't have the attribute, and a hand-written union needn't have the interface.
+        var union = FindInterface(type, "System.Runtime.CompilerServices.IUnion");
+        if (type.TypeKind == TypeKind.Interface || union is null && !HasAttribute(type, "System.Runtime.CompilerServices.UnionAttribute"))
+            return null;
+
+        return (MemberProviderOf(type) is { } provider ? WithInherited(provider).Select(ValueOf).FirstOrDefault(value => value is not null) : null) ??
+               BasesOf(type).Select(ValueOf).FirstOrDefault(value => value is not null) ??
+               ValueOf(union);
+
+        static IPropertySymbol? ValueOf(ITypeSymbol? provider) =>
+            provider?.GetMembers("Value").OfType<IPropertySymbol>().FirstOrDefault(property =>
+                property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, Parameters.Length: 0, GetMethod: not null, Type.SpecialType: SpecialType.System_Object });
+    }
+
+    /// <summary>
+    /// The types a union can hold: those its constructors take, or the <c>Create</c> methods of a nested <c>IUnionMembers</c>.
+    /// </summary>
+    public static IEnumerable<ITypeSymbol> CaseTypesOf(INamedTypeSymbol type) =>
+        (MemberProviderOf(type) is { } provider
+            ? WithInherited(provider).SelectMany(source => source.GetMembers("Create")).OfType<IMethodSymbol>().Where(method => method.IsStatic)
+            : type.InstanceConstructors)
+        .Where(method => method is { DeclaredAccessibility: Accessibility.Public, Parameters: [{ RefKind: RefKind.None or RefKind.In }] })
+        .Select(method => method.Parameters[0].Type);
+
+    private static IEnumerable<INamedTypeSymbol> WithInherited(INamedTypeSymbol @interface) =>
+        @interface.AllInterfaces.Prepend(@interface);
+
+    private static INamedTypeSymbol? MemberProviderOf(INamedTypeSymbol type) =>
+        type.AllInterfaces.FirstOrDefault(candidate =>
+            candidate.Name == "IUnionMembers" && SymbolEqualityComparer.Default.Equals(candidate.ContainingType, type));
+
+    /// <summary>
     /// The public fields and readable properties of a type, in the order reflection gives them: fields first, and
     /// within each the most derived type's first. Of two with one name, the most derived.
     /// </summary>

@@ -45,6 +45,9 @@ class EqualityComparer<T> : IEqualityComparer<T>
         // its items, each by its rules (#1429).
         if (Tuples.ComparesItemByItem(t)) return false;
 
+        // A union is compared by what it holds, not by its own Equals.
+        if (Unions.IsUnionType(t)) return false;
+
         // Need a typed Equals to dispatch through without boxing.
         return typeof(IEquatable<T>).IsAssignableFrom(t);
     }
@@ -77,6 +80,9 @@ class EqualityComparer<T> : IEqualityComparer<T>
             case EqualityStepKind.Rule:
             case EqualityStepKind.Json:
                 return step.Verdict;
+
+            case EqualityStepKind.Union:
+                return ItemComparer.Equals(Unions.Unwrap(x), Unions.Unwrap(y));
 
             case EqualityStepKind.String:
                 return string.Equals((string)(object)x, (string)(object)y);

@@ -89,6 +89,15 @@ abstract class Equality
     private protected bool ComparesEntriesOf(object value, object other) =>
         Elements is { ComparesByOwnRules: true } && NameValueEntries.TryReadBoth(value, other, out _, out _);
 
+    /// <summary>
+    /// Whether either value is a union that this compares as what it holds. A comparer, tolerance or case option for the
+    /// elements of a sequence compares the items that the union itself enumerates.
+    /// </summary>
+    public bool ComparesWhatUnionsHold(object actual, object expected) =>
+        !UsesCustomComparer &&
+        Elements is null or { ComparesByOwnRules: true } &&
+        (Unions.IsUnion(actual) || Unions.IsUnion(expected));
+
     /// <summary>Whether it is Shouldly's own rules, with no comparer, tolerance or case option.</summary>
     private protected abstract bool ComparesByOwnRules { get; }
 
@@ -351,6 +360,9 @@ abstract class Equality
             bool anyOrder;
             if (ignoreOrder)
             {
+                if (ReferenceEquals(elements, Equality<T>.Default) && (Unions.IsUnion(actual) || Unions.IsUnion(expected)))
+                    return HoldEqualItems(expected, actual);
+
                 if (EqualityStep.AreDifferentKindsOfValue(expected, actual))
                     return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 
@@ -394,6 +406,19 @@ abstract class Equality
                 anyOrder
                     ? UnorderedCollection.MatchOneForOne(actualItems, expectedItems, (a, e) => equality.Equal(a, e))
                     : MatchInOrder(actualItems, expectedItems, (a, e) => equality.Equal(a, e));
+        }
+
+        private static bool HoldEqualItems(object expected, object actual)
+        {
+            if (!Unions.TryGetHeldSequences(actual, expected, out var heldActual, out var heldExpected))
+                return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
+
+            using var actualItems = Capture(heldActual, heldExpected);
+            using var expectedItems = ReferenceEquals(heldActual, heldExpected) ? actualItems : Capture(heldExpected, heldActual);
+            return OfSequences(Equality<object?>.Default, ignoreOrder: true).Equal(actualItems, expectedItems);
+
+            static CapturedSequence.LazyCapture<object?> Capture(object value, object other) =>
+                new(EqualityStep.ItemsOf(value, other)!.Cast<object?>(), value);
         }
 
         public int GetHashCode(IEnumerable<T> obj) =>

@@ -67,6 +67,21 @@ A `Tuple` never equals a `ValueTuple`. To write the expected value as a tuple li
 
 Records, anonymous types and structs are compared with their own `Equals`, so a record's collection member is compared by reference. Use `ShouldBeEquivalentTo` to compare them member by member.
 
+### Union types
+
+A C# 15 union is compared as what it holds, the same way a pattern match on it reads it. A union equals the value it holds, and two unions are equal when what they hold is equal. What a union holds is compared by the rules above, so numbers compare across types and collections element by element. A failure message shows what the union holds, and an empty union shows as `null`:
+
+```cs
+public union Pet(Cat, Dog);
+
+Pet pet = new Dog("Rex");
+pet.ShouldBe(new Dog("Rex"));           // passes
+((object)pet).ShouldBe(new Dog("Rex")); // passes: the union equals what it holds
+pet.ShouldBe(new Dog("Fido"));          // fails: should be Dog { Name = Fido } but was Dog { Name = Rex }
+```
+
+An [equality rule](../configuration.md#useequality) for the union's own type decides before what it holds is compared, except that `ignoreOrder: true` matches the elements of two unions that hold collections, as it does for any collection with a rule. A hand-written union (a class or struct marked `[Union]`, with a `Value` property) is read the same way. So is a union in a project that targets a runtime older than .NET 11 and declares `UnionAttribute` and `IUnion` itself, or gets them from a package such as Polyfill. Under trimming and NativeAOT, those two kinds [need generated code](equivalentTo.md#unions).
+
 ### Options and other wrappers
 
 A type that wraps another value, such as F#'s `option` or a `Result<T>` of your own, is compared with its own `Equals`, and that usually asks the wrapped value's `Equals`. `HashSet<T>`, `List<T>` and the other .NET collections compare by reference there, so two options holding equal collections aren't equal. `ShouldBeEquivalentTo` compares what they hold:

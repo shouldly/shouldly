@@ -33,6 +33,10 @@ internal static class ModuleInitializer
         ShouldlyConfiguration.UseEquality<CaseInsensitiveLeaf>((expected, actual) =>
             string.Equals(expected.Text, actual.Text, StringComparison.OrdinalIgnoreCase));
 
+        // A rule for a union's own type.
+        ShouldlyConfiguration.UseEquality<Label>((expected, actual) =>
+            string.Equals(expected.Value?.ToString(), actual.Value?.ToString(), StringComparison.OrdinalIgnoreCase));
+
         // Arm the global trip-wire so that any assertion that falls back to stack-trace parsing
         // (instead of using the [CallerArgumentExpression]-supplied value) throws. Individual call
         // sites that legitimately need stack-walking (e.g. dynamic dispatch) opt out via
