@@ -414,7 +414,7 @@ abstract class Equality
                 return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 
             using var actualItems = Capture(heldActual, heldExpected);
-            using var expectedItems = Capture(heldExpected, heldActual);
+            using var expectedItems = ReferenceEquals(heldActual, heldExpected) ? actualItems : Capture(heldExpected, heldActual);
             return OfSequences(Equality<object?>.Default, ignoreOrder: true).Equal(actualItems, expectedItems);
 
             static CapturedSequence.LazyCapture<object?> Capture(object value, object other) =>

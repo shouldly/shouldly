@@ -111,6 +111,13 @@ public class UnionScenarios
     }
 
     [Fact]
+    public void ShouldReadASequenceThatTwoUnionsHoldOnceWhenIgnoringOrder()
+    {
+        var items = new SinglePass<int>(1, 2);
+        new Tagged(items, 1).ShouldBe(new Tagged(items, 2), ignoreOrder: true);
+    }
+
+    [Fact]
     public void ShouldShowWhatAUnionHoldsWhenIgnoringOrder()
     {
         var tagged = new Tagged("a", 1);

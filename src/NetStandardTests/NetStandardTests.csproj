@@ -10,6 +10,7 @@
     <Compile Include="..\Shouldly.Tests\ShouldBeEquivalentTo\JsonScenario.cs" LinkBase="Shared" />
     <Compile Include="..\Shouldly.Tests\Should*\UnionScenario*.cs" LinkBase="Shared" />
     <Compile Include="..\Shouldly.Tests\TestHelpers\UnionTypes.cs" LinkBase="Shared" />
+    <Compile Include="..\Shouldly.Tests\TestHelpers\SinglePass.cs" LinkBase="Shared" />
     <Compile Include="..\Shouldly.Tests\Strings\Verify.cs" LinkBase="Shared" />
     <Using Include="Shouldly" />
     <Using Include="Shouldly.Tests.Strings" />
