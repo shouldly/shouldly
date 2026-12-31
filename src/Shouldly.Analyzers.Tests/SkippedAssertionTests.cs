@@ -114,11 +114,42 @@ public class SkippedAssertionTests
     public Task FixGivesTheValueANameThatIsNotTaken(string statement, string expected) =>
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 2);
 
+    // Nothing in the setter mentions its parameter.
+    [Fact]
+    public Task FixGivesTheValueANameThatIsNotAnImplicitParameters()
+    {
+        return Verify.FixCode<SkippedAssertionCodeFix>(
+            Code("{|SHLDLY1001:Find()?.Length.ShouldBe|}(1);"),
+            Code("if (Find() is { } value2)\n                value2.Length.ShouldBe(1);"),
+            codeActionIndex: 2);
+
+        static string Code(string statement) =>
+            $$"""
+            using Shouldly;
+
+            public class Tests
+            {
+                private static string? Find() => null;
+
+                public string Name
+                {
+                    set
+                    {
+                        {{statement}}
+                    }
+                }
+            }
+            """;
+    }
+
     [Theory]
     [InlineData("InnerException", "innerException")]
     [InlineData("URLPath", "urlPath")]
     [InlineData("ID", "id")]
-    [InlineData("Default", "value")]
+    [InlineData("Default", "defaultValue")]
+    [InlineData("Await", "awaitValue")]
+    [InlineData("When", "whenValue")]
+    [InlineData("Value", "value")]
     [InlineData("_Hidden", "hidden")]
     public Task FixNamesTheVariableAfterTheProperty(string property, string variable)
     {
@@ -135,8 +166,9 @@ public class SkippedAssertionTests
             {
                 private string? {{property}} { get; }
 
-                public void Test()
+                public async System.Threading.Tasks.Task Test()
                 {
+                    await System.Threading.Tasks.Task.Yield();
                     {{statement}}
                 }
             }

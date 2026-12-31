@@ -295,7 +295,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         else if (language >= LanguageVersion.CSharp8)
         {
             var tested = accesses.Count == 1 ? last.Expression : accesses[0].ReplaceNode(last, last.Expression.WithoutTrailingTrivia());
-            var name = NewNameFor(last.Expression, statement, namesByMember);
+            var name = NewNameFor(last.Expression, statement, model, namesByMember);
             condition = IsValueNamed(tested.WithoutTrivia(), name);
             value = SyntaxFactory.IdentifierName(name);
         }
@@ -342,7 +342,11 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     /// <c>value</c> for a call. It is one that nothing in the member uses, as the variable of an <c>if</c> is in scope
     /// after it too, and is added to the names of the member.
     /// </summary>
-    private static string NewNameFor(ExpressionSyntax value, StatementSyntax statement, Dictionary<SyntaxNode, HashSet<string>> namesByMember)
+    private static string NewNameFor(
+        ExpressionSyntax value,
+        StatementSyntax statement,
+        SemanticModel model,
+        Dictionary<SyntaxNode, HashSet<string>> namesByMember)
     {
         var member = statement.Ancestors().FirstOrDefault(node => node is MemberDeclarationSyntax and not GlobalStatementSyntax or CompilationUnitSyntax) ?? statement;
         if (!namesByMember.TryGetValue(member, out var names))
@@ -351,6 +355,9 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             namesByMember.Add(member, names);
         }
 
+        // Some of these may not be mentioned, such as the parameter of a setter.
+        names.UnionWith(model.LookupSymbols(statement.SpanStart).Where(symbol => symbol is ILocalSymbol or IParameterSymbol).Select(symbol => symbol.Name));
+
         var name = CamelCase(value switch
         {
             SimpleNameSyntax simple => simple.Identifier.ValueText,
@@ -358,8 +365,10 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
             _ => ""
         });
-        if (!SyntaxFacts.IsValidIdentifier(name) || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None)
+        if (!SyntaxFacts.IsValidIdentifier(name))
             name = "value";
+        else if (SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None)
+            name += "Value";
 
         var unique = name;
         for (var number = 2; !names.Add(unique); number++)
