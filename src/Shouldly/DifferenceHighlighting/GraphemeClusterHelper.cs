@@ -89,7 +89,8 @@ static class GraphemeClusterHelper
         // Merge ZWJ sequences: current + ZWJ + next emoji
         if (next.Length == 1 && next[0] == '\u200D') // ZWJ
             return true;
-        if (current.Length > 0 && current[current.Length - 1] == '\u200D')
+        // An escaped character is shown as text of its own, so it never joins the emoji before it.
+        if (current.Length > 0 && current[current.Length - 1] == '\u200D' && !next[0].NeedsEscaping())
             return true;
 
         return false;

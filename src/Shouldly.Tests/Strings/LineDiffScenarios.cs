@@ -316,6 +316,22 @@ public class LineDiffScenarios
     }
 
     [Theory]
+    [InlineData("\U0001F600\a")]
+    [InlineData("\U0001F600\u200D\a")]
+    [InlineData("\U0001F600\u200D\t")]
+    public void MarkersCountAnEscapedCharacterAfterAnEmoji(string prefix)
+    {
+        var message = Should.Throw<ShouldAssertException>(() => $"first\n{prefix}new".ShouldBe($"first\n{prefix}old")).Message;
+        var lines = message.Split('\n').Select(line => line.TrimEnd()).ToArray();
+        var expectedLine = Array.FindIndex(lines, line => line.TrimStart().StartsWith("Expected: ", StringComparison.Ordinal));
+
+        // The emoji is two columns wide, and the escaped character is two more.
+        var column = "Expected: ".Length + 4;
+        lines[expectedLine - 1].Length.ShouldBe(column + 1);
+        lines[expectedLine + 2].Length.ShouldBe(column + 1);
+    }
+
+    [Theory]
     [InlineData("\t", "\\t", "␉")]
     [InlineData("\u001b", "\\u001B", "␛")]
     public void AnEscapedCharacterAndLiteralEscapeTextLookDifferent(string character, string literal, string shown)
