@@ -113,12 +113,11 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
            )
             return EquivalencyNodeKind.Set;
 
-        // Before the sequence check: an opaque type can enumerate, as XmlNode enumerates its child nodes.
-        if (FrameworkTypes.IsOpaque(type))
-            return EquivalencyNodeKind.Opaque;
-
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
             return EquivalencyNodeKind.Sequence;
+
+        if (FrameworkTypes.IsOpaque(type))
+            return EquivalencyNodeKind.Opaque;
 
         if (definesEquality)
         {

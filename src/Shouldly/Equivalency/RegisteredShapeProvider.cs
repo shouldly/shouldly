@@ -100,14 +100,12 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
         if (type == typeof(DictionaryEntry))
             return new RegisteredTypeShape(type, EquivalencyNodeKind.Complex, EquivalencyShapeTraits.None, EntryMembers);
 
-        // Before the sequence check: an opaque type can enumerate, as XmlNode enumerates its child nodes.
-        if (FrameworkTypes.IsOpaque(type))
-            return new RegisteredTypeShape(type, EquivalencyNodeKind.Opaque, EquivalencyShapeTraits.None);
-
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
             return IsNoMoreThanItsItems(type) ? CreateCollectionShape(type) : null;
 
-        return null;
+        return FrameworkTypes.IsOpaque(type)
+            ? new RegisteredTypeShape(type, EquivalencyNodeKind.Opaque, EquivalencyShapeTraits.None)
+            : null;
     }
 
     // A type of .NET's own that derives from one of its values inherits that value's equality.

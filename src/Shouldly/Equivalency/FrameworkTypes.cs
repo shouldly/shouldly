@@ -18,6 +18,10 @@ internal static class FrameworkTypes
         if (Internals.JsonValues.IsJsonType(type))
             return true;
 
+        // XML is compared as XML, whole. Its items, the child nodes, say nothing of its name or value.
+        if (Internals.XmlValues.IsXmlType(type))
+            return true;
+
         // User-defined delegate types live in the user's assembly (not System.*), so ShipsWithDotNet doesn't cover them.
         // Walking Target and Method is never what the user wants.
         if (typeof(Delegate).IsAssignableFrom(type))
@@ -44,12 +48,10 @@ internal static class FrameworkTypes
             || typeof(CriticalHandle).IsAssignableFrom(type))
             return true;
 
-        // Matched by base-type name so Shouldly doesn't pull in System.Net.Http or System.Xml when the caller
-        // doesn't use them. An XmlNode enumerates its child nodes, so walking two of them compares only their shape,
-        // never a name or a value.
+        // Matched by base-type name so Shouldly doesn't pull in System.Net.Http when the caller doesn't use it.
         for (var current = type; current != null; current = current.BaseType)
         {
-            if (current.FullName is "System.Net.Http.HttpContent" or "System.Xml.XmlNode")
+            if (current.FullName == "System.Net.Http.HttpContent")
                 return true;
         }
 

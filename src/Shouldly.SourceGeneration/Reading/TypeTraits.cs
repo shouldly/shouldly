@@ -28,8 +28,7 @@ internal static class TypeTraits
         "System.IO.Stream",
         "System.Runtime.InteropServices.SafeHandle",
         "System.Runtime.InteropServices.CriticalHandle",
-        "System.Net.Http.HttpContent",
-        "System.Xml.XmlNode"
+        "System.Net.Http.HttpContent"
     ];
 
     private static readonly HashSet<string> KnownSets =
@@ -57,7 +56,8 @@ internal static class TypeTraits
             or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64
             or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_IntPtr or SpecialType.System_UIntPtr ||
         BasesOf(type).Any(current => current.MetadataFullName() is "System.Delegate" or "System.Reflection.MemberInfo"
-            or "System.Text.Json.JsonElement" or "System.Text.Json.JsonDocument" or "System.Text.Json.Nodes.JsonNode");
+            or "System.Text.Json.JsonElement" or "System.Text.Json.JsonDocument" or "System.Text.Json.Nodes.JsonNode"
+            or "System.Xml.XmlNode");
 
     public static NodeKind KindOf(ITypeSymbol type, bool definesEquality)
     {
@@ -74,12 +74,11 @@ internal static class TypeTraits
             Implements(type, "System.Collections.Generic.IReadOnlySet`1"))
             return NodeKind.Set;
 
-        // Before the sequence check: an opaque type can enumerate, as XmlNode enumerates its child nodes.
-        if (BasesOf(type).Any(current => OpaqueTypes.Contains(current.MetadataFullName())))
-            return NodeKind.Opaque;
-
         if (IsEnumerable(type) || IsMemoryOrSequence(type))
             return NodeKind.Sequence;
+
+        if (BasesOf(type).Any(current => OpaqueTypes.Contains(current.MetadataFullName())))
+            return NodeKind.Opaque;
 
         if (definesEquality && (ShipsWithDotNet(type) || !MembersOf(type).Any()))
             return NodeKind.Leaf;

@@ -70,7 +70,8 @@ static class EqualityRules
     /// <paramref name="ruleType"/> to the type it was registered for, and returns <c>true</c> (see
     /// <see cref="EqualityRuleSet.TryDecide"/> for which rule applies). When none does, two JSON values are judged as
     /// JSON (see <see cref="JsonValues"/>), as if by a rule, and <paramref name="ruleType"/> is null. Two of Newtonsoft.Json's
-    /// tokens are judged as if a rule had been registered for them (see <see cref="NewtonsoftJson"/>).
+    /// tokens are judged as if a rule had been registered for them (see <see cref="NewtonsoftJson"/>), and so are two of
+    /// .NET's XML nodes (see <see cref="XmlValues"/>).
     /// </summary>
     public static bool TryDecide(object expected, object actual, out Type? ruleType, out bool result)
     {
@@ -80,8 +81,11 @@ static class EqualityRules
         if (s_rules.TryDecide(expected, actual, out ruleType, out result))
             return true;
 
-        // What Shouldly knows without being told: System.Text.Json's values are compared as JSON.
+        // What Shouldly knows without being told: System.Text.Json's values are compared as JSON, and XML nodes as XML.
         if (JsonValues.TryEquals(expected, actual, out result))
+            return true;
+
+        if (XmlValues.TryEquals(expected, actual, out ruleType, out result))
             return true;
 
         return NewtonsoftJson.TryEquals(expected, actual, out ruleType, out result);

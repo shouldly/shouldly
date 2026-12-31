@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Xml;
 using Microsoft.Win32.SafeHandles;
 
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
@@ -142,34 +141,6 @@ public class OpaqueFrameworkTypeScenario
         ex.Message.ShouldContain("Cannot compare members of");
         ex.Message.ShouldContain("System.Text.StringBuilder");
         ex.Message.ShouldNotContain("they differ at");
-    }
-
-    [Fact]
-    public void ShouldFailWhenComparingDistinctXmlNodesOfTheSameShape()
-    {
-        static XmlDocument Xml(string xml)
-        {
-            var document = new XmlDocument();
-            document.LoadXml(xml);
-            return document;
-        }
-
-        var ex = Should.Throw<ShouldAssertException>(() =>
-            Xml("<r>a</r>").ShouldBeEquivalentTo(Xml("<z>b</z>")));
-        ex.Message.ShouldContain("Cannot compare members of");
-        ex.Message.ShouldContain("System.Xml.XmlDocument");
-
-        Should.Throw<ShouldAssertException>(() =>
-            Xml("<r>a</r>").ShouldBe(Xml("<z>b</z>")));
-
-        var same = Xml("<r>a</r>");
-        same.ShouldBeEquivalentTo(same);
-
-        var options = new EquivalencyOptions()
-            .UseEquality<XmlNode>((expected, actual) => expected.OuterXml == actual.OuterXml);
-        Xml("<r>a</r>").ShouldBeEquivalentTo(Xml("<r>a</r>"), options);
-        Should.Throw<ShouldAssertException>(() =>
-            Xml("<r>a</r>").ShouldBeEquivalentTo(Xml("<z>b</z>"), options));
     }
 
     private static void AssertOpaque(object actual, object expected, string expectedTypeName)
