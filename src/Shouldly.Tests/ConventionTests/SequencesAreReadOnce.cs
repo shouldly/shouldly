@@ -29,7 +29,7 @@ public class SequencesAreReadOnce
 
         var onSinglePass = Should.Throw<ShouldAssertException>(() => c.Fails(new Sequences(singlePass: true))).Message;
 
-        onSinglePass.ShouldBe(c.SinglePassMessage ?? onArrays);
+        onSinglePass.ShouldBe(c.SinglePassMessage ?? onArrays, StringCompareShould.IgnoreLineEndings);
     }
 
     [Fact]

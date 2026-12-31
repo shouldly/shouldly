@@ -385,6 +385,11 @@ static class StringHelpers
     internal static bool NeedsEscaping(this char c) =>
         char.IsControl(c) || (char.IsWhiteSpace(c) && c != ' ');
 
+    // Use the same fallback as the character diff when "\r" is also literal text.
+    internal static string WithVisibleCarriageReturns(this string text) =>
+        text.Replace("\r", '\r'.ToSafeString(ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii
+            ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures));
+
     // Failure messages print strings on the "should be" / "but was" lines. A raw control
     // character there can recolour the terminal or move its cursor, so those characters
     // are shown with the same escapes as the difference display. A line feed is kept as a
@@ -405,8 +410,17 @@ static class StringHelpers
         return sb.ToString();
     }
 
+    [return: NotNullIfNotNull(nameof(s))]
     internal static string? NormalizeLineEndings(this string? s) =>
         s == null ? null : Regex.Replace(s, @"\r\n?", "\n");
+
+    /// <summary>
+    /// Ends every line of a failure message in <see cref="Environment.NewLine"/>, which test runners split messages
+    /// on. A message is put together from parts that may each use another line ending: raw string literals have that
+    /// of the source file they were compiled from, and text from the caller has its own.
+    /// </summary>
+    internal static string UsePlatformLineEndings(this string message) =>
+        message.NormalizeLineEndings().Replace("\n", Environment.NewLine);
 
     /// <summary>
     /// Formats a sequence as <c>[a, b, ...]</c> like <see cref="ToStringAwesomely(object?)"/>, but

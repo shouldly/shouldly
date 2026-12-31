@@ -55,6 +55,20 @@ public class ShouldMatchApprovedScenarios
     }
 
     [Fact]
+    public void UnixApprovalCommandPreservesCarriageReturnsInFileNames()
+    {
+        if (IsWindows())
+            return;
+
+        var message = new ShouldMatchApprovedException("two\r\nlines", "a\rb.received", "a\rb.approved", false).Message;
+
+        Verify.ShouldEndEveryLineAlike(message);
+        message.Split('\n')[1].ShouldBe("""
+            cp "a$(printf '\r')b.received" "a$(printf '\r')b.approved"
+            """);
+    }
+
+    [Fact]
     public void BigStringShouldTrim()
     {
         var str = $"Foo{new string('*', 10000)}";

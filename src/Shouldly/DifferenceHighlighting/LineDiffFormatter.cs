@@ -77,6 +77,8 @@ class LineDiffFormatter
             var shownActual = ShortenChangedLines(
                 actualLines, hunk.ActualStart, visibleActual, expectedLines, hunk.ExpectedStart, removedCount);
 
+            DistinguishCarriageReturns(shownExpected, shownActual);
+
             // Only place character markers when both lines will be visible.
             var charDiffPos = removedCount == 1 && addedCount == 1 && visibleExpected == 1 && visibleActual == 1
                 ? FindFirstCharDifference(shownExpected[0], shownActual[0])
@@ -218,13 +220,35 @@ class LineDiffFormatter
         return minLen;
     }
 
-    private static string DisplayLine(string line)
+    // A real carriage return and the two characters "\r" can look identical.
+    // Only change the lines that collide, after shortening and before placing markers.
+    private void DistinguishCarriageReturns(string[] expected, string[] actual)
     {
-        // Show trailing \r explicitly since it's invisible
-        if (line.Length > 0 && line[line.Length - 1] == '\r')
-            return line[..^1] + '\r'.ToSafeString();
-        return line;
+        if (ShouldlyConfiguration.EscapeStyle != EscapeStyle.CStyle ||
+            (!expected.Any(line => line.Contains(@"\r")) && !actual.Any(line => line.Contains(@"\r"))))
+            return;
+
+        var collisions = new HashSet<string>(expected.Select(DisplayLine), _lineComparer);
+        collisions.IntersectWith(actual.Select(DisplayLine));
+        if (collisions.Count == 0)
+            return;
+
+        ShowReturns(expected);
+        ShowReturns(actual);
+
+        void ShowReturns(string[] lines)
+        {
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Contains('\r') && collisions.Contains(DisplayLine(lines[i])))
+                    lines[i] = lines[i].WithVisibleCarriageReturns();
+            }
+        }
     }
+
+    // A carriage return is invisible at the end of a line, and would break the line anywhere else.
+    private static string DisplayLine(string line) =>
+        line.Replace("\r", '\r'.ToSafeString());
 
     private int FindFirstCharDifference(string a, string b)
     {

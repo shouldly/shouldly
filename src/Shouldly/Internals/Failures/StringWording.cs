@@ -11,6 +11,12 @@ static class StringWording
     {
         var actualValue = Echo(strings.Actual);
         var expectedValue = Echo(strings.Expected);
+        if (actualValue == expectedValue && actualValue?.Contains(@"\r") == true &&
+            ShouldlyConfiguration.EscapeStyle == EscapeStyle.CStyle && strings.Actual != strings.Expected)
+        {
+            actualValue = Echo(strings.Actual, distinguishCarriageReturns: true);
+            expectedValue = Echo(strings.Expected, distinguishCarriageReturns: true);
+        }
 
         // With no source text to show, the rendered value stands in for it. Using the same echo means the
         // "but was" line below collapses to " not" instead of repeating it.
@@ -82,16 +88,16 @@ static class StringWording
     // Renders a value for the "should be X but was Y" lines, clipped to
     // ShouldlyConfiguration.MaxStringLengthInMessages. Truncation is always announced —
     // silently swallowing the tail leaves no clue that the printed value is partial.
-    private static string? Echo(string? value)
+    private static string? Echo(string? value, bool distinguishCarriageReturns = false)
     {
         var limit = ShouldlyConfiguration.MaxStringLengthInMessages;
 
+        var shown = value != null && value.Length > limit ? value[..limit] : value;
+        var echo = (distinguishCarriageReturns ? shown?.WithVisibleCarriageReturns() : shown).ToStringAwesomely();
         if (value == null || value.Length <= limit)
-        {
-            return value.ToStringAwesomely();
-        }
+            return echo;
 
-        return $"{value[..limit].ToStringAwesomely()} " +
+        return $"{echo} " +
                $"(truncated to {limit} of {value.Length} characters, see " +
                $"{nameof(ShouldlyConfiguration)}.{nameof(ShouldlyConfiguration.MaxStringLengthInMessages)})";
     }

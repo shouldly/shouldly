@@ -17,7 +17,7 @@ sealed class SameAsFailure([CallerMemberName] string name = "") : Failure(name, 
         var actualValue = sentence.ActualText;
         var actual = subject == actualValue
             ? " not"
-            : $"\r\n{actualValue}";
+            : $"\n{actualValue}";
 
         var message =
             $"""
