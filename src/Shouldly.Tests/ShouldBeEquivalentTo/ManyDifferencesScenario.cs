@@ -117,6 +117,18 @@ public class ManyDifferencesScenario
         static T[] Twenty<T>(Func<T> create) => Enumerable.Range(0, 20).Select(_ => create()).ToArray();
     }
 
+    // Shown whole, the sequence would write out the nested one too, however large.
+    [Fact]
+    public void ShouldListTheNumbersOfASequenceThatHoldsMoreThanPlainValues()
+    {
+        object?[] actual = [new[] { 7, 8 }, .. Enumerable.Repeat<object?>(0, 20)];
+        object?[] expected = [new[] { 7, 8 }, .. Enumerable.Repeat<object?>(1, 20)];
+
+        var message = MessageOf(() => actual.ShouldBeEquivalentTo(expected));
+        message.ShouldContain("found 20 differences");
+        message.ShouldNotContain("[7, 8]");
+    }
+
     // .NET Framework writes a double to 15 digits, so there the two read the same, and only a listed item says why.
     [Fact]
     public void ShouldTellApartNumbersThatDifferInTheLastDigit()

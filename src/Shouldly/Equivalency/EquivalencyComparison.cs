@@ -579,16 +579,14 @@ internal sealed class EquivalencyComparison
         {
             var beforeItem = _differences.Count;
             CompareNodes(actualList[i], expectedList[i], elementType, AppendElement(path, i));
-            if (_differences.Count == beforeItem)
-                continue;
 
-            if (_differences.Count == beforeItem + 1 &&
-                _differences[beforeItem].IsBetweenPlainValues &&
-                EquivalencyDifference.IsPlainOrNull(actualList[i]) &&
-                EquivalencyDifference.IsPlainOrNull(expectedList[i]))
-                differingItems?.Add(i);
-            else
+            // An item that isn't a plain value counts even when it is equal, as showing the sequences writes it out.
+            if (!EquivalencyDifference.IsPlainOrNull(actualList[i]) || !EquivalencyDifference.IsPlainOrNull(expectedList[i]))
                 differingItems = null;
+            else if (_differences.Count > beforeItem && !_differences[beforeItem].IsBetweenPlainValues)
+                differingItems = null;
+            else if (_differences.Count > beforeItem)
+                differingItems?.Add(i);
         }
 
         if (differingItems is not null)
