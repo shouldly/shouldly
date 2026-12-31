@@ -10,6 +10,13 @@ internal static class ModuleInitializer
     {
         ShouldlyConfiguration.DefaultTaskTimeout = LongWait;
 
+        // The approved files are shared, but each run writes, reads back and deletes received files of its own.
+        ShouldMatchConfiguration.ShouldMatchApprovedDefaults.WithFilenameGenerator((method, discriminator, type, extension) =>
+        {
+            var run = type == "received" ? $".{TestRun.Name}" : "";
+            return $"{method.SourceFileName}.{method.MethodName}{discriminator}{run}.{type}.{extension}";
+        });
+
         // Equality rules, registered before any test runs as a consumer would. Strange emulates JValue (an empty
         // enumerable of itself that overrides Equals); Node emulates JToken as a whole (an abstract base whose
         // subtypes compare by reference but have a static DeepEquals); CaseInsensitiveLeaf tests that the most
