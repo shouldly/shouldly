@@ -39,6 +39,8 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
         typeof(BigInteger),
         typeof(CultureInfo),
         typeof(IPAddress),
+        typeof(IPEndPoint),
+        typeof(DnsEndPoint),
 #if NET8_0_OR_GREATER
         typeof(DateOnly),
         typeof(TimeOnly),
