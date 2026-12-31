@@ -113,6 +113,13 @@ namespace Shouldly.SourceGeneration.Tests
                 .Where(pair => TypeTraits.IsBuiltInLeaf(pair.Symbol!) != FrameworkTypes.IsBuiltInLeaf(pair.Type))
                 .Select(pair => pair.Type.FullName)
                 .ShouldBeEmpty();
+
+            // The generator does write a shape for the other values that Shouldly knows, and it has to be a value's.
+            types
+                .Where(pair => RegisteredShapeProvider.Instance.GetShape(pair.Type)?.Kind == EquivalencyNodeKind.Leaf)
+                .Where(pair => TypeTraits.KindOf(pair.Symbol!, TypeTraits.DefinesEquality(pair.Symbol!, compilation)) != NodeKind.Leaf)
+                .Select(pair => pair.Type.FullName)
+                .ShouldBeEmpty();
         }
 
         [Fact]
