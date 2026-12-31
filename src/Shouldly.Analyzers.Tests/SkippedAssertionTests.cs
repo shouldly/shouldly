@@ -139,6 +139,12 @@ public class SkippedAssertionTests
             """;
     }
 
+    [Fact]
+    public Task FixReadsAFieldOnce() => Verify.FixCode<SkippedAssertionCodeFix>(
+        "using Shouldly;\n\npublic class Tests\n{\n    private string? _text = null;\n\n    public void Test()\n    {\n        {|SHLDLY1001:_text?.Length.ShouldBe|}(1);\n    }\n}\n",
+        "using Shouldly;\n\npublic class Tests\n{\n    private string? _text = null;\n\n    public void Test()\n    {\n        if (_text is { } text)\n            text.Length.ShouldBe(1);\n    }\n}\n",
+        codeActionIndex: 2);
+
     [Theory]
     [InlineData("InnerException", "innerException")]
     [InlineData("URLPath", "urlPath")]

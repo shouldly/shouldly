@@ -254,7 +254,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
     /// <summary>
     /// <c>a?.B?.C.ShouldBe(1);</c> to <c>if (a?.B is { } b) b.C.ShouldBe(1);</c>, and <c>a?.C.ShouldBe(1);</c> to
-    /// <c>if (a is not null) a.C.ShouldBe(1);</c> when <c>a</c> is a variable.
+    /// <c>if (a is not null) a.C.ShouldBe(1);</c> when <c>a</c> is a local variable or a parameter.
     /// </summary>
     private static StatementSyntax? AssertIfNotNull(
         List<ConditionalAccessExpressionSyntax> accesses,
@@ -272,7 +272,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         var language = ((CSharpCompilation)model.Compilation).LanguageVersion;
         var last = accesses[accesses.Count - 1];
         ExpressionSyntax condition, value;
-        if (accesses.Count == 1 && IsVariable(last.Expression, model, cancellationToken))
+        if (accesses.Count == 1 && IsLocalOrParameter(last.Expression, model, cancellationToken))
         {
             condition = IsNotNull(last.Expression.WithoutTrivia(), language);
             value = last.Expression.WithoutTrivia();
@@ -321,10 +321,10 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             SyntaxFactory.Token(default, kind, SyntaxFactory.TriviaList(SyntaxFactory.Space));
     }
 
-    // Safe to read twice, unlike a property or a call.
-    private static bool IsVariable(ExpressionSyntax value, SemanticModel model, CancellationToken cancellationToken) =>
+    // Safe to read twice, unlike a field, a property or a call.
+    private static bool IsLocalOrParameter(ExpressionSyntax value, SemanticModel model, CancellationToken cancellationToken) =>
         value is IdentifierNameSyntax &&
-        model.GetSymbolInfo(value, cancellationToken).Symbol is ILocalSymbol or IParameterSymbol or IFieldSymbol;
+        model.GetSymbolInfo(value, cancellationToken).Symbol is ILocalSymbol or IParameterSymbol;
 
     // Unique in the member, because the variable of an if is in scope after it too.
     private static string NewNameFor(

@@ -29,14 +29,14 @@ if (person is not null)
     person.Name.ShouldBe("Homer");
 ```
 
-When what you check isn't a variable, declare one in the `if`. The value is then read once, as it was before:
+When what you check isn't a local variable or a parameter, declare a variable in the `if`. The value is then read once, as it was before:
 
 ```csharp
 if (exception.InnerException is { } innerException)
     innerException.Message.ShouldBe("Not found");
 ```
 
-There is a code fix for each of these. The one for the `if` is offered when the assertion is a statement of its own, and needs C# 8 for anything but a variable.
+There is a code fix for each of these. The one for the `if` is offered when the assertion is a statement of its own, and needs C# 8 to declare a variable.
 
 If a collection can be missing or empty, use an empty one in place of null:
 
