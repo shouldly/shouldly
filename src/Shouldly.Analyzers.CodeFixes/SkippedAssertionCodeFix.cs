@@ -54,7 +54,9 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             CodeAction.Create(
                 title,
                 cancellationToken => FormatAsync(
-                    context.Document.WithSyntaxRoot(root.ReplaceNode(original, replacement.WithTriviaFrom(original))), cancellationToken),
+                    context.Document.WithSyntaxRoot(root.ReplaceNode(original, replacement.WithTriviaFrom(original))),
+                    LineEndingOf(root),
+                    cancellationToken),
                 equivalenceKey: title),
             context.Diagnostics);
     }
@@ -105,6 +107,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         if (assertionsByChain.Count == 0)
             return document;
 
+        var lineEnding = LineEndingOf(root);
+
         // Fix nested chains before their parents and process assertions in a shared chain from left to right.
         // Each step can change the following assertion's receiver, so bind it again before fixing it.
         var batches = assertionsByChain.SelectMany(pair =>
@@ -147,24 +151,27 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
                 document = document.WithSyntaxRoot(root.ReplaceNodes(replacements.Keys, (original, _) => replacements[original]));
         }
 
-        return await FormatAsync(document, cancellationToken).ConfigureAwait(false);
+        return await FormatAsync(document, lineEnding, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Formats each new <c>if</c>. Left to do it, Roslyn would write the line ending of the machine, or of an
     /// .editorconfig, which needn't be the one that the file has.
     /// </summary>
-    private static async Task<Document> FormatAsync(Document document, CancellationToken cancellationToken)
+    private static async Task<Document> FormatAsync(Document document, string lineEnding, CancellationToken cancellationToken)
     {
-        var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        var firstLine = text.Lines[0];
-        var lineEnding = text.ToString(TextSpan.FromBounds(firstLine.End, firstLine.EndIncludingLineBreak));
-
         OptionSet options = await document.GetOptionsAsync(cancellationToken).ConfigureAwait(false);
         if (lineEnding.Length > 0)
             options = options.WithChangedOption(FormattingOptions.NewLine, LanguageNames.CSharp, lineEnding);
 
         return await Formatter.FormatAsync(document, NewIf, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Of the file as it was: a fix can add a line break before the first one. Empty when there is only one line.
+    private static string LineEndingOf(SyntaxNode root)
+    {
+        var text = root.SyntaxTree.GetText();
+        return text.ToString(TextSpan.FromBounds(text.Lines[0].End, text.Lines[0].EndIncludingLineBreak));
     }
 
     /// <summary>

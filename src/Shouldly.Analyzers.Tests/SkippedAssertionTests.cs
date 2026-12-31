@@ -128,6 +128,13 @@ public class SkippedAssertionTests
         }
         """;
 
+    // The first line ending in the file is then after the one that the fix adds.
+    [Fact]
+    public Task FixKeepsTheLineEndingsOfAFileWithTheAssertionOnItsFirstLine() => Verify.FixCode<SkippedAssertionCodeFix>(
+        "using Shouldly; public class Tests { public void Test(string? text) { {|SHLDLY1001:text?.Length.ShouldBe|}(1); } }\n",
+        "using Shouldly; public class Tests { public void Test(string? text) {\n        if (text is not null)\n            text.Length.ShouldBe(1);\n    } }\n",
+        codeActionIndex: 2);
+
     [Fact]
     public Task IfCanHoldAVariableThatOnlyALambdaInItUses() => Verify.Fix<SkippedAssertionCodeFix>(
         """{|SHLDLY1001:person?.ShouldSatisfy|}([p => { p.Name.ShouldBeOfType<string>(); var name = p.Name; name.ShouldBe("a"); }]);""",
