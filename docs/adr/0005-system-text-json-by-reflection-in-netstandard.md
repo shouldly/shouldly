@@ -4,7 +4,7 @@ status: accepted
 
 # The netstandard2.0 build compares System.Text.Json by reflection
 
-The .NET build compares two `System.Text.Json` values as JSON. The `netstandard2.0` build, which .NET Framework, .NET 8 and .NET 9 projects get, doesn't reference the library, and compared them by their members. Those say little of the JSON, so `ShouldBeEquivalentTo` passed on `{"a":1}` and `{"a":2}` ([#1534](https://github.com/shouldly/shouldly/issues/1534)).
+The .NET build compares two `System.Text.Json` values as JSON. The `netstandard2.0` build, which .NET Framework projects get, doesn't reference the library, and compared them by their members. Those say little of the JSON, so `ShouldBeEquivalentTo` passed on `{"a":1}` and `{"a":2}` ([#1534](https://github.com/shouldly/shouldly/issues/1534)).
 
 As [for Newtonsoft.Json](0004-newtonsoft-tokens-compared-by-deepequals.md), that build now recognizes the types by name, and calls the library's own `DeepEquals` by reflection.
 

@@ -477,11 +477,11 @@ actual
 ["roles"] should be ["guest"] but was ["admin"]
 ```
 
-Strings and numbers are compared as the runtime compares them, so `1.0` and `1` are the same number.
+Strings and numbers are compared as the runtime compares them: .NET 9 and later take `1.0` and `1` for the same number, and .NET 8 doesn't.
 
 A JSON value is a single value everywhere, so it equals only another JSON value: a `JsonArray` never equals a `List<JsonNode?>`, and a `JsonObject` never equals a `Dictionary<string, JsonNode?>`, regardless of static type, overload, or `ignoreOrder`, and `ShouldBeEquivalentTo` agrees. Otherwise an empty `JsonArray` and an empty `JsonObject`, which differ, would both equal an empty list. To compare a `JsonArray`'s elements with a list, convert it explicitly (`jsonArray.ToList().ShouldBe(listOfNodes)`), or compare against a `JsonArray`.
 
-A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, and on .NET 9 and earlier, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 8 or later of the library, which .NET 8 and .NET 9 include. With an older one, comparing two values that no rule covers throws a `NotSupportedException`. In version 8, `1.0` and `1` are different numbers.
+A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 8 or later of the package. With an older one, comparing two values that no rule covers throws a `NotSupportedException`. In version 8, `1.0` and `1` are different numbers.
 
 ## Enumerables of Numerics
 
