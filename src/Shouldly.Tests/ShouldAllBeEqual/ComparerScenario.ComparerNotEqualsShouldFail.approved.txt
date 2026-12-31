@@ -1,0 +1,7 @@
+names
+    should all be equal but had
+"Homer" (3 occurrences)
+"Marge" (1 occurrence)
+
+Additional Info:
+    Some additional context

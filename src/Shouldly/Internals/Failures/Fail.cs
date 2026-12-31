@@ -75,6 +75,7 @@ static class Fail
     public static readonly CountFailure ShouldHaveCount = new();
     public static readonly SubsetFailure ShouldBeSubsetOf = new();
     public static readonly UniqueFailure ShouldBeUnique = new();
+    public static readonly AllEqualFailure ShouldAllBeEqual = new();
     public static readonly InOrderFailure ShouldBeInOrder = new();
 
     // Dictionaries

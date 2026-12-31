@@ -1,0 +1,7 @@
+new[] { 0d, 0.75d, -0.75d, 3d }
+    should all be equal but had
+0d (3 occurrences)
+3d (1 occurrence)
+
+Additional Info:
+    Some additional context

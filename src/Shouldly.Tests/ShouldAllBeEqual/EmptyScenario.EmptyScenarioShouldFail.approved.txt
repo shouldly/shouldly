@@ -1,0 +1,5 @@
+emptyCollection
+    should all be equal but was empty
+
+Additional Info:
+    Some additional context
