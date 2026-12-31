@@ -107,4 +107,76 @@ public class SkippedAssertionTests
             }
             """;
     }
+
+    [Fact]
+    public void FixAllPreservesScopes() =>
+        new SkippedAssertionCodeFix().GetFixAllProvider().GetSupportedFixAllScopes().ShouldBe(
+            Microsoft.CodeAnalysis.CodeFixes.WellKnownFixAllProviders.BatchFixer.GetSupportedFixAllScopes());
+
+    [Theory]
+    [InlineData(0, """Choose(() => known.Partner.ShouldNotBeNull().Name.ShouldBe("Marge")).ShouldNotBeNull().Name.ShouldBe("Homer");""")]
+    [InlineData(1, """(Choose(() => (known.Partner?.Name).ShouldBe("Marge"))?.Name).ShouldBe("Homer");""")]
+    public Task FixAllRewritesAnAssertionInsideTheReceiver(int codeActionIndex, string expected)
+    {
+        const string choose = "Person? Choose(Action callback) { callback(); return null; }";
+        const string statement = """{|SHLDLY1001:Choose(() => {|SHLDLY1001:known.Partner?.Name.ShouldBe|}("Marge"))?.Name.ShouldBe|}("Homer");""";
+        return Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+            Snippet.Around(choose + "\n" + statement), Snippet.Around(choose + "\n" + expected), codeActionIndex);
+    }
+
+    private static readonly string[] AdjacentPairMethods = ["First", "Second", "Third", "Fourth"];
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public Task FixAllRewritesAdjacentAssertionPairsInOnePass(int codeActionIndex)
+    {
+        const string before = """
+            {|SHLDLY1001:response.Assertion.Subject?.NameId.ShouldBe|}("a");
+            {|SHLDLY1001:response.Assertion.Subject?.NameIdFormat.ShouldBe|}("b");
+            """;
+        const string assertNotNull = """
+            response.Assertion.Subject.ShouldNotBeNull().NameId.ShouldBe("a");
+            response.Assertion.Subject.ShouldNotBeNull().NameIdFormat.ShouldBe("b");
+            """;
+        const string alwaysAssert = """
+            (response.Assertion.Subject?.NameId).ShouldBe("a");
+            (response.Assertion.Subject?.NameIdFormat).ShouldBe("b");
+            """;
+
+        // The first null assertion changes the flow state of the repeated subject during an iterative fix.
+        var iterative = codeActionIndex == 0
+            ? """
+                response.Assertion.Subject.ShouldNotBeNull().NameId.ShouldBe("a");
+                response.Assertion.Subject?.NameIdFormat.ShouldBe("b");
+                """
+            : alwaysAssert;
+        var batch = codeActionIndex == 0 ? assertNotNull : alwaysAssert;
+        return Verify.FixAllInOnePass<SkippedAssertionCodeFix>(Around(before), Around(iterative), codeActionIndex, Around(batch));
+
+        static string Around(string statements)
+        {
+            var methods = AdjacentPairMethods.Select(name => $$"""
+                public async Task {{name}}(Response response)
+                {
+                    await Task.Yield();
+                    {{statements.ReplaceLineEndings("\n").Replace("\n", "\n    ")}}
+                }
+                """);
+            return $$"""
+                using System.Threading.Tasks;
+                using Shouldly;
+
+                public class Tests
+                {
+                    {{string.Join("\n\n", methods).Replace("\n", "\n    ")}}
+                }
+
+                public record Response(Assertion Assertion);
+                public record Assertion(Subject? Subject);
+                public record Subject(string NameId, string NameIdFormat);
+
+                """;
+        }
+    }
 }
