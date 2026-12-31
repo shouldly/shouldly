@@ -55,19 +55,21 @@ readonly struct FailureMessage
     }
 
     /// <summary>
-    /// Appends the caller's own message to a failure message.
+    /// Completes a failure message: appends the caller's own message, and gives every line the same
+    /// ending. The wordings needn't take care which one they use.
     /// </summary>
     public static string WithAdditionalInfo(string message, string? customMessage)
     {
-        if (customMessage == null)
-            return message;
-
-        return message +
-               $"""
+        if (customMessage != null)
+        {
+            message += $"""
 
 
-                Additional Info:
-                    {customMessage}
-                """;
+                        Additional Info:
+                            {customMessage}
+                        """;
+        }
+
+        return message.UsePlatformLineEndings();
     }
 }

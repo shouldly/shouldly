@@ -77,6 +77,8 @@ class LineDiffFormatter
             var shownActual = ShortenChangedLines(
                 actualLines, hunk.ActualStart, visibleActual, expectedLines, hunk.ExpectedStart, removedCount);
 
+            DistinguishEscapedCharacters(shownExpected, shownActual);
+
             // Only place character markers when both lines will be visible.
             var charDiffPos = removedCount == 1 && addedCount == 1 && visibleExpected == 1 && visibleActual == 1
                 ? FindFirstCharDifference(shownExpected[0], shownActual[0])
@@ -218,24 +220,35 @@ class LineDiffFormatter
         return minLen;
     }
 
-    private static string DisplayLine(string line)
+    // A real tab and the two characters "\t" look identical once the tab is escaped.
+    // Only change the lines that collide, after shortening and before placing markers.
+    private void DistinguishEscapedCharacters(string[] expected, string[] actual)
     {
-        // Escape the same characters that the marker column counts at their escaped width,
-        // so the markers stay in line with the text.
-        if (!line.Any(c => c.NeedsEscaping()))
-            return line;
+        if (ShouldlyConfiguration.EscapeStyle != EscapeStyle.CStyle ||
+            (!expected.Any(line => line.Contains('\\')) && !actual.Any(line => line.Contains('\\'))))
+            return;
 
-        var sb = new StringBuilder(line.Length + 8);
-        foreach (var c in line)
+        var collisions = new HashSet<string>(expected.Select(DisplayLine), _lineComparer);
+        collisions.IntersectWith(actual.Select(DisplayLine));
+        if (collisions.Count == 0)
+            return;
+
+        ShowEscapedCharacters(expected);
+        ShowEscapedCharacters(actual);
+
+        void ShowEscapedCharacters(string[] lines)
         {
-            if (c.NeedsEscaping())
-                sb.Append(c.ToSafeString());
-            else
-                sb.Append(c);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (collisions.Contains(DisplayLine(lines[i])))
+                    lines[i] = lines[i].EscapeCharacters(StringHelpers.FallbackEscapeStyle);
+            }
         }
-
-        return sb.ToString();
     }
+
+    // Escapes the same characters that the marker column counts at their escaped width,
+    // so the markers stay in line with the text.
+    private static string DisplayLine(string line) => line.EscapeCharacters();
 
     private int FindFirstCharDifference(string a, string b)
     {

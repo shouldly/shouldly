@@ -21,7 +21,8 @@ public class ControlCharacterEscapeScenario
     public void KeepsLineFeedsWhenEscapingAMultiLineString()
     {
         var message = Should.Throw<ShouldAssertException>(() =>
-            "one\r\n\u001b[4Ptwo\nthree".ShouldStartWith("four\n\tfive")).Message;
+            "one\r\n\u001b[4Ptwo\nthree".ShouldStartWith("four\n\tfive")).Message
+            .Replace(Environment.NewLine, "\n");
 
         message.ShouldContain("\"one\\r\n\\u001B[4Ptwo\nthree\"");
         message.ShouldContain("\"four\n\\tfive\"");
@@ -66,11 +67,12 @@ public class ControlCharacterEscapeScenario
 
     [Theory]
     [InlineData("a\nb\u001b[4P", "a\nb\\u001B[4P")]
-    [InlineData("a\r\nb\rc", "a\r\nb\\rc")]
+    [InlineData("a\r\nb\rc", "a\nb\\rc")]
     public void EscapesControlCharactersInTheMessageOfAThrownException(string exceptionMessage, string shown)
     {
         var exception = new InvalidOperationException(exceptionMessage);
         Action action = () => throw exception;
+        shown = shown.Replace("\n", Environment.NewLine);
 
         Should.Throw<ShouldAssertException>(() => Should.NotThrow(action))
             .Message.ShouldContain($"\"{shown}\"");

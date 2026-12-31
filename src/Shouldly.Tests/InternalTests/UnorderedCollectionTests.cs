@@ -31,7 +31,9 @@ public class UnorderedCollectionTests
         typeof(SortedList<string, int>),
         typeof(System.Collections.SortedList),
         typeof(System.Collections.Specialized.OrderedDictionary),
+#if NET9_0_OR_GREATER
         typeof(OrderedDictionary<string, int>),
+#endif
         typeof(ImmutableSortedSet<int>),
         typeof(ImmutableSortedDictionary<string, int>),
         typeof(DerivedSortedSet),

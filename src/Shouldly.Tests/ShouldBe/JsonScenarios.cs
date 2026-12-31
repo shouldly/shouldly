@@ -75,6 +75,8 @@ public class JsonScenarios
         Should.Throw<ShouldAssertException>(() => Read(nested).ShouldBe(Read($"[{nested}]")));
     }
 
+    // .NET 8 has no JsonElement.DeepEquals to compare with.
+#if NET9_0_OR_GREATER
     // Shouldly walks two elements itself. This holds what it says to what .NET says.
     [Theory]
     [InlineData("""{"x":1,"x":2}""", """{"x":1,"x":2}""")]
@@ -118,6 +120,7 @@ public class JsonScenarios
             Element(expected).ShouldNotBe(Element(actual));
         }
     }
+#endif
 
     // An element may repeat a property name, which a node can't hold.
     [Fact]
@@ -138,10 +141,17 @@ public class JsonScenarios
         // ReSharper disable once RedundantCast
         ((object)Element("""{"a":1}""")).ShouldNotBe(Node("""{"a":2}"""));
         // ReSharper disable once RedundantCast
-        ((object)Node("""{"a":1,"b":[true,false,null,"x",1.0]}""")).ShouldBe(Element("""{ "b": [true, false, null, "\u0078", 1], "a": 1 }"""));
+        ((object)Node("""{"a":1,"b":[true,false,null,"x",1.5]}""")).ShouldBe(Element("""{ "b": [true, false, null, "\u0078", 1.5], "a": 1 }"""));
+
+        // What makes two numbers or strings the same is for the runtime to say. To .NET 8, 1.0 and 1 differ.
+#if NET9_0_OR_GREATER
+        // ReSharper disable once RedundantCast
+        ((object)Node("[1.0]")).ShouldBe(Element("[1]"));
+#endif
     }
 
-    // Guid and DateTimeOffset values have more than one text, and the runtime compares the values.
+    // Guid and DateTimeOffset values have more than one text. From .NET 9 the runtime compares the values.
+#if NET9_0_OR_GREATER
     [Fact]
     public void AJsonValueHoldingAGuidOrADateIsComparedByItsValue()
     {
@@ -153,6 +163,7 @@ public class JsonScenarios
         date.ShouldBe(Element("\"2020-01-02T00:00:00Z\""));
         date.ShouldNotBe(Element("\"2020-01-03T00:00:00Z\""));
     }
+#endif
 
     // JsonValue.Create(new[] { 1 }) is the JSON [1] without being a JsonArray, and compares as that JSON.
     [Fact]

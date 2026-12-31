@@ -31,6 +31,10 @@ internal static class Verify<TAnalyzer>
         where TCodeFix : CodeFixProvider, new() =>
         Run<TCodeFix>(code, fixedCode, codeActionIndex);
 
+    public static Task FixAllInOnePass<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null)
+        where TCodeFix : CodeFixProvider, new() =>
+        Run<TCodeFix>(code, fixedCode, codeActionIndex, batchFixedCode ?? fixedCode);
+
     /// <summary>
     /// Applies the only fix there is. Fails if more than one is offered.
     /// </summary>
@@ -41,7 +45,7 @@ internal static class Verify<TAnalyzer>
     /// <summary>
     /// Returns the most fixes that were offered at once.
     /// </summary>
-    private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex)
+    private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null)
         where TCodeFix : CodeFixProvider, new()
     {
         var test = new Test<TCodeFix>
@@ -53,6 +57,14 @@ internal static class Verify<TAnalyzer>
             // The references this test project runs with, rather than a set to download.
             ReferenceAssemblies = new("net11.0"),
         };
+
+        if (batchFixedCode is not null)
+        {
+            // An individual code action can leave a diagnostic that the batch action fixes.
+            test.FixedState.MarkupHandling = MarkupMode.Allow;
+            test.BatchFixedCode = batchFixedCode.ReplaceLineEndings("\n");
+            test.NumberOfFixAllIterations = 1;
+        }
 
         test.TestState.AdditionalReferences.AddRange(References);
         test.SolutionTransforms.Add((solution, project) => solution

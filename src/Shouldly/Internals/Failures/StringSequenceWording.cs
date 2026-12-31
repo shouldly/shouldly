@@ -27,7 +27,7 @@ static class StringSequenceWording
         }
         else
         {
-            actual = $"\r\n{actualValue}";
+            actual = $"\n{actualValue}";
         }
 
         var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);

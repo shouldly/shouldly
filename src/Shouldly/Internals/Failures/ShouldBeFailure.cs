@@ -91,7 +91,7 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
                 ? " (using a custom comparer)"
                 : actualValue == expected
                     ? string.Empty
-                    : $"\r\n{actualValue}";
+                    : $"\n{actualValue}";
         }
         else if (subject == actualValue)
         {
@@ -99,7 +99,7 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
         }
         else
         {
-            actual = $"\r\n{actualValue}";
+            actual = $"\n{actualValue}";
         }
 
         var message =

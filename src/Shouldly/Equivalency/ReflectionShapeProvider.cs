@@ -108,10 +108,9 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         if (Internals.UnorderedCollection.IsKnownSet(type)
             || FindGenericInterface(type, typeof(ISet<>)) != null
 #if NET8_0_OR_GREATER
-            || FindGenericInterface(type, typeof(IReadOnlySet<>)) != null)
-#else
-            || FindGenericInterfaceByName(type, "System.Collections.Generic.IReadOnlySet`1") != null)
+            || FindGenericInterface(type, typeof(IReadOnlySet<>)) != null
 #endif
+           )
             return EquivalencyNodeKind.Set;
 
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
@@ -168,23 +167,6 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         return null;
     }
-
-#if !NET8_0_OR_GREATER
-    [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
-    private static Type? FindGenericInterfaceByName(Type type, string genericDefinitionFullName)
-    {
-        if (type.IsInterface && type.IsGenericType && type.GetGenericTypeDefinition().FullName == genericDefinitionFullName)
-            return type;
-
-        foreach (var candidate in type.GetInterfaces())
-        {
-            if (candidate.IsGenericType && candidate.GetGenericTypeDefinition().FullName == genericDefinitionFullName)
-                return candidate;
-        }
-
-        return null;
-    }
-#endif
 
     [RequiresUnreferencedCode("Reflects over the fields and properties of arbitrary types.")]
     private static IReadOnlyList<EquivalencyMemberShape> CreateMembers(Type type)
