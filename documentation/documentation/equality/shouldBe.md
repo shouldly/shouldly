@@ -80,7 +80,7 @@ pet.ShouldBe(new Dog("Rex"));           // passes
 pet.ShouldBe(new Dog("Fido"));          // fails: should be Dog { Name = Fido } but was Dog { Name = Rex }
 ```
 
-An [equality rule](../configuration.md#useequality) for the union's own type decides before what it holds is compared. A hand-written union (a class or struct marked `[Union]`, with a `Value` property) is read the same way. So is a union in a project that targets a runtime older than .NET 11 and declares `UnionAttribute` itself.
+An [equality rule](../configuration.md#useequality) for the union's own type decides before what it holds is compared. A hand-written union (a class or struct marked `[Union]`, with a `Value` property) is read the same way. So is a union in a project that targets a runtime older than .NET 11 and declares `UnionAttribute` and `IUnion` itself, or gets them from a package such as Polyfill. Under trimming and NativeAOT, those two kinds [need generated code](equivalentTo.md#unions).
 
 ### Options and other wrappers
 

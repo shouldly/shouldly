@@ -207,6 +207,10 @@ internal sealed class EquivalencyComparison
         var expectedIsUnion = Unions.TryGetContents(expected, out var expectedContents);
         if (actualIsUnion || expectedIsUnion)
         {
+            // A union that is a class can hold another, and so on back to the first.
+            if (!HasSufficientStack())
+                throw new NestedTooDeeplyException(path, expected.GetType());
+
             CompareNodes(
                 actualIsUnion ? actualContents : actual,
                 expectedIsUnion ? expectedContents : expected,
@@ -399,8 +403,11 @@ internal sealed class EquivalencyComparison
     {
         null => null,
         List<object?> items => items.ConvertAll(item => item is List<object?> ? item.GetType() : SafeToWrite(item)),
-        _ => _shapes.GetShape(value.GetType())?.Kind == EquivalencyNodeKind.Leaf ? value : value.GetType()
+        _ => LeafOrType(Unions.Unwrap(value))
     };
+
+    private object? LeafOrType(object? value) =>
+        value is null || _shapes.GetShape(value.GetType())?.Kind == EquivalencyNodeKind.Leaf ? value : value.GetType();
 
     /// <summary>Ends a comparison that is running out of stack.</summary>
     private sealed class NestedTooDeeplyException(EquivalencyPath path, Type type) : Exception

@@ -45,6 +45,9 @@ class EqualityComparer<T> : IEqualityComparer<T>
         // its items, each by its rules (#1429).
         if (Tuples.ComparesItemByItem(t)) return false;
 
+        // A union is compared by what it holds, each by its rules, whatever Equals of its own it has.
+        if (Unions.IsUnionType(t)) return false;
+
         // Need a typed Equals to dispatch through without boxing.
         return typeof(IEquatable<T>).IsAssignableFrom(t);
     }

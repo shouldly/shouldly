@@ -744,6 +744,7 @@ namespace Shouldly.Equivalency
         public static void AddLeaf(System.Type type) { }
         public static void AddSequence(System.Type type, Shouldly.Equivalency.EquivalencyShapeTraits traits, System.Type? elementType, params Shouldly.Equivalency.EquivalencyShapeMember[] members) { }
         public static void AddSet(System.Type type, Shouldly.Equivalency.EquivalencyShapeTraits traits, System.Type? elementType, params Shouldly.Equivalency.EquivalencyShapeMember[] members) { }
+        public static void AddUnion(System.Type type, Shouldly.Equivalency.EquivalencyShapeMember value) { }
         public static System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object?, object?>> ReadEntries<TKey, TValue>(object dictionary) { }
     }
     [System.Flags]

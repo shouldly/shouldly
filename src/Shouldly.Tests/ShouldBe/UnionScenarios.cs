@@ -69,4 +69,21 @@ public class UnionScenarios
         Label label = "ABC";
         label.ShouldBe("abc");
     }
+
+    [Fact]
+    public void ShouldCompareWhatItHoldsWhateverItsOwnEqualsSays() =>
+        new Batch([1, 2]).ShouldBe(new Batch([1, 2]));
+
+#if NET
+    [Fact]
+    public void ShouldReadAUnionByTheMembersItNests() =>
+        new Reading<int>(42).ShouldBe<object>(42);
+#endif
+
+    [Fact]
+    public void ShouldPassForAUnionInAUnion()
+    {
+        Guest guest = (Pet)new Dog("Rex");
+        guest.ShouldBe<object>(new Dog("Rex"));
+    }
 }

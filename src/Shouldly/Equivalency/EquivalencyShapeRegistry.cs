@@ -39,6 +39,13 @@ public static class EquivalencyShapeRegistry
         params EquivalencyShapeMember[] members) =>
         Add(type, EquivalencyNodeKind.Dictionary, traits, members, keyType: keyType, valueType: valueType, getEntries: getEntries);
 
+    /// <summary>
+    /// Registers a union, which has no shape of its own, as it is compared by what it holds. Every assertion reads it
+    /// this way, not only <c>ShouldBeEquivalentTo</c>.
+    /// </summary>
+    public static void AddUnion(Type type, EquivalencyShapeMember value) =>
+        Internals.Unions.Register(type, value.GetValue);
+
     /// <summary>The entries of a dictionary, read without reflection, for <see cref="AddDictionary"/>.</summary>
     public static IEnumerable<KeyValuePair<object?, object?>> ReadEntries<TKey, TValue>(object dictionary) =>
         ((IEnumerable<KeyValuePair<TKey, TValue>>)dictionary).Select(entry => new KeyValuePair<object?, object?>(entry.Key, entry.Value));

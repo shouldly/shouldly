@@ -224,6 +224,18 @@ Most of .NET's own collections and common values, such as a `List<T>`, a LINQ qu
 
 A few types can't have a shape, mainly an anonymous type with a member of a private type. The build warns about each with [SHLDLY2001](../analyzers/shldly2001.md).
 
+### Unions
+
+A C# 15 union gets a shape for each type it can hold. On .NET 11, that is all a `union` needs.
+
+Trimming removes what Shouldly reads two other kinds of union by: a hand-written one that doesn't implement .NET's `IUnion`, and any union compiled for .NET 10 or earlier. The generated code reads those too, for every assertion and not only `ShouldBeEquivalentTo`. When no `ShouldBeEquivalentTo` call mentions the union, name it:
+
+```csharp
+[assembly: GenerateEquivalencyShape(typeof(Pet))]
+```
+
+Without that, an assertion on such a union throws a `NotSupportedException` that says so.
+
 ### When reflection is used
 
 With `PublishAot` or `PublishTrimmed` in the project file, the package turns reflection off, and the published app compares with generated shapes alone. This applies to an ordinary run of the project too, so that a missing shape shows up there and not only once it is published. In any other project, a type with no generated shape is compared by reflection as usual.

@@ -39,5 +39,43 @@ public class UnionScenario
             owner.ShouldBeEquivalentTo(new Owner("Ann", new Dog("Rex")), "Some additional context"));
     }
 
+    [Fact]
+    public void ShouldCompareWhatUnionsInACollectionHold()
+    {
+        List<Pet> pets = [new Dog("Rex"), new Cat("Tom")];
+        pets.ShouldBeEquivalentTo(new List<Pet> { new Dog("Rex"), new Cat("Tom") });
+        Should.Throw<ShouldAssertException>(() =>
+            pets.ShouldBeEquivalentTo(new List<Pet> { new Dog("Rex"), new Cat("Kit") }));
+    }
+
+    [Fact]
+    public void ShouldCompareAPrivateUnionOfPrivateTypes()
+    {
+        Shape shape = new Circle { Radius = 1 };
+        shape.ShouldBeEquivalentTo((Shape)new Circle { Radius = 1 });
+        Should.Throw<ShouldAssertException>(() => shape.ShouldBeEquivalentTo((Shape)new Circle { Radius = 2 }));
+        Should.Throw<ShouldAssertException>(() => shape.ShouldBeEquivalentTo((Shape)new Square { Side = 1 }));
+    }
+
+    [Fact]
+    public void ShouldCompareAUnionInAUnion()
+    {
+        Guest guest = (Pet)new Dog("Rex");
+        guest.ShouldBeEquivalentTo((Guest)(Pet)new Dog("Rex"));
+        Should.Throw<ShouldAssertException>(() => guest.ShouldBeEquivalentTo((Guest)(Pet)new Dog("Fido")));
+    }
+
     private sealed record Owner(string Name, Pet Pet);
+
+    private union Shape(Circle, Square);
+
+    private sealed class Circle
+    {
+        public int Radius { get; set; }
+    }
+
+    private sealed class Square
+    {
+        public int Side { get; set; }
+    }
 }
