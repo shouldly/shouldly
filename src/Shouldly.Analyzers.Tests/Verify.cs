@@ -31,9 +31,9 @@ internal static class Verify<TAnalyzer>
         where TCodeFix : CodeFixProvider, new() =>
         Run<TCodeFix>(code, fixedCode, codeActionIndex);
 
-    public static Task FixAllInOnePass<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null)
+    public static Task FixAllInOnePass<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null, string lineEnding = "\n")
         where TCodeFix : CodeFixProvider, new() =>
-        Run<TCodeFix>(code, fixedCode, codeActionIndex, batchFixedCode ?? fixedCode);
+        Run<TCodeFix>(code, fixedCode, codeActionIndex, batchFixedCode ?? fixedCode, lineEnding);
 
     /// <summary>
     /// Applies the only fix there is. Fails if more than one is offered.
@@ -52,14 +52,14 @@ internal static class Verify<TAnalyzer>
     /// <summary>
     /// Returns the most fixes that were offered at once.
     /// </summary>
-    private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null)
+    private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null, string lineEnding = "\n")
         where TCodeFix : CodeFixProvider, new()
     {
         var test = new Test<TCodeFix>
         {
             // This file has CRLF line endings when it is checked out on Windows, and so do the strings in it.
-            TestCode = code.ReplaceLineEndings("\n"),
-            FixedCode = fixedCode.ReplaceLineEndings("\n"),
+            TestCode = code.ReplaceLineEndings(lineEnding),
+            FixedCode = fixedCode.ReplaceLineEndings(lineEnding),
             CodeActionIndex = codeActionIndex,
             // The references this test project runs with, rather than a set to download.
             ReferenceAssemblies = new("net11.0"),
@@ -69,7 +69,7 @@ internal static class Verify<TAnalyzer>
         {
             // An individual code action can leave a diagnostic that the batch action fixes.
             test.FixedState.MarkupHandling = MarkupMode.Allow;
-            test.BatchFixedCode = batchFixedCode.ReplaceLineEndings("\n");
+            test.BatchFixedCode = batchFixedCode.ReplaceLineEndings(lineEnding);
             test.NumberOfFixAllIterations = 1;
         }
 

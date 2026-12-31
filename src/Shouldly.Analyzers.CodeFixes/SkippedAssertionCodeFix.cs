@@ -6,6 +6,8 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Formatting;
+using Microsoft.CodeAnalysis.Options;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Shouldly.Analyzers;
 
@@ -19,6 +21,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     private const string AssertNotNullTitle = "Assert that the value is not null first";
     private const string AlwaysAssertTitle = "Run the assertion when the value is null too";
     private const string AssertIfNotNullTitle = "Only run the assertion when the value is not null";
+
+    private static readonly SyntaxAnnotation NewIf = new();
 
     private static readonly FixAllProvider FixAll = FixAllProvider.Create(
         FixDocumentAsync,
@@ -49,7 +53,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         void Register(string title, SyntaxNode original, SyntaxNode replacement) => context.RegisterCodeFix(
             CodeAction.Create(
                 title,
-                _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(original, replacement.WithTriviaFrom(original)))),
+                cancellationToken => FormatAsync(
+                    context.Document.WithSyntaxRoot(root.ReplaceNode(original, replacement.WithTriviaFrom(original))), cancellationToken),
                 equivalenceKey: title),
             context.Diagnostics);
     }
@@ -142,7 +147,24 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
                 document = document.WithSyntaxRoot(root.ReplaceNodes(replacements.Keys, (original, _) => replacements[original]));
         }
 
-        return document;
+        return await FormatAsync(document, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Formats each new <c>if</c>. Left to do it, Roslyn would write the line ending of the machine, or of an
+    /// .editorconfig, which needn't be the one that the file has.
+    /// </summary>
+    private static async Task<Document> FormatAsync(Document document, CancellationToken cancellationToken)
+    {
+        var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+        var firstLine = text.Lines[0];
+        var lineEnding = text.ToString(TextSpan.FromBounds(firstLine.End, firstLine.EndIncludingLineBreak));
+
+        OptionSet options = await document.GetOptionsAsync(cancellationToken).ConfigureAwait(false);
+        if (lineEnding.Length > 0)
+            options = options.WithChangedOption(FormattingOptions.NewLine, LanguageNames.CSharp, lineEnding);
+
+        return await Formatter.FormatAsync(document, NewIf, options, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -270,7 +292,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         if (statement.Parent is not (BlockSyntax or SwitchSectionSyntax or GlobalStatementSyntax))
             result = SyntaxFactory.Block(result);
 
-        return result.WithAdditionalAnnotations(Formatter.Annotation);
+        return result.WithAdditionalAnnotations(NewIf);
     }
 
     // The formatter moves the lines that follow the first as far as it moves the first.

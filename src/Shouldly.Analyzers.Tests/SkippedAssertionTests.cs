@@ -109,19 +109,32 @@ public class SkippedAssertionTests
     public Task OffersNoIfWhereItWouldNotDoTheSame(string statement, string expected) =>
         Verify.LastFix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
 
-    [Fact]
-    public Task FixAllAssertsOnlyWhenTheValuesAreNotNull() => Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+    // One of the two isn't the line ending of the machine, which is what the formatter would write.
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public Task FixAllAssertsOnlyWhenTheValuesAreNotNull(string lineEnding) => Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
         Snippet.Around("""
             {|SHLDLY1001:person?.Name.ShouldBe|}("a");
             {|SHLDLY1001:person?.Partner?.Name.ShouldBe|}("b");
+            foreach (var name in names)
+                {|SHLDLY1001:person
+                    ?.Name.ShouldBe|}(name);
             """),
         Snippet.Around("""
             if (person is not null)
                 person.Name.ShouldBe("a");
             if (person?.Partner is not null)
                 person.Partner.Name.ShouldBe("b");
+            foreach (var name in names)
+            {
+                if (person is not null)
+                    person
+                        .Name.ShouldBe(name);
+            }
             """),
-        codeActionIndex: 2);
+        codeActionIndex: 2,
+        lineEnding: lineEnding);
 
     [Theory]
     [InlineData("""Should.NotThrow(() => {|SHLDLY1001:number?.ShouldBePositive|}());""", """Should.NotThrow(() => number.ShouldNotBeNull().ShouldBePositive());""")]
