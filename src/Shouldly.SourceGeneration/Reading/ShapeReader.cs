@@ -47,6 +47,13 @@ internal sealed class ShapeReader
         if (TypeTraits.IsBuiltInLeaf(type))
             return null;
 
+        // A union is compared by what it holds, whatever else it is.
+        if (TypeTraits.FindValueOfUnion(type) is { } value)
+        {
+            reaches.AddRange(TypeTraits.CaseTypesOf(type));
+            return type.IsAbstract ? null : UnionOf(type, value, out problem);
+        }
+
         var definesEquality = TypeTraits.DefinesEquality(type, _compilation);
         var kind = TypeTraits.KindOf(type, definesEquality);
 
@@ -99,6 +106,18 @@ internal sealed class ShapeReader
             NodeKind.Sequence => new ShapeModel.Sequence(key, displayName, reference, traits, ReferenceOrNull(ItemTypeOf(type)), members),
             _ => new ShapeModel.Complex(key, displayName, reference, traits, members)
         };
+    }
+
+    private ShapeModel.Union? UnionOf(INamedTypeSymbol type, IPropertySymbol value, out string? problem)
+    {
+        if (_names.Reference(type) is { } reference && MemberOf(value, value.Type, isCompared: true) is { } member)
+        {
+            problem = null;
+            return new(TypeNames.InMetadata(type), type.ToDisplayString(), reference, member);
+        }
+
+        problem = "it is a union that holds a type generated code can't name. Make that type internal rather than private.";
+        return null;
     }
 
     /// <summary>

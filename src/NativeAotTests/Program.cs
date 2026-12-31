@@ -34,6 +34,23 @@ Passes("a struct with a computed member of its own type", () => new Vector(3, 4)
 Fails("a struct with a computed member of its own type", "Y [System.Double]", () => new Vector(3, 4).ShouldBeEquivalentTo(new Vector(3, 5)));
 Fails("values that nest without end", "Stopped comparing at", () => new Endless(1).ShouldBeEquivalentTo(new Endless(1)));
 
+// .NET 11's compiler implements IUnion for a union, which Shouldly's net11.0 build reads without reflection.
+Passes("a union", () => Pet("Rex").ShouldBe(new Dog("Rex")));
+Fails("a union", "Dog { Name = Rex }", () => Pet("Rex").ShouldBe(new Dog("Fido")));
+Passes("the type of what a union holds", () => Pet("Rex").ShouldBeOfType<Dog>().Name.ShouldBe("Rex"));
+Fails("the type of what a union holds", "Dog", () => Pet("Rex").ShouldNotBeOfType<Dog>());
+Fails("what a union is assignable to", "Animal", () => Pet("Rex").ShouldNotBeAssignableTo<Animal>());
+Passes("an empty union", () => ((Pet?)default(Pet)).ShouldBeNull());
+Passes("a union member", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(Pet("Rex"))));
+Fails("a union member", "Name [System.String]", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(Pet("Fido"))));
+Fails("a union member that holds another type", "Pet", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(new Fish { Fins = 2 })));
+
+// A hand-written union needn't implement IUnion. Generated code says how to read one, for every assertion.
+Passes("a hand-written union", () => new Outcome("done").ShouldBeEquivalentTo(new Outcome("done")));
+Fails("a hand-written union", "\"done\"", () => new Outcome("done").ShouldBe(new Outcome("failed")));
+Fails("the type of what a hand-written union holds", "System.String", () => new Outcome("done").ShouldNotBeOfType<string>());
+Throws<NotSupportedException>("a hand-written union no call mentions", "[GenerateEquivalencyShape]", () => new UnknownOutcome("done").ShouldNotBeOfType<string>());
+
 // Obsolete, but as safe to trim as ShouldSatisfy: nothing walks the stack here, so the failure starts with the value.
 #pragma warning disable CS0618
 Fails("ShouldSatisfyAllConditions", "Address { Street = Main Street", () => new Address("Main Street", 1).ShouldSatisfyAllConditions(() => 1.ShouldBe(2)));
@@ -49,6 +66,8 @@ Throws<NotSupportedException>("a type no call mentions", "[GenerateEquivalencySh
 
 Console.WriteLine(failures == 0 ? "Every check passed." : $"{failures} failed.");
 return failures;
+
+static Pet Pet(string name) => new Dog(name);
 
 static ReadOnlyMemory<Line> Lines(int quantity) => new[] { new Line { Quantity = quantity } };
 
@@ -150,6 +169,31 @@ internal class Endless(int n)
 {
     public int N => n;
     public Endless Next => new(n + 1);
+}
+
+internal abstract record Animal(string Name);
+
+internal record Dog(string Name) : Animal(Name);
+
+internal class Fish
+{
+    public int Fins { get; set; }
+}
+
+internal union Pet(Dog, Fish);
+
+internal record Owner(Pet Pet);
+
+[System.Runtime.CompilerServices.Union]
+internal sealed class Outcome(string? value)
+{
+    public object? Value => value;
+}
+
+[System.Runtime.CompilerServices.Union]
+internal sealed class UnknownOutcome(string? value)
+{
+    public object? Value => value;
 }
 
 internal class Unknown

@@ -136,6 +136,52 @@ public class ShapeReaderTests
     }
 
     [Fact]
+    public void ReadsAUnionByWhatItHolds()
+    {
+        const string code =
+            """
+            public class Dog; public class Cat;
+            [System.Runtime.CompilerServices.Union]
+            public class Pet
+            {
+                public Pet(Dog dog) { }
+                public Pet(in Cat cat) { }
+                public Pet(string name, int age) { }
+                private Pet(int id) { }
+                public object Value => null;
+                public int Other => 1;
+            }
+            """;
+
+        var pet = Read(code, "Pet");
+        var type = new TypeReference.Named("global::Pet");
+        pet.Shape.ShouldBeOfType<ShapeModel.Union>().Value.ShouldBe(new MemberModel.Read("Value", type, new TypeReference.Named("global::System.Object")));
+        pet.Reaches.Select(reached => reached.Name).ShouldBe(["Dog", "Cat"]);
+    }
+
+    [Fact]
+    public void ReadsAUnionByTheMembersItNests()
+    {
+        const string code =
+            """
+            public class Dog;
+            [System.Runtime.CompilerServices.Union]
+            public class Pet : Pet.IUnionMembers
+            {
+                public Pet(int notACase) { }
+                public object Value => null;
+                object IUnionMembers.Value => null;
+                public interface IUnionMembers { static Pet Create(Dog dog) => null; object Value { get; } }
+            }
+            """;
+
+        var pet = Read(code, "Pet");
+        pet.Shape.ShouldBeOfType<ShapeModel.Union>().Value.ShouldBeOfType<MemberModel.Read>()
+            .ReadFrom.ShouldBe(new TypeReference.Named("global::Pet.IUnionMembers"));
+        pet.Reaches.Select(reached => reached.Name).ShouldBe(["Dog"]);
+    }
+
+    [Fact]
     public void KnowsWhichKindOfCollectionATypeIs()
     {
         const string code =
