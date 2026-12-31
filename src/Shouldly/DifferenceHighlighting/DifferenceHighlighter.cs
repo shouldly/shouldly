@@ -16,7 +16,7 @@ static class DifferenceHighlighter
     /// </summary>
     public static string? Between(Differences differences) =>
         Find(differences) is { FirstIndex: not null } found
-            ? Text(found)
+            ? Text(found.Positions, found.CutShort)
             : null;
 
     /// <summary>
@@ -32,10 +32,32 @@ static class DifferenceHighlighter
             ? differences.InOrder
             : null;
 
-    private static string Text(SequenceDifference found)
+    /// <summary>
+    /// The items of an actual sequence, as many as a message shows, with those at <paramref name="differing"/> marked.
+    /// </summary>
+    /// <param name="actual">The actual sequence.</param>
+    /// <param name="differing">The indexes of the items that differ, in order.</param>
+    public static string Mark(IReadOnlyList<object?> actual, IReadOnlyList<int> differing)
     {
-        var items = found.Positions.Select(Format).ToList();
-        if (found.CutShort)
+        var shown = Math.Min(actual.Count, ShouldlyConfiguration.MaxEnumerableItemsInMessages);
+        var positions = new List<WalkedPosition>(shown);
+        var next = 0;
+        for (var i = 0; i < shown; i++)
+        {
+            var differs = next < differing.Count && differing[next] == i;
+            if (differs)
+                next++;
+
+            positions.Add(new(HasActual: true, actual[i], differs));
+        }
+
+        return Text(positions, cutShort: shown < actual.Count);
+    }
+
+    private static string Text(IEnumerable<WalkedPosition> positions, bool cutShort)
+    {
+        var items = positions.Select(Format).ToList();
+        if (cutShort)
             items.Add(StringHelpers.EnumerableTruncationMarker);
 
         return "[" + string.Join(", ", items) + "]";

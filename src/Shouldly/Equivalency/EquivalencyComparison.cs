@@ -25,9 +25,10 @@ internal sealed class EquivalencyComparison
     private readonly EquivalencyOptions _options;
     private readonly List<EquivalencyDifference> _differences = [];
 
-    // The types, in the order first met, of values that differed member by member though their type's own equality
-    // calls them equal (see ConsultOwnEquality). A failure names each once.
-    private readonly List<Type> _equalByOwnEquality = [];
+    // The types of values that differed member by member though their type's own equality calls them equal (see
+    // ConsultOwnEquality): one for each value, with the index of the first of its differences. A failure names each type
+    // once, if it shows that difference of any of its values.
+    private readonly List<(Type Type, int FirstDifference)> _equalByOwnEquality = [];
 
     // Pairs already compared. Made when first needed, as a trial that fails never does.
     private HashSet<VisitedPair>? _visitedPairs;
@@ -46,10 +47,6 @@ internal sealed class EquivalencyComparison
     // reach the end of the stack in good time. A cycle of up to this many values is found.
     private const int RepeatedValueWindow = 1000;
 
-    // How many differences are reported of a comparison that was stopped. Values that nest without end can differ at
-    // every level.
-    private const int DifferencesKeptWhenStopped = 10;
-
     // For the methods that recurse at each level of a graph. A test compares a deep graph once, so they would otherwise
     // run as the JIT first compiles them, with frames twice the size, and get half as deep. This is
     // MethodImplOptions.AggressiveOptimization, which netstandard2.0 doesn't name; .NET Framework ignores it.
@@ -65,6 +62,9 @@ internal sealed class EquivalencyComparison
     // it does without, unless it is there to say where a shape was missing or the stack ran out (see IsEquivalent).
     private readonly bool _tracksPaths;
     private NotSupportedException? _missingShape;
+
+    // Whether the stack ran out before the end (see AddStop).
+    private bool _wasStopped;
 
     // The first shape missing from the trials of the matching in progress.
     private NotSupportedException? _missingShapeOfTrial;
@@ -121,14 +121,26 @@ internal sealed class EquivalencyComparison
         if (comparison._differences.Count == 0)
             return;
 
-        throw Fail.ShouldBeEquivalentTo.With(comparison._differences, comparison._equalByOwnEquality)
-            .For(actual, customMessage, actualExpression, inner: comparison.CollectMemberAccessException());
+        // Everything a failure carries is of the differences it shows: the notes name values that it shows, and a runner
+        // that writes out the inner exceptions would otherwise go past the limit.
+        var shown = comparison._differences;
+        if (!comparison._wasStopped)
+            shown = [.. shown.Take(ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages)];
+
+        var equalByOwnEquality = comparison._equalByOwnEquality
+            .Where(note => note.FirstDifference < shown.Count)
+            .Select(note => note.Type)
+            .Distinct()
+            .ToList();
+
+        throw Fail.ShouldBeEquivalentTo.With(shown, comparison._differences.Count, equalByOwnEquality)
+            .For(actual, customMessage, actualExpression, inner: CollectMemberAccessException(shown));
     }
 
-    private Exception? CollectMemberAccessException()
+    private static Exception? CollectMemberAccessException(List<EquivalencyDifference> shown)
     {
         List<Exception>? exceptions = null;
-        foreach (var difference in _differences)
+        foreach (var difference in shown)
         {
             if (difference.Kind != EquivalencyDifferenceKind.MemberAccessFailed)
                 continue;
@@ -340,11 +352,19 @@ internal sealed class EquivalencyComparison
 #endif
     }
 
+    /// <summary>
+    /// Reports where the comparison was stopped, after as many of the differences found before it as a message shows.
+    /// The others are dropped, not counted: values that nest without end can differ at every level.
+    /// </summary>
     private void AddStop(NestedTooDeeplyException stopped)
     {
-        var dropped = _differences.Count - DifferencesKeptWhenStopped;
+        _wasStopped = true;
+
+        var limit = ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages;
+        var dropped = _differences.Count - limit;
         if (dropped > 0)
-            _differences.RemoveRange(DifferencesKeptWhenStopped, dropped);
+            _differences.RemoveRange(limit, dropped);
+        _equalByOwnEquality.RemoveAll(note => note.FirstDifference >= limit);
 
         _differences.Add(new(
             EquivalencyDifferenceKind.NestedTooDeeply,
@@ -553,8 +573,47 @@ internal sealed class EquivalencyComparison
             return;
         }
 
+        var before = _differences.Count;
+        var differingItems = _isTrial ? null : new List<int>();
         for (var i = 0; i < actualList.Count && !_trialFailed; i++)
+        {
+            var beforeItem = _differences.Count;
             CompareNodes(actualList[i], expectedList[i], elementType, AppendElement(path, i));
+
+            // An item that isn't a plain value counts even when it is equal, as showing the sequences writes it out.
+            if (!EquivalencyDifference.IsPlainOrNull(actualList[i]) || !EquivalencyDifference.IsPlainOrNull(expectedList[i]))
+                differingItems = null;
+            else if (_differences.Count > beforeItem && !_differences[beforeItem].IsBetweenPlainValues)
+                differingItems = null;
+            else if (_differences.Count > beforeItem)
+                differingItems?.Add(i);
+        }
+
+        if (differingItems is not null)
+            FoldItems(actualList, expectedList, differingItems, path, before);
+    }
+
+    /// <summary>
+    /// Reports the differing items of two sequences of plain values as one difference, which shows both sequences and
+    /// marks the items, when there are more than a message shows. Listing them would leave most out, at several lines
+    /// each. They are still listed when none of them is among the items a message shows of a sequence, or when the two
+    /// sides of one that is read the same: only a listed item says how they differ.
+    /// </summary>
+    private void FoldItems(List<object?> actual, List<object?> expected, List<int> differingItems, EquivalencyPath path, int before)
+    {
+        if (differingItems.Count <= ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages ||
+            differingItems[0] >= ShouldlyConfiguration.MaxEnumerableItemsInMessages)
+            return;
+
+        // Each differing item is one difference, in the same order.
+        for (var i = 0; i < differingItems.Count && differingItems[i] < ShouldlyConfiguration.MaxEnumerableItemsInMessages; i++)
+        {
+            if (_differences[before + i].Detail is not null)
+                return;
+        }
+
+        _differences.RemoveRange(before, _differences.Count - before);
+        _differences.Add(new(EquivalencyDifferenceKind.ItemsMismatch, path, expected, actual, differingItems: differingItems));
     }
 
     private void CompareMultidimensionalArrays(object actual, object expected, DeclaredTypes elementType, EquivalencyPath path)
@@ -970,8 +1029,9 @@ internal sealed class EquivalencyComparison
 
         if (equal)
         {
-            if (!_equalByOwnEquality.Contains(shape.Type))
-                _equalByOwnEquality.Add(shape.Type);
+            // Noted for each of the type's values, as which of them the failure shows isn't known yet. A value inside
+            // another of its type is noted first, and its differences can be left out when the outer one's are shown.
+            _equalByOwnEquality.Add((shape.Type, before.Differences));
         }
         else if (differingMembers.Count > 1 && !shape.IsRecord && !HasUncomparableMember(before) && ReadsAsAValue(actual, expected))
         {

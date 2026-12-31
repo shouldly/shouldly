@@ -297,6 +297,90 @@ public class LineDiffScenarios
         diff.ShouldContain($"Actual:   {shownPrefix}{actual}");
     }
 
+    [Theory]
+    [InlineData("\u001b[1m")]
+    [InlineData("\t")]
+    [InlineData("\u00A0")]
+    public void MarkersPointAtTheDifferenceAfterEscapedCharacters(string escaped)
+    {
+        var message = Should.Throw<ShouldAssertException>(() =>
+            $"first\n{escaped}new".ShouldBe($"first\n{escaped}old")).Message;
+        var lines = message.Split('\n').Select(line => line.TrimEnd()).ToArray();
+        var expectedLine = Array.FindIndex(lines, line => line.TrimStart().StartsWith("Expected: ", StringComparison.Ordinal));
+
+        var column = lines[expectedLine].IndexOf("old", StringComparison.Ordinal);
+        lines[expectedLine - 1].Length.ShouldBe(column + 1);
+        lines[expectedLine + 1].IndexOf("new", StringComparison.Ordinal).ShouldBe(column);
+        lines[expectedLine + 2].Length.ShouldBe(column + 1);
+        lines[expectedLine].ShouldNotContain(escaped);
+    }
+
+    [Theory]
+    [InlineData("\U0001F600\a")]
+    [InlineData("\U0001F600\u200D\a")]
+    [InlineData("\U0001F600\u200D\t")]
+    public void MarkersCountAnEscapedCharacterAfterAnEmoji(string prefix)
+    {
+        var message = Should.Throw<ShouldAssertException>(() => $"first\n{prefix}new".ShouldBe($"first\n{prefix}old")).Message;
+        var lines = message.Split('\n').Select(line => line.TrimEnd()).ToArray();
+        var expectedLine = Array.FindIndex(lines, line => line.TrimStart().StartsWith("Expected: ", StringComparison.Ordinal));
+
+        // The emoji is two columns wide, and the escaped character is two more.
+        var column = "Expected: ".Length + 4;
+        lines[expectedLine - 1].Length.ShouldBe(column + 1);
+        lines[expectedLine + 2].Length.ShouldBe(column + 1);
+    }
+
+    [Theory]
+    [InlineData("\t", "\\t", "␉")]
+    [InlineData("\u001b", "\\u001B", "␛")]
+    [InlineData("\u0085", "\\u0085", "<U+0085>")]
+    [InlineData("\u00A0", "\\u00A0", "<U+00A0>")]
+    public void AnEscapedCharacterAndLiteralEscapeTextLookDifferent(string character, string literal, string shown)
+    {
+        var diff = GetDiffLines($"a{literal}b\nz", $"a{character}b\nz");
+
+        diff.ShouldContain($"Expected: a{literal}b");
+        diff.ShouldContain($"Actual:   a{shown}b");
+    }
+
+    [Theory]
+    [InlineData(EscapeStyle.Descriptive, "\t", "<TAB>", "\\t")]
+    [InlineData(EscapeStyle.Descriptive, "\r", "<CR>", "\\r")]
+    [InlineData(EscapeStyle.Descriptive, "\u00A0", "<U+00A0>", "\\u00A0")]
+    [InlineData(EscapeStyle.ControlPictures, "\t", "␉", "\\t")]
+    [InlineData(EscapeStyle.ControlPictures, "\u00A0", "\\u00A0", "<U+00A0>")]
+    public void AnEscapedCharacterAndTheSameTextLookDifferentInEveryStyle(
+        EscapeStyle style, string character, string literal, string shown)
+    {
+        using var _ = EscapeStyleScope.For(style);
+
+        var diff = GetDiffLines($"a{literal}b\nz", $"a{character}b\nz");
+
+        diff.ShouldContain($"Expected: a{literal}b");
+        diff.ShouldContain($"Actual:   a{shown}b");
+    }
+
+    [Fact]
+    public void AMovedLineKeepsItsUsualEscapes()
+    {
+        var diff = GetDiffLines("\ta\n\tb\nz", "\tb\n\ta\nz");
+
+        diff.ShouldContain(line => line.Contains(@"\ta"));
+        diff.ShouldNotContain(line => line.Contains('␉'));
+    }
+
+    [Fact]
+    public void ControlCharactersInTheDiffFollowTheEscapeStyle()
+    {
+        using var _ = EscapeStyleScope.For(EscapeStyle.Descriptive);
+
+        var diff = GetDiffLines("first\n\told", "first\n\tnew");
+
+        diff.ShouldContain("Expected: <TAB>old");
+        diff.ShouldContain("Actual:   <TAB>new");
+    }
+
     private static string[] GetDiffLines(string expected, string actual, StringCompareShould sensitivity = 0)
     {
         var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected, sensitivity)).Message;

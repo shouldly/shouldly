@@ -13,11 +13,7 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
 {
     private const string ObsoleteMessage =
         "Use ShouldSatisfy instead. This overload cannot capture the asserted expression via " +
-        "CallerArgumentExpression and falls back to stack-trace parsing, which is not trim- or AOT-safe.";
-
-    private const string NotAotSafeMessage =
-        "Without a CallerArgumentExpression the asserted expression is recovered by walking the stack " +
-        "trace and reading source, which the trimmer cannot preserve. Use ShouldSatisfy instead.";
+        "CallerArgumentExpression, so the failure message may show the value rather than the expression.";
 
     /// <summary>
     /// Asserts that the actual value satisfies all specified conditions, where each condition
@@ -46,7 +42,6 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
     /// Asserts that the actual value satisfies all specified conditions.
     /// </summary>
     [Obsolete(ObsoleteMessage)]
-    [RequiresUnreferencedCode(NotAotSafeMessage)]
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void ShouldSatisfyAllConditions<T>(this T actual, [InstantHandle] params Action<T>[] conditions)
     {
@@ -57,7 +52,6 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
     /// Asserts that the actual value satisfies all specified conditions with a custom message.
     /// </summary>
     [Obsolete(ObsoleteMessage)]
-    [RequiresUnreferencedCode(NotAotSafeMessage)]
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void ShouldSatisfyAllConditions<T>(this T actual, string? customMessage, [InstantHandle] params Action<T>[] conditions)
     {
@@ -68,7 +62,6 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
     /// Asserts that the actual object satisfies all specified conditions.
     /// </summary>
     [Obsolete(ObsoleteMessage)]
-    [RequiresUnreferencedCode(NotAotSafeMessage)]
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void ShouldSatisfyAllConditions(this object? actual, [InstantHandle] params Action[] conditions)
     {
@@ -79,7 +72,6 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
     /// Asserts that the actual object satisfies all specified conditions with a custom message.
     /// </summary>
     [Obsolete(ObsoleteMessage)]
-    [RequiresUnreferencedCode(NotAotSafeMessage)]
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void ShouldSatisfyAllConditions(this object? actual, string? customMessage, [InstantHandle] params Action[] conditions)
     {
@@ -89,9 +81,9 @@ public static partial class ShouldSatisfyAllConditionsTestExtensions
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void SatisfyAllConditionsViaStackWalking(object? actual, string? customMessage, Action[] conditions)
     {
-        // The obsolete params overloads have no CallerArgumentExpression, so the asserted
-        // expression is recovered by stack-walking. Opt out of the trip-wire that otherwise
-        // forbids that fallback (see ShouldlyConfiguration.AllowStackWalking).
+        // The obsolete params overloads have no CallerArgumentExpression, so the failure falls back to
+        // stack-walking (netstandard2.0 only) or to the value (see Subject). Opt out of the trip-wire
+        // that otherwise forbids that (see ShouldlyConfiguration.AllowStackWalking).
         using (ShouldlyConfiguration.AllowStackWalking())
         {
             ShouldSatisfy(actual, conditions, customMessage, actualExpression: null);

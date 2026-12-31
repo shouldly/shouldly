@@ -78,7 +78,7 @@ sealed class NotThrowFailure(bool extensionForm = false, [CallerMemberName] stri
                          should not throw
                      {expectedType.ToStringAwesomely()}
                          but did, with message
-                     "{thrown.Message}"
+                     "{thrown.Message.EscapeControlCharactersInExceptionMessage()}"
                      """;
             }
 
@@ -90,7 +90,7 @@ sealed class NotThrowFailure(bool extensionForm = false, [CallerMemberName] stri
                      but threw
                  {thrownType.ToStringAwesomely()}
                      with message
-                 "{thrown.Message}"
+                 "{thrown.Message.EscapeControlCharactersInExceptionMessage()}"
                  """;
         }
 
@@ -100,7 +100,7 @@ sealed class NotThrowFailure(bool extensionForm = false, [CallerMemberName] stri
                  should not throw but threw
              {expectedValue.ToStringAwesomely()}
                  with message
-             "{exceptionMessage}"
+             "{exceptionMessage.EscapeControlCharactersInExceptionMessage()}"
              """;
     }
 }

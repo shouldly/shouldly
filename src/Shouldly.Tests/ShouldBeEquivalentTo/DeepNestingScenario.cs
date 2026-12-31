@@ -125,6 +125,23 @@ public class DeepNestingScenario
         }
     }
 
+    // Where the comparison stopped is shown in the place of the difference that the note is on.
+    [Fact]
+    public void NoteOnValuesLeftOutOfAStoppedComparisonIsLeftOutToo()
+    {
+        MessageOf(items: 9).ShouldContain("Loose's own equality");
+        MessageOf(items: 10).ShouldNotContain("Loose's own equality");
+
+        static string MessageOf(int items)
+        {
+            var message = FailureOf(() =>
+                new Mixed(new int[items], new(1, "a", null)).ShouldBeEquivalentTo(
+                    new Mixed(Enumerable.Repeat(1, items).ToArray(), new(1, "b", null))));
+            ShouldSayItStopped(message, nameof(Endless));
+            return message;
+        }
+    }
+
     // An element of a set or a dictionary is tried against the others by a comparison of its own.
     [Fact]
     public void ReachingTheEndOfTheStackInsideAnUnorderedCollectionFails()
@@ -275,6 +292,13 @@ public class DeepNestingScenario
     public class Faulty(bool throws)
     {
         public EndlessRecord Record => throws ? throw new InvalidOperationException("no record") : new(1);
+        public Endless Next => new(1);
+    }
+
+    public class Mixed(int[] items, Loose loose)
+    {
+        public int[] Items => items;
+        public Loose Loose => loose;
         public Endless Next => new(1);
     }
 
