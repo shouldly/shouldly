@@ -4,15 +4,13 @@ using Shouldly.Internals.Failures;
 
 namespace Shouldly;
 
-// A union is checked as C# matches a type pattern on it: by what it holds. Its own type still counts, so a check of the
-// union's own type passes too.
 public static partial class ShouldBeTestExtensions
 {
     /// <summary>
-    /// Asserts that the actual object is assignable to the type <typeparamref name="T"/>. A union is assignable to the
-    /// type when it, or what it holds, is.
+    /// Asserts that the actual object is assignable to the type <typeparamref name="T"/>, or is a union that holds
+    /// one that is.
     /// </summary>
-    /// <returns><paramref name="actual"/> as a <typeparamref name="T"/>; for a union whose own type isn't one, what it holds.</returns>
+    /// <returns><paramref name="actual"/>, or what it holds when that is what matched.</returns>
     [return: NotNullIfNotNull(nameof(actual))]
     public static T? ShouldBeAssignableTo<T>(this object? actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
@@ -22,8 +20,7 @@ public static partial class ShouldBeTestExtensions
     }
 
     /// <summary>
-    /// Asserts that the actual object is assignable to the specified type. A union is assignable to the type when it,
-    /// or what it holds, is.
+    /// Asserts that the actual object is assignable to the specified type, or is a union that holds one that is.
     /// </summary>
     public static void ShouldBeAssignableTo(this object? actual, Type expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
@@ -34,10 +31,9 @@ public static partial class ShouldBeTestExtensions
     }
 
     /// <summary>
-    /// Asserts that the actual object is exactly of the type <typeparamref name="T"/>. A union is of the type when it,
-    /// or what it holds, is.
+    /// Asserts that the actual object is exactly of the type <typeparamref name="T"/>, or is a union that holds one.
     /// </summary>
-    /// <returns><paramref name="actual"/> as a <typeparamref name="T"/>; for a union whose own type isn't one, what it holds.</returns>
+    /// <returns><paramref name="actual"/>, or what it holds when that is what matched.</returns>
     public static T ShouldBeOfType<T>([NotNull] this object? actual, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
@@ -46,8 +42,7 @@ public static partial class ShouldBeTestExtensions
     }
 
     /// <summary>
-    /// Asserts that the actual object is exactly of the specified type. A union is of the type when it, or what it
-    /// holds, is.
+    /// Asserts that the actual object is exactly of the specified type, or is a union that holds one.
     /// </summary>
     public static void ShouldBeOfType([NotNull] this object? actual, Type expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
@@ -78,8 +73,7 @@ public static partial class ShouldBeTestExtensions
     }
 
     /// <summary>
-    /// Asserts that the actual object is not assignable to the specified type. A union fails when it, or what it holds,
-    /// is assignable to the type.
+    /// Asserts that the actual object is not assignable to the specified type, nor what it holds when it is a union.
     /// </summary>
     public static void ShouldNotBeAssignableTo(this object? actual, Type expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
@@ -98,8 +92,7 @@ public static partial class ShouldBeTestExtensions
     }
 
     /// <summary>
-    /// Asserts that the actual object is not exactly of the specified type. A union fails when it, or what it holds, is
-    /// of the type.
+    /// Asserts that the actual object is not exactly of the specified type, nor what it holds when it is a union.
     /// </summary>
     public static void ShouldNotBeOfType(this object? actual, Type expected, string? customMessage = null,
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)

@@ -17,7 +17,7 @@ public class ShouldlyPassesCallerArgumentExpressionsExplicitly
     public static TheoryData<string> Targets =>
     [
         "netstandard2.0", "net8.0", "net10.0",
-        // Its source needs IUnion, which only .NET 11's BCL has.
+        // Needs .NET 11's IUnion.
 #if NET11_0_OR_GREATER
         "net11.0",
 #endif

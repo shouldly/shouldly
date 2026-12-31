@@ -1,7 +1,5 @@
 namespace Shouldly.Tests.ShouldBe;
 
-// A union is compared, and shown in a failure message, as what it holds, the way C# matches patterns on it. An
-// equality rule for the union's own type decides before that.
 public class UnionScenarios
 {
     [Fact]
@@ -47,7 +45,6 @@ public class UnionScenarios
     [Fact]
     public void ShouldCompareWhatItHoldsByShouldlysRules()
     {
-        // Numbers of different types compare by value, as they do outside a union.
         object id = (IdOrName)42;
         id.ShouldBe(42L);
     }

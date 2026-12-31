@@ -1,6 +1,5 @@
 namespace Shouldly.Tests.ShouldBeNull;
 
-// A union that holds nothing counts as null, as the null pattern matches it in C#.
 public class UnionScenario
 {
     [Fact]

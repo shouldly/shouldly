@@ -39,10 +39,7 @@ public static class EquivalencyShapeRegistry
         params EquivalencyShapeMember[] members) =>
         Add(type, EquivalencyNodeKind.Dictionary, traits, members, keyType: keyType, valueType: valueType, getEntries: getEntries);
 
-    /// <summary>
-    /// Registers a union, which has no shape of its own, as it is compared by what it holds. Every assertion reads it
-    /// this way, not only <c>ShouldBeEquivalentTo</c>.
-    /// </summary>
+    /// <summary>Registers how every assertion reads what a union holds.</summary>
     public static void AddUnion(Type type, EquivalencyShapeMember value) =>
         Internals.Unions.Register(type, value.GetValue);
 

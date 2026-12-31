@@ -29,7 +29,6 @@ static class StringHelpers
         if (NullEquivalence.IsNull(value))
             return "null";
 
-        // A union reads as what it holds, as C# matches patterns on it.
         if (Unions.TryGetContents(value, out var contents))
             return FormatUnion(value, contents);
 
@@ -108,7 +107,6 @@ static class StringHelpers
     /// <param name="equality">How the assertion compared them, or null when that isn't known.</param>
     internal static string? ToStringAsCompared(this object? value, object? other, Equality? equality)
     {
-        // What two unions hold is what was compared, though either can be a sequence itself.
         value = Unions.Unwrap(value);
         other = Unions.Unwrap(other);
 
@@ -126,7 +124,7 @@ static class StringHelpers
 
     private static string? FormatUnion(object value, object? contents)
     {
-        // Only a union that is a class can hold itself.
+        // A union that is a class can hold itself.
         var original = CapturedSequence.Original(value);
         if (original is ValueType)
             return contents.ToStringAwesomely();

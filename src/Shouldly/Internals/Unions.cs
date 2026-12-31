@@ -3,25 +3,12 @@ using System.Collections.Concurrent;
 namespace Shouldly.Internals;
 
 /// <summary>
-/// C# 15 union types. A union holds one value of one of its case types, and C# reads a union as what it holds: a type
-/// pattern such as <c>pet is Dog</c> tests what the union holds, and the <c>null</c> pattern matches a union that holds
-/// nothing. Shouldly reads a union the same way, so it compares, formats and checks the type of what a union holds,
-/// and takes an empty union for null (see <see cref="NullEquivalence"/>).
+/// Reads a C# 15 union as what it holds, as C#'s patterns do.
 /// </summary>
 /// <remarks>
-/// <para>
-/// A union is a class or struct marked <c>[System.Runtime.CompilerServices.Union]</c> whose <c>Value</c> property
-/// returns what it holds. The compiler generates one for a <c>union</c> declaration, and implements <c>IUnion</c>.
-/// From .NET 11 that interface is .NET's own, and the net11.0 build reads a union through it, which needs no
-/// reflection.
-/// </para>
-/// <para>
-/// Any other union is recognised by the name of its attribute, and read by reflection: a hand-written one needn't
-/// implement <c>IUnion</c>, and a project for an older .NET declares the attribute and the interface itself, so they
-/// are different types in each assembly. Trimming keeps the attribute but not <c>Value</c>, which nothing is seen to
-/// use. The code that Shouldly.SourceGeneration generates registers how to read such a union; without that, reading
-/// it throws, rather than comparing the union as something else.
-/// </para>
+/// Before .NET 11 each project declares its own <c>UnionAttribute</c> and <c>IUnion</c>, and a hand-written union
+/// needn't implement <c>IUnion</c>, so those are found by the attribute's name. Trimming removes their <c>Value</c>
+/// unless generated code has registered it.
 /// </remarks>
 static class Unions
 {
@@ -29,20 +16,18 @@ static class Unions
     private const string IUnionName = "System.Runtime.CompilerServices.IUnion";
     private const string MemberProviderName = "IUnionMembers";
 
-    // How to read what a union of each type met holds, or null for a type that isn't a union.
+    // Null for a type that isn't a union.
     private static readonly ConcurrentDictionary<Type, Func<object, object?>?> Readers = new();
 
-    /// <summary>Says how to read what a union of a type holds, so that it takes no reflection.</summary>
     public static void Register(Type type, Func<object, object?> read) =>
         Readers[type] = read;
 
     /// <summary>
-    /// Whether <paramref name="value"/> is a union. When it is, <paramref name="contents"/> is what it holds: null
-    /// for an empty union.
+    /// Whether <paramref name="value"/> is a union, and what it holds: null for an empty one.
     /// </summary>
     public static bool TryGetContents([NotNullWhen(true)] object? value, out object? contents)
     {
-        // A union can be a sequence too, which an assertion or its message may have captured.
+        // A union can be a sequence too.
         if (value is ICapturedSequence captured)
             value = captured.Original;
 
@@ -64,18 +49,15 @@ static class Unions
         return false;
     }
 
-    /// <summary>Whether <paramref name="value"/> is a union.</summary>
     public static bool IsUnion([NotNullWhen(true)] object? value) =>
         TryGetContents(value, out _);
 
-    /// <summary>Whether a value of <paramref name="type"/> is a union.</summary>
     public static bool IsUnionType(Type type) =>
 #if NET11_0_OR_GREATER
         typeof(IUnion).IsAssignableFrom(type) ||
 #endif
         type.CustomAttributes.Any(attribute => attribute.AttributeType.FullName == UnionAttributeName);
 
-    /// <summary>Whether <paramref name="value"/> is a union that holds nothing.</summary>
     public static bool IsEmpty([NotNullWhen(true)] object? value) =>
         TryGetContents(value, out var contents) && contents is null;
 
@@ -96,27 +78,26 @@ static class Unions
                 "[GenerateEquivalencyShape] on the type or [assembly: GenerateEquivalencyShape(typeof(...))] in the test project.");
     }
 
-    // The generator's TypeTraits.FindValueOfUnion finds the same property of a symbol.
+    // Keep in step with the generator's TypeTraits.FindValueOfUnion.
     [UnconditionalSuppressMessage("Trimming", "IL2070",
         Justification = "Finds the Value property of a union. If trimming removed it, FindReader throws, and says how to keep it.")]
     [UnconditionalSuppressMessage("Trimming", "IL2075",
         Justification = "Finds the Value property of an interface that a union implements. If trimming removed it, FindReader throws, and says how to keep it.")]
     private static PropertyInfo? FindValueProperty(Type type)
     {
-        // A union can nest an interface that stands in for its own members, which C# then doesn't look at.
+        // C# reads a nested IUnionMembers in place of the union's own members.
         var interfaces = type.GetInterfaces();
         return ValueOf(interfaces.FirstOrDefault(candidate => candidate.Name == MemberProviderName && IsNestedIn(candidate, type))) ??
                type.GetProperty("Value", BindingFlags.Public | BindingFlags.Instance, null, typeof(object), Type.EmptyTypes, null) ??
                ValueOf(interfaces.FirstOrDefault(candidate => candidate.FullName == IUnionName));
 
-        // An interface's own GetProperty doesn't look at the interfaces it inherits from.
+        // GetProperty doesn't search the interfaces that an interface inherits.
         static PropertyInfo? ValueOf(Type? provider) =>
             provider?.GetInterfaces().Prepend(provider)
                 .Select(source => source.GetProperty("Value"))
                 .FirstOrDefault(property => property?.PropertyType == typeof(object));
     }
 
-    // The type an interface is nested in is the generic definition, whatever its type arguments.
     private static bool IsNestedIn(Type nested, Type type) =>
         nested.DeclaringType == (type.IsGenericType ? type.GetGenericTypeDefinition() : type);
 }

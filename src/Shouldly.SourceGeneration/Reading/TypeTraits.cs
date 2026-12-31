@@ -128,12 +128,11 @@ internal static class TypeTraits
          Implements(type, "System.Collections.Generic.IReadOnlyList`1"));
 
     /// <summary>
-    /// The property that says what a C# 15 union holds, as Shouldly's Unions finds it. Null for a type that isn't one.
+    /// The property that says what a C# 15 union holds, or null for any other type. Keep in step with Shouldly's Unions.
     /// </summary>
     public static IPropertySymbol? FindValueOfUnion(INamedTypeSymbol type)
     {
-        // The compiler adds the attribute to a union declaration only as it writes it out, but does say that it
-        // implements the interface. A hand-written union has the attribute, and needn't implement the interface.
+        // The symbol of a union declaration doesn't have the attribute, and a hand-written union needn't have the interface.
         var union = FindInterface(type, "System.Runtime.CompilerServices.IUnion");
         if (type.TypeKind == TypeKind.Interface || union is null && !HasAttribute(type, "System.Runtime.CompilerServices.UnionAttribute"))
             return null;
@@ -148,8 +147,7 @@ internal static class TypeTraits
     }
 
     /// <summary>
-    /// The types a union can hold: those it can be made from, with a constructor or, when it nests an interface that
-    /// stands in for its own members, with that interface's <c>Create</c> methods.
+    /// The types a union can hold: those its constructors take, or the <c>Create</c> methods of a nested <c>IUnionMembers</c>.
     /// </summary>
     public static IEnumerable<ITypeSymbol> CaseTypesOf(INamedTypeSymbol type) =>
         (MemberProviderOf(type) is { } provider

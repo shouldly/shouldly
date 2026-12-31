@@ -1,6 +1,5 @@
 namespace Shouldly.Tests.ShouldBeOfType;
 
-// A union is of the type of what it holds, as a type pattern on it tests, and still of its own type.
 public class UnionScenario
 {
     [Fact]

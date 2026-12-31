@@ -71,8 +71,6 @@ readonly struct EqualityStep
     /// </summary>
     public static EqualityStep Structural(object expected, object actual)
     {
-        // A union is compared by what it holds, as C# matches patterns on it. An equality rule for the union's own type
-        // has decided before this, and one for what it holds decides when that is compared.
         if (Unions.IsUnion(expected) || Unions.IsUnion(actual))
             return new(EqualityStepKind.Union);
 
@@ -168,10 +166,7 @@ enum EqualityStepKind
     /// <summary>Two System.Text.Json values, compared as JSON.</summary>
     Json,
 
-    /// <summary>
-    /// A union and another value: what the union holds, compared with the other value, or with what that holds when it is
-    /// a union too.
-    /// </summary>
+    /// <summary>At least one is a union, compared by what it holds.</summary>
     Union,
 
     /// <summary>Two strings, compared ordinally.</summary>

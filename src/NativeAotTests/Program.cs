@@ -34,7 +34,7 @@ Passes("a struct with a computed member of its own type", () => new Vector(3, 4)
 Fails("a struct with a computed member of its own type", "Y [System.Double]", () => new Vector(3, 4).ShouldBeEquivalentTo(new Vector(3, 5)));
 Fails("values that nest without end", "Stopped comparing at", () => new Endless(1).ShouldBeEquivalentTo(new Endless(1)));
 
-// .NET 11's compiler implements IUnion for a union, which Shouldly's net11.0 build reads without reflection.
+// Read through .NET 11's IUnion.
 Passes("a union", () => Pet("Rex").ShouldBe(new Dog("Rex")));
 Fails("a union", "Dog { Name = Rex }", () => Pet("Rex").ShouldBe(new Dog("Fido")));
 Passes("the type of what a union holds", () => Pet("Rex").ShouldBeOfType<Dog>().Name.ShouldBe("Rex"));
@@ -45,7 +45,7 @@ Passes("a union member", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Ow
 Fails("a union member", "Name [System.String]", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(Pet("Fido"))));
 Fails("a union member that holds another type", "Pet", () => new Owner(Pet("Rex")).ShouldBeEquivalentTo(new Owner(new Fish { Fins = 2 })));
 
-// A hand-written union needn't implement IUnion. Generated code says how to read one, for every assertion.
+// Without IUnion, read by generated code.
 Passes("a hand-written union", () => new Outcome("done").ShouldBeEquivalentTo(new Outcome("done")));
 Fails("a hand-written union", "\"done\"", () => new Outcome("done").ShouldBe(new Outcome("failed")));
 Fails("the type of what a hand-written union holds", "System.String", () => new Outcome("done").ShouldNotBeOfType<string>());

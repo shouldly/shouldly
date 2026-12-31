@@ -39,7 +39,6 @@ internal abstract record ShapeModel(
         : ShapeModel(Key, DisplayName, Type, Traits, Members);
 
     /// <summary>A C# 15 union, which is compared by what it holds.</summary>
-    /// <param name="Value">The member that says what that is.</param>
     public sealed record Union(string Key, string DisplayName, TypeReference Type, MemberModel Value)
         : ShapeModel(Key, DisplayName, Type, ShapeTraits.None, [Value]);
 }

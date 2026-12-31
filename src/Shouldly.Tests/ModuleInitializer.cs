@@ -33,7 +33,7 @@ internal static class ModuleInitializer
         ShouldlyConfiguration.UseEquality<CaseInsensitiveLeaf>((expected, actual) =>
             string.Equals(expected.Text, actual.Text, StringComparison.OrdinalIgnoreCase));
 
-        // Label is a union: a rule for the union's own type decides before what it holds is compared.
+        // A rule for a union's own type.
         ShouldlyConfiguration.UseEquality<Label>((expected, actual) =>
             string.Equals(expected.Value?.ToString(), actual.Value?.ToString(), StringComparison.OrdinalIgnoreCase));
 

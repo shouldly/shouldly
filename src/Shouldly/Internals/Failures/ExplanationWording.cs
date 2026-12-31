@@ -153,7 +153,6 @@ static class ExplanationWording
             case EqualityStepKind.Rule:
                 return new(ByRule(differences.Step.Value.RuleType!));
 
-            // A union is compared by what it holds, so that is where the difference is.
             case EqualityStepKind.Union:
                 return ByShouldlyEquality(Unions.Unwrap(actual), Unions.Unwrap(expected), depth + 1);
 
@@ -213,7 +212,7 @@ static class ExplanationWording
     /// </summary>
     private static Finding ByTheirOwnEquality(object actual, object expected, int depth)
     {
-        // A union member of a record: what the unions hold is where they differ.
+        // A union member of a record.
         if (Unions.IsUnion(actual) || Unions.IsUnion(expected))
             return ByShouldlyEquality(Unions.Unwrap(actual), Unions.Unwrap(expected), depth + 1) ?? new(Differ(actual, expected));
 

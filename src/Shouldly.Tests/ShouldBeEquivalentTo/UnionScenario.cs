@@ -1,6 +1,5 @@
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
-// A union is compared by what it holds, as ShouldBe compares it, wherever it sits in the graph.
 public class UnionScenario
 {
     [Fact]

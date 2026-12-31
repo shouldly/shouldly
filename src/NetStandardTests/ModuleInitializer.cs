@@ -4,7 +4,7 @@ namespace NetStandardTests;
 
 internal static class ModuleInitializer
 {
-    // The rule that UnionScenarios expects of Shouldly.Tests' own module initializer.
+    // UnionScenarios needs this rule.
     [ModuleInitializer]
     internal static void Initialize() =>
         ShouldlyConfiguration.UseEquality<Label>((expected, actual) =>

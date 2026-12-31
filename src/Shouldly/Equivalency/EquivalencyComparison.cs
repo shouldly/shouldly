@@ -201,13 +201,12 @@ internal sealed class EquivalencyComparison
         if (ReferenceEquals(actual, expected) && actual is not ValueType)
             return;
 
-        // A union is compared by what it holds, as C# matches patterns on it and as ShouldBe compares it. What its
-        // member or element declares is the union, which says nothing of the type of what it holds.
+        // The declared type is the union's, which says nothing of what it holds.
         var actualIsUnion = Unions.TryGetContents(actual, out var actualContents);
         var expectedIsUnion = Unions.TryGetContents(expected, out var expectedContents);
         if (actualIsUnion || expectedIsUnion)
         {
-            // A union that is a class can hold another, and so on back to the first.
+            // A union that is a class can hold itself.
             if (!HasSufficientStack())
                 throw new NestedTooDeeplyException(path, expected.GetType());
 

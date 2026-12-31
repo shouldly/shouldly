@@ -29,8 +29,7 @@ sealed class TypeFailure(bool negated = false, [CallerMemberName] string name = 
              """;
     }
 
-    // A union is checked by what it holds, so its message names the type of that, null for an empty union. Only when
-    // the check was of a type the union itself is, as a negated one that failed on it can be, is the union named.
+    // Names the type of what a union holds, unless the check was of a type the union itself is.
     private static Type? TypeOf(object? actual, object? expected)
     {
         if (actual is null)

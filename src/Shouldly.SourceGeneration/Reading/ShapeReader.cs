@@ -47,7 +47,6 @@ internal sealed class ShapeReader
         if (TypeTraits.IsBuiltInLeaf(type))
             return null;
 
-        // A union is compared by what it holds, whatever else it is.
         if (TypeTraits.FindValueOfUnion(type) is { } value)
         {
             reaches.AddRange(TypeTraits.CaseTypesOf(type));

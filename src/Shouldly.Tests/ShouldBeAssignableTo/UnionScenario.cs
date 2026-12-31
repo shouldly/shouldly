@@ -1,6 +1,5 @@
 namespace Shouldly.Tests.ShouldBeAssignableTo;
 
-// A union is assignable to a type when what it holds is, as a type pattern on it tests, or when the union itself is.
 public class UnionScenario
 {
     [Fact]

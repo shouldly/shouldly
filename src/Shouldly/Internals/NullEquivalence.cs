@@ -9,8 +9,7 @@ namespace Shouldly.Internals;
 /// union. A default <c>ImmutableArray&lt;T&gt;</c> is a struct wrapping a null array. Boxed, it isn't null, but
 /// enumerating it throws <see cref="InvalidOperationException"/>, so code that checks for null and then enumerates
 /// fails on it. Comparing, formatting and walking values through this class makes it behave like a null collection
-/// instead (issue #1406). A union that holds nothing matches the <c>null</c> pattern in C#, so it is null here too
-/// (see <see cref="Unions"/>).
+/// instead (issue #1406). C#'s <c>null</c> pattern matches an empty union.
 /// </summary>
 static class NullEquivalence
 {
