@@ -6,7 +6,7 @@ They don't report code that works but could be written another way. How you writ
 
 | Rule | Severity | Reports |
 | --- | --- | --- |
-| [SHLDLY1001](shldly1001.md) | Error | An assertion after `?.`, which is skipped when the value is null |
+| [SHLDLY1001](shldly1001.md) | Warning | An assertion after `?.`, which is skipped when the value is null |
 | [SHLDLY1002](shldly1002.md) | Error | An async assertion that is not awaited |
 | [SHLDLY1003](shldly1003.md) | Warning | An assertion on a task rather than its result |
 | [SHLDLY1004](shldly1004.md) | Warning | A `ValueTask` or other work that is returned to `NotThrow` or `CompleteIn`, but never awaited or run |
@@ -33,7 +33,7 @@ To turn a rule off, or change its severity, set it in an `.editorconfig`:
 dotnet_diagnostic.SHLDLY1003.severity = none
 ```
 
-To allow one assertion, use `#pragma warning disable SHLDLY1003` around it, which works for the errors too.
+To allow one assertion, use `#pragma warning disable SHLDLY1003` around it, which works for SHLDLY1002 too, although it is an error.
 
 To turn every rule off, set `DisableShouldlyAnalyzers` in the project file, or in a `Directory.Build.props` for a whole solution:
 

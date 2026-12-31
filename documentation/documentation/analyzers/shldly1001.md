@@ -1,6 +1,6 @@
 # SHLDLY1001: An assertion after a null-conditional operator can be skipped
 
-**Severity:** error. **Code fix:** yes.
+**Severity:** warning. **Code fix:** yes.
 
 ```csharp
 person?.Name.ShouldBe("Homer");
@@ -21,6 +21,23 @@ If null is a valid value, put the chain in parentheses, so that the assertion al
 ```csharp
 (person?.Name).ShouldBe(expectedName);
 ```
+
+If the assertion is only meant to run when there is a value, use an `if`. It does what the `?.` did, but says so:
+
+```csharp
+if (person is not null)
+    person.Name.ShouldBe("Homer");
+```
+
+There is a code fix for each of these. The one for the `if` is offered when what comes before the `?.` is made up of names and properties, because the `if` repeats it, and a call would run twice.
+
+If a collection can be missing or empty, use an empty one in place of null:
+
+```csharp
+(person?.Children ?? []).ShouldBeEmpty();
+```
+
+The assertion may never have run before, so run the tests after fixing it.
 
 ## What it doesn't report
 

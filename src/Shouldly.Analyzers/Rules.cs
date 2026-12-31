@@ -15,8 +15,8 @@ internal static class Rules
     public static readonly DiagnosticDescriptor SkippedByNullConditional = Create(
         "SHLDLY1001",
         "An assertion after a null-conditional operator can be skipped",
-        "'{0}' is skipped when '{1}' is null, and the test passes. Check it with 'ShouldNotBeNull' first, or put everything before '.{0}' in parentheses.",
-        DiagnosticSeverity.Error);
+        "'{0}' is skipped when '{1}' is null, and the test passes. Check it with 'ShouldNotBeNull' first, put everything before '.{0}' in parentheses, or use an 'if' to skip it on purpose.",
+        DiagnosticSeverity.Warning);
 
     public static readonly DiagnosticDescriptor NotAwaited = Create(
         "SHLDLY1002",

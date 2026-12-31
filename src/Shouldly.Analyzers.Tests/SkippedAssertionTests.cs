@@ -81,7 +81,50 @@ public class SkippedAssertionTests
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
 
     [Theory]
-    [InlineData("""{|SHLDLY1001:number?.ShouldBePositive|}();""", """number.ShouldNotBeNull().ShouldBePositive();""")]
+    [InlineData("""{|SHLDLY1001:person?.Name.ShouldBe|}("Homer");""", "if (person is not null)\n    person.Name.ShouldBe(\"Homer\");")]
+    [InlineData("""{|SHLDLY1001:person?.Partner?.Name.ShouldBe|}("M");""", "if (person?.Partner is not null)\n    person.Partner.Name.ShouldBe(\"M\");")]
+    [InlineData("""{|SHLDLY1001:known.Partner?.Name.ShouldBe|}("M");""", "if (known.Partner is not null)\n    known.Partner.Name.ShouldBe(\"M\");")]
+    [InlineData("""{|SHLDLY1001:Legacy.Person?.Name.ShouldBe|}("Homer");""", "if (Legacy.Person is not null)\n    Legacy.Person.Name.ShouldBe(\"Homer\");")]
+    [InlineData("""{|SHLDLY1001:person?.Partner.ShouldNotBeNull|}()?.Name.ToString();""", "if (person is not null)\n    person.Partner.ShouldNotBeNull()?.Name.ToString();")]
+    [InlineData("""{|SHLDLY1001:number?.ShouldBe|}(3);""", "if (number is not null)\n    number.Value.ShouldBe(3);")]
+    [InlineData("// Why\n{|SHLDLY1001:person?.Name.ShouldBe|}(\"Homer\"); // or not", "// Why\nif (person is not null)\n    person.Name.ShouldBe(\"Homer\"); // or not")]
+    [InlineData("{|SHLDLY1001:person\n    ?.Name\n    .ShouldBe|}(\"Homer\");", "if (person is not null)\n    person\n        .Name\n        .ShouldBe(\"Homer\");")]
+    [InlineData("foreach (var name in names)\n    {|SHLDLY1001:person?.Name.ShouldBe|}(name);", "foreach (var name in names)\n{\n    if (person is not null)\n        person.Name.ShouldBe(name);\n}")]
+    [InlineData("if (names.Count > 0)\n    {|SHLDLY1001:person?.Name.ShouldBe|}(\"a\");\nelse\n    names.ShouldBeEmpty();", "if (names.Count > 0)\n{\n    if (person is not null)\n        person.Name.ShouldBe(\"a\");\n}\nelse\n    names.ShouldBeEmpty();")]
+    public Task FixesByAssertingOnlyWhenTheValueIsNotNull(string statement, string expected) =>
+        Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 2);
+
+    [Theory]
+    [InlineData("Box? box = null; {|SHLDLY1001:box?.Content?.Name.ShouldBe|}(\"x\");", "Box? box = null; if (box?.Content is not null)\n    box.Value.Content.Name.ShouldBe(\"x\");", 2)]
+    [InlineData("""{|SHLDLY1001:number?.ShouldBePositive|}();""", "if (number is not null)\n    number.Value.ShouldBePositive();", 1)]
+    public Task FixesByAssertingOnlyWhenANullableStructHasAValue(string statement, string expected, int codeActionIndex) =>
+        Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex);
+
+    // The value would be written twice, so a call would run twice. Nor can an if take the place of an expression.
+    [Theory]
+    [InlineData("""{|SHLDLY1001:names.FirstOrDefault()?.Length.ShouldBe|}(1);""", """(names.FirstOrDefault()?.Length).ShouldBe(1);""")]
+    [InlineData("""{|SHLDLY1001:known.Children[0]?.Name.ShouldBe|}("Bart");""", """(known.Children[0]?.Name).ShouldBe("Bart");""")]
+    [InlineData("""Should.NotThrow(() => {|SHLDLY1001:person?.Name.ShouldBe|}("Homer"));""", """Should.NotThrow(() => (person?.Name).ShouldBe("Homer"));""")]
+    [InlineData("""var name = {|SHLDLY1001:person?.Name.ShouldNotBeNull|}();""", """var name = (person?.Name).ShouldNotBeNull();""")]
+    public Task OffersNoIfWhereItWouldNotDoTheSame(string statement, string expected) =>
+        Verify.LastFix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
+
+    [Fact]
+    public Task FixAllAssertsOnlyWhenTheValuesAreNotNull() => Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+        Snippet.Around("""
+            {|SHLDLY1001:person?.Name.ShouldBe|}("a");
+            {|SHLDLY1001:person?.Partner?.Name.ShouldBe|}("b");
+            """),
+        Snippet.Around("""
+            if (person is not null)
+                person.Name.ShouldBe("a");
+            if (person?.Partner is not null)
+                person.Partner.Name.ShouldBe("b");
+            """),
+        codeActionIndex: 2);
+
+    [Theory]
+    [InlineData("""Should.NotThrow(() => {|SHLDLY1001:number?.ShouldBePositive|}());""", """Should.NotThrow(() => number.ShouldNotBeNull().ShouldBePositive());""")]
     [InlineData("""{|SHLDLY1001:person?.ShouldNotBeNull|}();""", """person.ShouldNotBeNull();""")]
     public Task OffersOneFixWhenTheOtherIsTheSameOrDoesNotCompile(string statement, string expected) =>
         Verify.OnlyFix<SkippedAssertionCodeFix>(Snippet.Around(statement), Snippet.Around(expected));
@@ -95,8 +138,8 @@ public class SkippedAssertionTests
     public Task OffersNoFixThatBindsToAnotherLibrarysAssertion()
     {
         return Verify.OnlyFix<SkippedAssertionCodeFix>(
-            WithOtherAssertion("""{|SHLDLY1001:number?.ShouldBePositive|}();"""),
-            WithOtherAssertion("""number.ShouldNotBeNull().ShouldBePositive();"""));
+            WithOtherAssertion("""Should.NotThrow(() => {|SHLDLY1001:number?.ShouldBePositive|}());"""),
+            WithOtherAssertion("""Should.NotThrow(() => number.ShouldNotBeNull().ShouldBePositive());"""));
 
         static string WithOtherAssertion(string statement) => Snippet.Around(statement) +
             """

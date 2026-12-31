@@ -43,6 +43,13 @@ internal static class Verify<TAnalyzer>
         (await Run<TCodeFix>(code, fixedCode, codeActionIndex: 0)).ShouldBe(1);
 
     /// <summary>
+    /// Applies the last fix there is. Fails if there are more after it.
+    /// </summary>
+    public static async Task LastFix<TCodeFix>(string statements, string fixedStatements, int codeActionIndex)
+        where TCodeFix : CodeFixProvider, new() =>
+        (await Run<TCodeFix>(Snippet.Around(statements), Snippet.Around(fixedStatements), codeActionIndex)).ShouldBe(codeActionIndex + 1);
+
+    /// <summary>
     /// Returns the most fixes that were offered at once.
     /// </summary>
     private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null)
