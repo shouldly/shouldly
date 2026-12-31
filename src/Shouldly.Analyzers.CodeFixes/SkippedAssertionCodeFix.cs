@@ -244,8 +244,9 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
     /// <summary>
     /// <c>a?.B?.C.ShouldBe(1);</c> to <c>if (a?.B is not null) a.B.C.ShouldBe(1);</c>, which does what the original does,
-    /// but says so. Null when the chain isn't a statement of its own, or when the value isn't only names and properties,
-    /// because it is written twice: a call would run twice, and the compiler wouldn't know that the second isn't null.
+    /// but says so. Null when the chain isn't a statement of its own, or declares a variable, which could be used after it.
+    /// Null too when the value isn't only names and properties, because it is written twice: a call would run twice, and
+    /// the compiler wouldn't know that the second isn't null.
     /// </summary>
     private static StatementSyntax? AssertIfNotNull(
         List<ConditionalAccessExpressionSyntax> accesses,
@@ -255,7 +256,8 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     {
         var last = accesses[accesses.Count - 1];
         if (accesses[0].Parent is not ExpressionStatementSyntax statement ||
-            assertion.Expression is MemberBindingExpressionSyntax { Name.Identifier.ValueText: "ShouldNotBeNull" })
+            assertion.Expression is MemberBindingExpressionSyntax { Name.Identifier.ValueText: "ShouldNotBeNull" } ||
+            DeclaresAVariable(statement))
             return null;
 
         // Decided up front, because the model only knows the nodes of the original tree.
@@ -304,13 +306,17 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             : SyntaxFactory.ElasticMarker;
     }
 
-    private static ExpressionSyntax IsNotNull(ExpressionSyntax value, SemanticModel model)
-    {
-        var nothing = SyntaxFactory.LiteralExpression(SyntaxKind.NullLiteralExpression);
-        return ((CSharpCompilation)model.Compilation).LanguageVersion >= LanguageVersion.CSharp9
-            ? SyntaxFactory.IsPatternExpression(value, SyntaxFactory.UnaryPattern(SyntaxFactory.ConstantPattern(nothing)))
-            : SyntaxFactory.BinaryExpression(SyntaxKind.NotEqualsExpression, value, nothing);
-    }
+    // Those of a lambda stay inside it.
+    private static bool DeclaresAVariable(StatementSyntax statement) =>
+        statement.DescendantNodes(node => node is not AnonymousFunctionExpressionSyntax).Any(node => node is SingleVariableDesignationSyntax);
+
+    // Before C# 9 it is "is object", not "!= null", which could be the type's own operator. A ?. doesn't ask that.
+    private static ExpressionSyntax IsNotNull(ExpressionSyntax value, SemanticModel model) =>
+        ((CSharpCompilation)model.Compilation).LanguageVersion >= LanguageVersion.CSharp9
+            ? SyntaxFactory.IsPatternExpression(value, SyntaxFactory.UnaryPattern(
+                SyntaxFactory.ConstantPattern(SyntaxFactory.LiteralExpression(SyntaxKind.NullLiteralExpression))))
+            : SyntaxFactory.BinaryExpression(
+                SyntaxKind.IsExpression, value, SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.ObjectKeyword)));
 
     private static bool CanBeRepeated(ExpressionSyntax value) => value switch
     {

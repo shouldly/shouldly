@@ -27,9 +27,9 @@ internal static class Verify<TAnalyzer>
         where TCodeFix : CodeFixProvider, new() =>
         FixCode<TCodeFix>(Snippet.Around(statements), Snippet.Around(fixedStatements), codeActionIndex);
 
-    public static Task FixCode<TCodeFix>(string code, string fixedCode, int codeActionIndex = 0)
+    public static Task FixCode<TCodeFix>(string code, string fixedCode, int codeActionIndex = 0, LanguageVersion language = LanguageVersion.CSharp13)
         where TCodeFix : CodeFixProvider, new() =>
-        Run<TCodeFix>(code, fixedCode, codeActionIndex);
+        Run<TCodeFix>(code, fixedCode, codeActionIndex, language: language);
 
     public static Task FixAllInOnePass<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null, string lineEnding = "\n")
         where TCodeFix : CodeFixProvider, new() =>
@@ -52,7 +52,13 @@ internal static class Verify<TAnalyzer>
     /// <summary>
     /// Returns the most fixes that were offered at once.
     /// </summary>
-    private static async Task<int> Run<TCodeFix>(string code, string fixedCode, int codeActionIndex, string? batchFixedCode = null, string lineEnding = "\n")
+    private static async Task<int> Run<TCodeFix>(
+        string code,
+        string fixedCode,
+        int codeActionIndex,
+        string? batchFixedCode = null,
+        string lineEnding = "\n",
+        LanguageVersion language = LanguageVersion.CSharp13)
         where TCodeFix : CodeFixProvider, new()
     {
         var test = new Test<TCodeFix>
@@ -75,7 +81,7 @@ internal static class Verify<TAnalyzer>
 
         test.TestState.AdditionalReferences.AddRange(References);
         test.SolutionTransforms.Add((solution, project) => solution
-            .WithProjectParseOptions(project, new CSharpParseOptions(LanguageVersion.CSharp13))
+            .WithProjectParseOptions(project, new CSharpParseOptions(language))
             .WithProjectCompilationOptions(project, new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable)));
 

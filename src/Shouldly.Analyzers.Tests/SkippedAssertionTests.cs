@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.CSharp;
+
 namespace Shouldly.Analyzers.Tests;
 
 using Verify = Verify<SkippedAssertionAnalyzer>;
@@ -100,12 +102,46 @@ public class SkippedAssertionTests
     public Task FixesByAssertingOnlyWhenANullableStructHasAValue(string statement, string expected, int codeActionIndex) =>
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex);
 
-    // The value would be written twice, so a call would run twice. Nor can an if take the place of an expression.
+    // Before C# 9 there is no "is not null", and "!= null" could be the type's own operator, which ?. doesn't ask.
+    [Fact]
+    public Task FixesByAssertingOnlyWhenTheValueIsNotNullBeforeCSharp9() => Verify.FixCode<SkippedAssertionCodeFix>(
+        OldCode("""{|SHLDLY1001:person?.Name.ShouldBe|}("a");"""),
+        OldCode("if (person is object)\n            person.Name.ShouldBe(\"a\");"),
+        codeActionIndex: 2,
+        LanguageVersion.CSharp8);
+
+    private static string OldCode(string statement) =>
+        $$"""
+        using Shouldly;
+
+        public class Tests
+        {
+            public void Test(Person? person)
+            {
+                {{statement}}
+            }
+        }
+
+        public class Person
+        {
+            public string Name { get; set; } = "";
+        }
+        """;
+
+    [Fact]
+    public Task IfCanHoldAVariableThatOnlyALambdaInItUses() => Verify.Fix<SkippedAssertionCodeFix>(
+        """{|SHLDLY1001:person?.ShouldSatisfy|}([p => { p.Name.ShouldBeOfType<string>(); var name = p.Name; name.ShouldBe("a"); }]);""",
+        "if (person is not null)\n    person.ShouldSatisfy([p => { p.Name.ShouldBeOfType<string>(); var name = p.Name; name.ShouldBe(\"a\"); }]);",
+        codeActionIndex: 2);
+
+    // The value would be written twice, so a call would run twice. Nor can an if take the place of an expression, or
+    // hold the declaration of a variable that is used after it.
     [Theory]
     [InlineData("""{|SHLDLY1001:names.FirstOrDefault()?.Length.ShouldBe|}(1);""", """(names.FirstOrDefault()?.Length).ShouldBe(1);""")]
     [InlineData("""{|SHLDLY1001:known.Children[0]?.Name.ShouldBe|}("Bart");""", """(known.Children[0]?.Name).ShouldBe("Bart");""")]
     [InlineData("""Should.NotThrow(() => {|SHLDLY1001:person?.Name.ShouldBe|}("Homer"));""", """Should.NotThrow(() => (person?.Name).ShouldBe("Homer"));""")]
     [InlineData("""var name = {|SHLDLY1001:person?.Name.ShouldNotBeNull|}();""", """var name = (person?.Name).ShouldNotBeNull();""")]
+    [InlineData("""{|SHLDLY1001:person?.Age.ShouldBe|}(int.TryParse("1", out var age) ? age : 0); age = 2;""", """(person?.Age).ShouldBe(int.TryParse("1", out var age) ? age : 0); age = 2;""")]
     public Task OffersNoIfWhereItWouldNotDoTheSame(string statement, string expected) =>
         Verify.LastFix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
 

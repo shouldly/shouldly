@@ -29,7 +29,7 @@ if (person is not null)
     person.Name.ShouldBe("Homer");
 ```
 
-There is a code fix for each of these. The one for the `if` is offered when what comes before the `?.` is made up of names and properties, because the `if` repeats it, and a call would run twice.
+There is a code fix for each of these. The one for the `if` is offered when the assertion is a statement of its own, and what comes before the `?.` is made up of names and properties. The `if` repeats that part, and a call would run twice.
 
 If a collection can be missing or empty, use an empty one in place of null:
 
