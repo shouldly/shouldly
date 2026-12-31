@@ -1,0 +1,8 @@
+headers
+    should not be
+[["bar" => null], ["foo" => ["1"]]]
+    but was
+[["foo" => ["1"]], ["bar" => null]]
+
+Additional Info:
+    Some additional context

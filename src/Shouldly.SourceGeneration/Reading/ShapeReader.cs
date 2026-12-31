@@ -74,7 +74,7 @@ internal sealed class ShapeReader
 
         EntryTypes? entries = null;
         var (keyType, valueType) = kind == NodeKind.Dictionary ? EntryTypesOf(type) : default;
-        if (kind == NodeKind.Dictionary && !TypeTraits.Implements(type, "System.Collections.IDictionary"))
+        if (kind == NodeKind.Dictionary && !TypeTraits.HasEntriesShouldlyCanRead(type))
         {
             if (Named(keyType!) is not { } namedKey || Named(valueType!) is not { } namedValue)
             {

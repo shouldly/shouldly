@@ -1,0 +1,12 @@
+headers
+    should be
+[["same" => ["0"]], ["foo" => ["2"]], ["missing" => ["5"]]]
+    but was
+[["foo" => ["1"]], ["same" => ["0"]], ["extra" => ["3", "4"]]]
+    difference
+["foo"] should be ["2"] but was ["1"]
+["missing"] is missing
+["extra"] is not expected
+
+Additional Info:
+    Some additional context

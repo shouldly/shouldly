@@ -41,6 +41,10 @@ jobs:
         show-progress: false
 
     - uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: global.json
+        # To run the tests of the net8.0 build.
+        dotnet-version: 8.0.x
 
     - name: Pack and test
       run: ./build.ps1

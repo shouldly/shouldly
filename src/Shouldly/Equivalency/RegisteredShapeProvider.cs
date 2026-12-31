@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.Net;
 using System.Numerics;
@@ -95,6 +96,10 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
         if (type == typeof(object))
             return new RegisteredTypeShape(type, EquivalencyNodeKind.Complex, EquivalencyShapeTraits.None, members: []);
 
+        // What a Hashtable or a NameValueCollection holds, met when one is compared with a list.
+        if (type == typeof(DictionaryEntry))
+            return new RegisteredTypeShape(type, EquivalencyNodeKind.Complex, EquivalencyShapeTraits.None, EntryMembers);
+
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
             return IsNoMoreThanItsItems(type) ? CreateCollectionShape(type) : null;
 
@@ -131,7 +136,7 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
     {
         var interfaces = type.GetInterfaces().Where(i => i.IsGenericType).ToList();
 
-        if (typeof(IDictionary).IsAssignableFrom(type))
+        if (typeof(IDictionary).IsAssignableFrom(type) || typeof(NameValueCollection).IsAssignableFrom(type))
         {
             var arguments = (Find(typeof(IDictionary<,>)) ?? Find(typeof(IReadOnlyDictionary<,>)))?.GetGenericArguments();
             return new(type, EquivalencyNodeKind.Dictionary, OrderOf(type), keyType: arguments?[0], valueType: arguments?[1]);
@@ -171,6 +176,12 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
         new(nameof(Array.IsReadOnly), typeof(bool), static o => ((Array)o).IsReadOnly, isCompared: false),
         new(nameof(Array.IsFixedSize), typeof(bool), static o => ((Array)o).IsFixedSize, isCompared: false),
         new(nameof(Array.IsSynchronized), typeof(bool), static o => ((Array)o).IsSynchronized, isCompared: false),
+    ];
+
+    private static readonly EquivalencyShapeMember[] EntryMembers =
+    [
+        new(nameof(DictionaryEntry.Key), typeof(object), static o => ((DictionaryEntry)o).Key),
+        new(nameof(DictionaryEntry.Value), typeof(object), static o => ((DictionaryEntry)o).Value),
     ];
 
     private static EquivalencyShapeTraits OrderOf(Type type) =>
@@ -236,6 +247,9 @@ internal sealed class RegisteredTypeShape : EquivalencyTypeShape
 
     public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance)
     {
+        if (instance is NameValueCollection collection)
+            return Internals.NameValueEntries.Of(collection).Select(entry => new KeyValuePair<object?, object?>(entry.Key, entry.Value));
+
         if (instance is IDictionary dictionary)
             return ReadEntries(dictionary);
 

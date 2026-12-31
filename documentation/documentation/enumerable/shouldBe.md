@@ -106,3 +106,15 @@ bowlingTeam
 <!-- endInclude -->
 
 The views a dictionary gives of its keys and values (`dictionary.Keys`, `dictionary.Values`) are neither dictionaries nor sets, so against a list they are compared in order. Pass `ignoreOrder: true` to compare them in any order.
+
+### NameValueCollection
+
+A `NameValueCollection` enumerates only its keys, but `ShouldBe` and `ShouldBeEquivalentTo` compare it as a dictionary from each key to the values added under it. The same goes for a type derived from it, such as `WebHeaderCollection` or the one `HttpUtility.ParseQueryString` returns:
+
+```cs
+HttpUtility.ParseQueryString("a=1&b=2").ShouldBe(HttpUtility.ParseQueryString("b=2&a=1"));  // passes: the order of the keys is ignored
+HttpUtility.ParseQueryString("a=1&a=2").ShouldBe(HttpUtility.ParseQueryString("a=2&a=1"));  // fails: the values of a key are compared in order
+HttpUtility.ParseQueryString("a=1").ShouldBe(HttpUtility.ParseQueryString("A=1"));          // fails: keys are case-sensitive
+```
+
+Keys are case-sensitive, as a dictionary's are, although a `NameValueCollection` looks them up ignoring case by default. Two values under a key differ from one value with a comma in it, a null value from an empty one, and a null key from an empty one. To compare them another way, such as ignoring the case of header names, register an [equality rule](../configuration.md#useequality) for `NameValueCollection`.

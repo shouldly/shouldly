@@ -28,7 +28,7 @@ public static class EquivalencyShapeRegistry
 
     /// <summary>
     /// Registers a dictionary type. <paramref name="getEntries"/> is needed when it doesn't implement
-    /// <see cref="IDictionary"/>.
+    /// <see cref="IDictionary"/> or derive from <see cref="System.Collections.Specialized.NameValueCollection"/>.
     /// </summary>
     public static void AddDictionary(
         Type type,

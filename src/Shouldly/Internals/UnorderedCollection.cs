@@ -408,7 +408,7 @@ static class UnorderedCollection
         Justification = "Reads the interfaces of a type that has a live instance. The ones looked for are kept by the DynamicDependency attributes above.")]
     private static Kind KindOfType(Type type)
     {
-        if (typeof(IDictionary).IsAssignableFrom(type))
+        if (typeof(IDictionary).IsAssignableFrom(type) || typeof(NameValueCollection).IsAssignableFrom(type))
             return Kind.Dictionary;
 
         var isSet = IsOrDerivesFrom(type, KnownSets);
@@ -421,11 +421,9 @@ static class UnorderedCollection
             if (definition == typeof(IDictionary<,>) || definition == typeof(IReadOnlyDictionary<,>))
                 return Kind.Dictionary;
 
+            isSet |= definition == typeof(ISet<>);
 #if NET8_0_OR_GREATER
-            isSet |= definition == typeof(ISet<>) || definition == typeof(IReadOnlySet<>);
-#else
-            isSet |= definition == typeof(ISet<>) ||
-                     definition.FullName == "System.Collections.Generic.IReadOnlySet`1";
+            isSet |= definition == typeof(IReadOnlySet<>);
 #endif
         }
 

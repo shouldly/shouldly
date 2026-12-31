@@ -14,8 +14,10 @@ namespace Shouldly.Tests.ConventionTests;
 /// </summary>
 public class ShouldlyPassesCallerArgumentExpressionsExplicitly
 {
-    public static TheoryData<string> Targets => ["netstandard2.0", "net10.0"];
+    public static TheoryData<string> Targets => ["netstandard2.0", "net8.0", "net10.0"];
 
+    // .NET 8's BCL lacks an attribute that Shouldly's source needs, and which PolySharp adds to its build.
+#if !NET8_0
     [Theory]
     [MemberData(nameof(Targets))]
     public void Every_caller_argument_expression_is_passed_explicitly(string target)
@@ -46,6 +48,7 @@ public class ShouldlyPassesCallerArgumentExpressionsExplicitly
         passed.ShouldBeGreaterThan(0, "the check should see Shouldly passing expressions on, or it isn't looking");
         leftToTheCompiler.ShouldBeEmpty();
     }
+#endif
 
     [Fact]
     public void Finds_an_expression_left_to_the_compiler()
@@ -131,6 +134,7 @@ public class ShouldlyPassesCallerArgumentExpressionsExplicitly
     static string[] PreprocessorSymbols(string target) => target switch
     {
         "netstandard2.0" => ["NETSTANDARD", "NETSTANDARD2_0", .. OrGreater("NETSTANDARD", "1_0", "1_1", "1_2", "1_3", "1_4", "1_5", "1_6", "2_0")],
+        "net8.0" => ["NET", "NET8_0", "NETCOREAPP", .. OrGreater("NET", "5_0", "6_0", "7_0", "8_0"), .. OrGreater("NETCOREAPP", "1_0", "1_1", "2_0", "2_1", "2_2", "3_0", "3_1")],
         "net10.0" => ["NET", "NET10_0", "NETCOREAPP", .. OrGreater("NET", "5_0", "6_0", "7_0", "8_0", "9_0", "10_0"), .. OrGreater("NETCOREAPP", "1_0", "1_1", "2_0", "2_1", "2_2", "3_0", "3_1")],
         _ => throw new ArgumentOutOfRangeException(nameof(target), target, null),
     };

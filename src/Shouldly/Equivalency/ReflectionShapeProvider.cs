@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 
 namespace Shouldly.Equivalency;
 
@@ -99,6 +100,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             return EquivalencyNodeKind.Leaf;
 
         if (typeof(IDictionary).IsAssignableFrom(type)
+            || typeof(NameValueCollection).IsAssignableFrom(type)
             || FindGenericInterface(type, typeof(IDictionary<,>)) != null
             || FindGenericInterface(type, typeof(IReadOnlyDictionary<,>)) != null)
             return EquivalencyNodeKind.Dictionary;
@@ -106,10 +108,9 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         if (Internals.UnorderedCollection.IsKnownSet(type)
             || FindGenericInterface(type, typeof(ISet<>)) != null
 #if NET8_0_OR_GREATER
-            || FindGenericInterface(type, typeof(IReadOnlySet<>)) != null)
-#else
-            || FindGenericInterfaceByName(type, "System.Collections.Generic.IReadOnlySet`1") != null)
+            || FindGenericInterface(type, typeof(IReadOnlySet<>)) != null
 #endif
+           )
             return EquivalencyNodeKind.Set;
 
         if (typeof(IEnumerable).IsAssignableFrom(type) || TypeExtensions.IsMemoryOrSequence(type))
@@ -166,23 +167,6 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         return null;
     }
-
-#if !NET8_0_OR_GREATER
-    [RequiresUnreferencedCode("Reflects over the interfaces of arbitrary types.")]
-    private static Type? FindGenericInterfaceByName(Type type, string genericDefinitionFullName)
-    {
-        if (type.IsInterface && type.IsGenericType && type.GetGenericTypeDefinition().FullName == genericDefinitionFullName)
-            return type;
-
-        foreach (var candidate in type.GetInterfaces())
-        {
-            if (candidate.IsGenericType && candidate.GetGenericTypeDefinition().FullName == genericDefinitionFullName)
-                return candidate;
-        }
-
-        return null;
-    }
-#endif
 
     [RequiresUnreferencedCode("Reflects over the fields and properties of arbitrary types.")]
     private static IReadOnlyList<EquivalencyMemberShape> CreateMembers(Type type)
@@ -383,6 +367,14 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance)
         {
+            if (instance is NameValueCollection collection)
+            {
+                foreach (var entry in Internals.NameValueEntries.Of(collection))
+                    yield return new(entry.Key, entry.Value);
+
+                yield break;
+            }
+
             if (instance is IDictionary dictionary)
             {
                 foreach (DictionaryEntry entry in dictionary)
@@ -420,7 +412,7 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         public override IEnumerable GetElements(object instance) =>
             _elementsAccessor is not null
                 ? _elementsAccessor(instance)
-                : instance is IEnumerable enumerable
+                : instance.TryGetEnumerable(out var enumerable)
                     ? enumerable
                     : throw new InvalidOperationException($"Cannot enumerate elements of collection type {Type.FullName}.");
     }
