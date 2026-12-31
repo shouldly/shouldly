@@ -5,7 +5,7 @@
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
-SHLDLY1001 | Usage | Error | An assertion after a null-conditional operator can be skipped
+SHLDLY1001 | Usage | Warning | An assertion after a null-conditional operator can be skipped
 SHLDLY1002 | Usage | Error | An async assertion is not awaited
 SHLDLY1003 | Usage | Warning | The assertion checks the task, not its result
 SHLDLY1004 | Usage | Warning | The returned work is never awaited or run
