@@ -212,4 +212,35 @@ public static partial class ShouldlyConfiguration
     private const int DefaultMaxEnumerableItemsInMessages = 1000;
 
     private const string MaxEnumerableItemsInMessagesKey = "ShouldlyMaxEnumerableItemsInMessages";
+
+    /// <summary>
+    /// Maximum number of differences that a <c>ShouldBeEquivalentTo</c> failure message shows. The message always says
+    /// how many were found, and ends by saying how many it left out.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When more items than this differ between two sequences of numbers, dates or other plain values, the message shows
+    /// the two sequences with those items marked, and counts them as one difference.
+    /// </para>
+    /// <para>
+    /// Scoped to the logical call context. Flows down through async/await and
+    /// Task.Run by default; concurrent contexts get their own value.
+    /// </para>
+    /// </remarks>
+    public static int MaxEquivalencyDifferencesInMessages
+    {
+        get => (int?)CallContext.LogicalGetData(MaxEquivalencyDifferencesInMessagesKey) ?? DefaultMaxEquivalencyDifferencesInMessages;
+        set
+        {
+            if (value < 1)
+                throw new ArgumentOutOfRangeException(nameof(value), value,
+                    $"{nameof(MaxEquivalencyDifferencesInMessages)} must be at least 1.");
+
+            CallContext.LogicalSetData(MaxEquivalencyDifferencesInMessagesKey, value);
+        }
+    }
+
+    private const int DefaultMaxEquivalencyDifferencesInMessages = 10;
+
+    private const string MaxEquivalencyDifferencesInMessagesKey = "ShouldlyMaxEquivalencyDifferencesInMessages";
 }

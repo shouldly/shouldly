@@ -1,0 +1,26 @@
+Comparing object equivalence, found 5 differences:
+
+at path:
+people [Shouldly.Tests.ShouldBeEquivalentTo.ManyDifferencesScenario+Person[]]
+    Element [0] [Shouldly.Tests.ShouldBeEquivalentTo.ManyDifferencesScenario+Person]
+        Name [System.String]
+
+    Expected value to be
+"Marge"
+    but was
+"Homer"
+
+at path:
+people [Shouldly.Tests.ShouldBeEquivalentTo.ManyDifferencesScenario+Person[]]
+    Element [1] [Shouldly.Tests.ShouldBeEquivalentTo.ManyDifferencesScenario+Person]
+        Name [System.String]
+
+    Expected value to be
+"Marge"
+    but was
+"Homer"
+
+... and 3 more differences (see ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages)
+
+Additional Info:
+    Some additional context

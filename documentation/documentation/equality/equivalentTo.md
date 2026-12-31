@@ -46,7 +46,7 @@ new List<Shape> { new Circle { Label = "c", Radius = 1 } }
 
 The strategy in the table above is chosen the same way, so a `HashSet<T>` held in a member declared as `IEnumerable<T>` is compared as a set. To ask less of a value, expect less: an anonymous type, or an instance of the base type, carries only the members to compare.
 
-## Every difference is reported
+## Every difference is found
 
 A failure collects every difference and reports each with its path, rather than stopping at the first:
 
@@ -74,6 +74,22 @@ customer [<anonymous type>]
 36
     but was
 38
+```
+
+The message shows the first 10 differences, and ends by saying how many more there are. [`ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages`](../configuration.md#maxequivalencydifferencesinmessages) changes the limit.
+
+When more items than that differ between two sequences of numbers, dates or other plain values, such as two `byte[]`s, they are reported as one difference that shows both sequences and marks the items:
+
+```
+Comparing object equivalence, at path:
+hash [System.Byte[]]
+
+    Expected value to be
+[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    but was
+[0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+    difference
+[*0*, *0*, *0*, *0*, *0*, 1, *0*, *0*, *0*, *0*, *0*, *0*]
 ```
 
 Several differences in the members of one value whose type defines its own equality, and agrees that the values differ, are reported as one difference that shows the two values as the type writes them and names the members that differ: a NodaTime `LocalDate` differs once, not at `Day`, `DayOfWeek` and `DayOfYear`. A record, a type without a `ToString` of its own, and values of two different types are reported member by member.

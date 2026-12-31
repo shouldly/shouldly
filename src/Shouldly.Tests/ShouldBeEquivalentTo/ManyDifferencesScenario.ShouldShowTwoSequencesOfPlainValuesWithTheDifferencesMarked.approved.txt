@@ -1,0 +1,12 @@
+Comparing object equivalence, at path:
+hash [System.Byte[]]
+
+    Expected value to be
+[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    but was
+[0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]
+    difference
+[*0*, *0*, *0*, *0*, *0*, 1, *0*, *0*, *0*, *0*, *0*, *0*]
+
+Additional Info:
+    Some additional context
