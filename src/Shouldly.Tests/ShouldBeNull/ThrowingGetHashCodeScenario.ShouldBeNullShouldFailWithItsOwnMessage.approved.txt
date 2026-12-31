@@ -1,0 +1,6 @@
+thread
+    should be null but was
+Shouldly.Tests.ShouldBeNull.ThrowingGetHashCodeScenario+Thread
+
+Additional Info:
+    Some additional context

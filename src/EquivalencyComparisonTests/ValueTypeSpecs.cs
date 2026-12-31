@@ -97,4 +97,14 @@ public class ValueTypeSpecs
         int? actual = 5;
         Compare.Run<object>(actual, 5).ShouldAgree(Outcome.Pass);
     }
+
+    [Fact]
+    public void Struct_defining_own_equality_is_compared_by_members_in_Shouldly()
+    {
+        Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/API/USERS")).ShouldDiverge(
+            shouldly: Outcome.Fail,
+            fluentAssertions: Outcome.Pass,
+            because: "FluentAssertions compares a struct that overrides Equals by it; Shouldly compares structs, like classes, by their members, and names the equality rule that would use the struct's own Equals");
+        Compare.Run(new CaseInsensitivePath("/api/users"), new CaseInsensitivePath("/api/orders")).ShouldAgree(Outcome.Fail);
+    }
 }

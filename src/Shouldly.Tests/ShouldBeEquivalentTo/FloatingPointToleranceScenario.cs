@@ -50,6 +50,9 @@ public class FloatingPointToleranceScenario
         {
             new[] { 0.1 + 0.2 }.ShouldBeEquivalentTo(new[] { 0.3 });
             new List<double> { 0.1 + 0.2, 1.0 }.ShouldBeEquivalentTo(new[] { 1.0, 0.3 }, new EquivalencyOptions { IgnoreOrder = true });
+            new Memory<double>([0.1 + 0.2]).ShouldBeEquivalentTo(new Memory<double>([0.3]));
+            new ReadOnlyMemory<double>([0.1 + 0.2]).ShouldBeEquivalentTo(new[] { 0.3 });
+            new System.Buffers.ReadOnlySequence<double>([0.1 + 0.2]).ShouldBeEquivalentTo(new[] { 0.3 });
         });
     }
 

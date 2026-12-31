@@ -1,0 +1,8 @@
+text
+    should not be with options: Ignoring line endings
+"a
+b"
+    but was
+
+Additional Info:
+    Some additional context

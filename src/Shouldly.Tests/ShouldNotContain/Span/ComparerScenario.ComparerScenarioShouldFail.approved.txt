@@ -1,0 +1,8 @@
+target
+    should not contain
+"LION"
+    but was actually
+["Elephant", "Lion"]
+
+Additional Info:
+    Some additional context

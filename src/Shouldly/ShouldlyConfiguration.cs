@@ -10,8 +10,8 @@ public static partial class ShouldlyConfiguration
     /// <summary>
     /// Registers how Shouldly decides whether two values of type <typeparamref name="T"/> are equal, for a type whose
     /// own <see cref="object.Equals(object)"/> or enumeration doesn't capture its meaning. For example, to compare
-    /// Newtonsoft.Json values as JSON:
-    /// <code>ShouldlyConfiguration.UseEquality&lt;JToken&gt;(JToken.DeepEquals);</code>
+    /// LINQ to XML nodes as XML:
+    /// <code>ShouldlyConfiguration.UseEquality&lt;XNode&gt;(XNode.DeepEquals);</code>
     /// </summary>
     /// <remarks>
     /// The rule applies wherever Shouldly compares two values that are both instances of <typeparamref name="T"/>,
@@ -44,6 +44,39 @@ public static partial class ShouldlyConfiguration
 
         EqualityRules.Add<T>(comparer.Equals);
     }
+
+    /// <summary>
+    /// Registers <typeparamref name="T"/> (and its subtypes) to be compared by its own equality
+    /// (<see cref="IEquatable{T}"/> or <see cref="object.Equals(object)"/>, called on the expected value) instead
+    /// of member by member in <c>ShouldBeEquivalentTo</c> or item by item as a collection.
+    /// </summary>
+    public static void UseOwnEquality<T>() =>
+        EqualityRules.AddOwnEquality(typeof(T));
+
+    /// <summary>
+    /// Registers <paramref name="type"/> to be compared by its own equality (<see cref="IEquatable{T}"/> or
+    /// <see cref="object.Equals(object)"/>, called on the expected value) instead of member by member in
+    /// <c>ShouldBeEquivalentTo</c> or item by item as a collection.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="type"/> may be a closed type (covering it and its subtypes) or an open generic type
+    /// definition such as <c>typeof(Result&lt;,&gt;)</c> (covering every closed instantiation and subtype).
+    /// </remarks>
+    public static void UseOwnEquality(Type type) =>
+        EqualityRules.AddOwnEquality(type);
+
+    /// <summary>
+    /// Registers every type matching <paramref name="predicate"/> to be compared by its own equality
+    /// (<see cref="IEquatable{T}"/> or <see cref="object.Equals(object)"/>, called on the expected value) instead
+    /// of member by member in <c>ShouldBeEquivalentTo</c> or item by item as a collection.
+    /// </summary>
+    /// <remarks>
+    /// Useful for whole value-object families or namespaces, such as
+    /// <c>ShouldlyConfiguration.UseOwnEquality(t =&gt; t.Namespace == "NodaTime")</c>. Applies when both compared
+    /// values match <paramref name="predicate"/>; a rule registered for a specific type takes precedence.
+    /// </remarks>
+    public static void UseOwnEquality(Func<Type, bool> predicate) =>
+        EqualityRules.AddOwnEquality(predicate);
 
     /// <summary>
     /// Suppresses the legacy stack-trace + source-file parser that recovers the actual argument's
@@ -98,7 +131,8 @@ public static partial class ShouldlyConfiguration
     public static DiffStyle DiffStyle { get; set; } = DiffStyle.Unicode;
 
     /// <summary>
-    /// Controls how control characters are displayed in string difference output.
+    /// Controls how control characters are displayed in failure messages, both in string difference output and
+    /// in the values a message shows. A line feed in a string value is kept as a line break.
     /// CStyle uses escape sequences (\r, \n), ControlPictures uses Unicode symbols (␍, ␊),
     /// Descriptive uses ASCII-safe names (&lt;CR&gt;, &lt;LF&gt;).
     /// </summary>
@@ -178,4 +212,35 @@ public static partial class ShouldlyConfiguration
     private const int DefaultMaxEnumerableItemsInMessages = 1000;
 
     private const string MaxEnumerableItemsInMessagesKey = "ShouldlyMaxEnumerableItemsInMessages";
+
+    /// <summary>
+    /// Maximum number of differences that a <c>ShouldBeEquivalentTo</c> failure message shows. The message always says
+    /// how many were found, and ends by saying how many it left out.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When more items than this differ between two sequences of numbers, dates or other plain values, the message shows
+    /// the two sequences with those items marked, and counts them as one difference.
+    /// </para>
+    /// <para>
+    /// Scoped to the logical call context. Flows down through async/await and
+    /// Task.Run by default; concurrent contexts get their own value.
+    /// </para>
+    /// </remarks>
+    public static int MaxEquivalencyDifferencesInMessages
+    {
+        get => (int?)CallContext.LogicalGetData(MaxEquivalencyDifferencesInMessagesKey) ?? DefaultMaxEquivalencyDifferencesInMessages;
+        set
+        {
+            if (value < 1)
+                throw new ArgumentOutOfRangeException(nameof(value), value,
+                    $"{nameof(MaxEquivalencyDifferencesInMessages)} must be at least 1.");
+
+            CallContext.LogicalSetData(MaxEquivalencyDifferencesInMessagesKey, value);
+        }
+    }
+
+    private const int DefaultMaxEquivalencyDifferencesInMessages = 10;
+
+    private const string MaxEquivalencyDifferencesInMessagesKey = "ShouldlyMaxEquivalencyDifferencesInMessages";
 }

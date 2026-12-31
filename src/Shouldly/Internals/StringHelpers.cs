@@ -1,9 +1,29 @@
+using System.Globalization;
+using Shouldly.Equivalency;
 using Shouldly.Internals;
 
 namespace Shouldly;
 
 static class StringHelpers
 {
+    // The collections whose items are being formatted, outermost first, on this thread.
+    [ThreadStatic]
+    private static List<object>? _collectionsBeingFormatted;
+
+    private static bool IsBeingFormatted(object collection)
+    {
+        if (_collectionsBeingFormatted is null)
+            return false;
+
+        foreach (var outer in _collectionsBeingFormatted)
+        {
+            if (ReferenceEquals(outer, collection))
+                return true;
+        }
+
+        return false;
+    }
+
     internal static string? ToStringAwesomely(this object? value)
     {
         if (NullEquivalence.IsNull(value))
@@ -13,51 +33,23 @@ static class StringHelpers
         if (Unions.TryGetContents(value, out var contents))
             return contents.ToStringAwesomely();
 
-        if (value is string)
-            return "\"" + value + "\"";
+        if (value is string text)
+            return QuoteAndEscapeControlCharacters(text);
 
-        if (value is decimal)
-            return value + "m";
+        if (value is char character)
+            return char.IsControl(character) ? character.ToSafeString() : character.ToString();
 
-        if (value is double)
-            return value + "d";
-
-        if (value is float)
-            return value + "f";
-
-        if (value is long)
-            return value + "L";
-
-        if (value is uint)
-            return value + "u";
-
-        if (value is ulong)
-            return value + "uL";
+        if (Numbers.IsNumber(value))
+            return NumberAsInCSharp(value);
 
         var objectType = value.GetType();
 
-#if NET8_0_OR_GREATER
         // A JsonObject would otherwise read as a dictionary and a JsonArray as a list, and lose their JSON.
         if (JsonValues.TextOf(CapturedSequence.Original(value)) is { } json)
             return json;
-#endif
 
         if (value.TryGetEnumerable(out var enumerable))
-        {
-            var inspect = "[" + string.Join(", ", FormatItemsCapped(enumerable)) + "]";
-            if (inspect == "[]")
-            {
-                value = CapturedSequence.Original(value);
-                objectType = value.GetType();
-
-                if (value.ToString() != objectType.FullName)
-                {
-                    inspect += " (" + value + ")";
-                }
-            }
-
-            return inspect;
-        }
+            return FormatSequence(value, DictionaryEntries.Of(enumerable));
 
         if (value is Enum @enum)
             return @enum.ToStringAwesomely();
@@ -67,6 +59,14 @@ static class StringHelpers
 
         if (value is DateTimeOffset dateTimeOffset)
             return dateTimeOffset.ToStringAwesomely();
+
+#if NET8_0_OR_GREATER
+        if (value is DateOnly dateOnly)
+            return dateOnly.ToStringAwesomely();
+
+        if (value is TimeOnly timeOnly)
+            return timeOnly.ToStringAwesomely();
+#endif
 
         if (value is ConstantExpression constantExpression)
             return constantExpression.Value.ToStringAwesomely();
@@ -81,16 +81,138 @@ static class StringHelpers
             return ExpressionToString.ExpressionStringBuilder.ToString(binaryExpression);
         }
 
+        if (value is DictionaryEntry entry)
+        {
+            return $"[{entry.Key.ToStringAwesomely()} => {entry.Value.ToStringAwesomely()}]";
+        }
+
         if (objectType.IsGenericType && objectType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
         {
             return FormatKeyValuePair(objectType, value);
         }
 
-        var toString = value.ToString();
+        var toString = value.ToStringInvariant();
         if (toString == objectType.FullName)
-            return $"{value} ({value.GetHashCode():D6})";
+            return WithHashCode(toString, value);
 
         return toString; // ToString() may return null.
+    }
+
+    /// <summary>
+    /// The text of a value compared with <paramref name="other"/>. When both are sequences, it holds the items that were
+    /// compared, which needn't be those <see cref="ToStringAwesomely(object?)"/> shows: a collection can enumerate more
+    /// than one kind of item, and a dictionary is only compared by its entries with another (issue #1537).
+    /// </summary>
+    /// <param name="value">The value to format.</param>
+    /// <param name="other">The value it was compared with.</param>
+    /// <param name="equality">How the assertion compared them, or null when that isn't known.</param>
+    internal static string? ToStringAsCompared(this object? value, object? other, Equality? equality)
+    {
+        if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
+            return value.ToStringAwesomely();
+
+        // JSON reads as its text, not as the items it holds.
+        if (JsonValues.IsJson(CapturedSequence.Original(value)))
+            return value.ToStringAwesomely();
+
+        return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
+            ? FormatSequence(value, items)
+            : value.ToStringAwesomely();
+    }
+
+    private static string FormatSequence(object value, IEnumerable items)
+    {
+        // A collection that holds itself, such as a Hashtable stored as one of its own values, would otherwise
+        // be formatted again inside itself until the stack overflows.
+        var original = CapturedSequence.Original(value);
+        if (IsBeingFormatted(original))
+            return "[" + EnumerableTruncationMarker + "]";
+
+        string inspect;
+        (_collectionsBeingFormatted ??= []).Add(original);
+        try
+        {
+            inspect = "[" + string.Join(", ", FormatItemsCapped(items)) + "]";
+        }
+        finally
+        {
+            _collectionsBeingFormatted.RemoveAt(_collectionsBeingFormatted.Count - 1);
+        }
+
+        if (inspect == "[]")
+        {
+            // An empty query string or set of headers writes itself as nothing, or as a blank line.
+            var text = original.ToString();
+            if (text != original.GetType().FullName && !string.IsNullOrWhiteSpace(text))
+                inspect += " (" + text + ")";
+        }
+
+        return inspect;
+    }
+
+    // A number reads as it would in source code, whatever the culture: "1,5d" is no literal, is hard to read in a list,
+    // and doesn't match the source text of an actual value written as 1.5d. A type C# has no suffix for gets none.
+    private static string? NumberAsInCSharp(object number) =>
+        number switch
+        {
+            double.NaN => "double.NaN",
+            double.PositiveInfinity => "double.PositiveInfinity",
+            double.NegativeInfinity => "double.NegativeInfinity",
+            float.NaN => "float.NaN",
+            float.PositiveInfinity => "float.PositiveInfinity",
+            float.NegativeInfinity => "float.NegativeInfinity",
+#if NET5_0_OR_GREATER
+            Half half when Half.IsNaN(half) => "Half.NaN",
+            Half half when Half.IsPositiveInfinity(half) => "Half.PositiveInfinity",
+            Half half when Half.IsNegativeInfinity(half) => "Half.NegativeInfinity",
+#endif
+            decimal => number.ToStringInvariant() + "m",
+            double => number.ToStringInvariant() + "d",
+            float => number.ToStringInvariant() + "f",
+            long => number.ToStringInvariant() + "L",
+            uint => number.ToStringInvariant() + "u",
+            ulong => number.ToStringInvariant() + "uL",
+            _ => number.ToStringInvariant()
+        };
+
+    /// <summary>
+    /// The value's own text, in the invariant culture when its type ships with .NET. How any other type reads in the
+    /// current culture is for that type to say.
+    /// </summary>
+    internal static string? ToStringInvariant(this object value) =>
+        value is IFormattable formattable && FrameworkTypes.ShipsWithDotNet(value.GetType())
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value.ToString();
+
+    /// <summary>
+    /// The text <see cref="ToStringAwesomely(object?)"/> gives a value, without what it adds only to tell the value
+    /// apart from others: the suffix of a numeric type, or the hash code of an object with no text of its own.
+    /// </summary>
+    internal static string? ToStringUndecorated(this object? value)
+    {
+        if (Numbers.IsNumber(value))
+            return value.ToStringInvariant();
+
+        var text = value.ToStringAwesomely();
+        if (NullEquivalence.IsNull(value))
+            return text;
+
+        var typeName = value.GetType().FullName;
+        return typeName is not null && text == WithHashCode(typeName, value) ? typeName : text;
+    }
+
+    // The hash code tells apart objects that don't override ToString. When GetHashCode throws, the type name has to
+    // do: the exception would otherwise replace the assertion's own failure.
+    private static string? WithHashCode(string? typeName, object value)
+    {
+        try
+        {
+            return $"{typeName} ({value.GetHashCode().ToString("D6", CultureInfo.InvariantCulture)})";
+        }
+        catch (Exception)
+        {
+            return typeName;
+        }
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2070",
@@ -104,7 +226,7 @@ static class StringHelpers
 
     internal static string PascalToSpaced(this string pascal)
     {
-        return Regex.Replace(pascal, "([A-Z])", match => " " + match.Value.ToLower()).Trim();
+        return Regex.Replace(pascal, "([A-Z])", match => " " + match.Value.ToLowerInvariant()).Trim();
     }
 
     internal static string Quotify(this string input) =>
@@ -220,7 +342,7 @@ static class StringHelpers
                     '\r' => "\u240D", // ␍ CR
                     '\u007F' => "\u2421", // ␡ DEL
                     _ when c <= 0x26 => ((char)(0x2400 + c)).ToString(), // Other control chars
-                    _ => $"\\u{(int)c:X4};"
+                    _ => $"\\u{(int)c:X4}"
                 };
             }
 
@@ -257,7 +379,7 @@ static class StringHelpers
                 case '\0':
                     return @"\0";
                 default:
-                    return $"\\u{(int)c:X4};";
+                    return $"\\u{(int)c:X4}";
             }
         }
 
@@ -267,8 +389,84 @@ static class StringHelpers
     internal static bool NeedsEscaping(this char c) =>
         char.IsControl(c) || (char.IsWhiteSpace(c) && c != ' ');
 
+    // Use the same fallback as the character diff when "\r" is also literal text.
+    internal static string WithVisibleCarriageReturns(this string text) =>
+        text.Replace("\r", '\r'.ToSafeString(FallbackEscapeStyle));
+
+    // The style for text that looks the same as an escaped character in the C# style.
+    private static EscapeStyle FallbackEscapeStyle =>
+        ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures;
+
+    // Shows a character differently from how the current style shows it.
+    private static string ToFallbackString(char c)
+    {
+        if (c.ToSafeString()[0] != '\\')
+            return c.ToSafeString(EscapeStyle.CStyle);
+
+        // Some characters, such as U+00A0, have no control picture and would get the C# escape again.
+        var shown = c.ToSafeString(FallbackEscapeStyle);
+        return shown[0] == '\\' ? c.ToSafeString(EscapeStyle.Descriptive) : shown;
+    }
+
+    internal static string EscapeCharacters(this string text, bool useFallback = false)
+    {
+        if (!text.Any(c => c.NeedsEscaping()))
+            return text;
+
+        var sb = new StringBuilder(text.Length + 8);
+        foreach (var c in text)
+        {
+            if (c.NeedsEscaping())
+                sb.Append(useFallback ? ToFallbackString(c) : c.ToSafeString());
+            else
+                sb.Append(c);
+        }
+
+        return sb.ToString();
+    }
+
+    // Failure messages print strings on the "should be" / "but was" lines. A raw control
+    // character there can recolour the terminal or move its cursor, so those characters
+    // are shown with the same escapes as the difference display. A line feed is kept as a
+    // line break, so that multi-line text stays readable.
+    private static string QuoteAndEscapeControlCharacters(string value) =>
+        "\"" + EscapeControlCharacters(value, keepCarriageReturnInLineBreaks: false) + "\"";
+
+    // The message of an exception is rarely compared with anything, so a CRLF in it is only a line break. When two
+    // different messages would read the same, useFallback shows every control character, that one included, another way.
+    internal static string? EscapeControlCharactersInExceptionMessage(this string? message, bool useFallback = false) =>
+        message == null ? null : EscapeControlCharacters(message, keepCarriageReturnInLineBreaks: !useFallback, useFallback);
+
+    private static string EscapeControlCharacters(
+        string value, bool keepCarriageReturnInLineBreaks, bool useFallback = false)
+    {
+        var sb = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            var isLineBreak = c == '\n'
+                || (keepCarriageReturnInLineBreaks && c == '\r' && i + 1 < value.Length && value[i + 1] == '\n');
+
+            if (char.IsControl(c) && !isLineBreak)
+                sb.Append(useFallback ? ToFallbackString(c) : c.ToSafeString());
+            else
+                sb.Append(c);
+        }
+
+        return sb.ToString();
+    }
+
+    [return: NotNullIfNotNull(nameof(s))]
     internal static string? NormalizeLineEndings(this string? s) =>
         s == null ? null : Regex.Replace(s, @"\r\n?", "\n");
+
+    /// <summary>
+    /// Ends every line of a failure message in <see cref="Environment.NewLine"/>, which test runners split messages
+    /// on. A message is put together from parts that may each use another line ending: raw string literals have that
+    /// of the source file they were compiled from, and text from the caller has its own.
+    /// </summary>
+    internal static string UsePlatformLineEndings(this string message) =>
+        message.NormalizeLineEndings().Replace("\n", Environment.NewLine);
 
     /// <summary>
     /// Formats a sequence as <c>[a, b, ...]</c> like <see cref="ToStringAwesomely(object?)"/>, but
@@ -313,4 +511,12 @@ static class StringHelpers
 
     private static string ToStringAwesomely(this DateTimeOffset value) =>
         value.ToString("o");
+
+#if NET8_0_OR_GREATER
+    private static string ToStringAwesomely(this DateOnly value) =>
+        value.ToString("O");
+
+    private static string ToStringAwesomely(this TimeOnly value) =>
+        value.ToString("O");
+#endif
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net11.0</TargetFrameworks>
+    <TargetFrameworks>net11.0;net8.0</TargetFrameworks>
     <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT' ">$(TargetFrameworks);net48</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <Optimize>false</Optimize>
@@ -22,17 +22,22 @@
     <Compile Remove="InternalTests\EqualityTests.cs" />
     <Compile Remove="InternalTests\ExplanationWordingTests.cs" />
     <Compile Remove="InternalTests\NumbersTests.cs" />
+    <Compile Remove="InternalTests\TypeInspectionTests.cs" />
     <Compile Remove="InternalTests\UnorderedCollectionTests.cs" />
     <Compile Remove="ShouldBe\ScopedEqualityRuleScenarios.cs" />
     <Compile Remove="ShouldBe\JsonScenarios.cs" />
     <Compile Remove="ShouldBeEquivalentTo\JsonScenario.cs" />
+    <Compile Remove="Spans\SpanOverloadResolution.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="**\*.approved.cs;**\*.received.cs" />
     <None Include="**\*.approved.cs;**\*.received.cs" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\Shouldly.DiffEngine\Shouldly.DiffEngine.csproj" />
     <ProjectReference Include="..\Shouldly\Shouldly.csproj" />
+    <ProjectReference Include="..\Shouldly.Analyzers\Shouldly.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="MarkdownSnippets.MsBuild" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="TestStack.ConventionTests" />
     <PackageReference Include="xunit.v3.mtp-v2" />
     <PackageReference Include="PublicApiGenerator" />
@@ -47,7 +52,8 @@
     <Reference Include="System.Runtime" />
     <Reference Include="System.Threading.Tasks" />
     <Reference Include="System" />
-    <PackageReference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web" />
+    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Memory" Version="4.5.3" />
     <PackageReference Include="PolySharp" PrivateAssets="all" />
   </ItemGroup>

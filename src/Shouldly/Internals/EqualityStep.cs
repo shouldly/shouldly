@@ -53,6 +53,20 @@ readonly struct EqualityStep
             : null;
 
     /// <summary>
+    /// Whether only one of the two is a string, or only one is a <c>System.Text.Json</c> value. Each is a single
+    /// value, though it can be enumerated, so it is never walked against a collection of another kind: a string isn't
+    /// a <c>char[]</c> or an empty dictionary, and an empty <c>JsonArray</c> and an empty <c>JsonObject</c>, which
+    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees.
+    /// </summary>
+    public static bool AreDifferentKindsOfValue(object expected, object actual)
+    {
+        if (expected is string != actual is string)
+            return true;
+
+        return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
+    }
+
+    /// <summary>
     /// The step <see cref="For"/> takes once rules and JSON have had their say: what the two values are shaped as.
     /// </summary>
     public static EqualityStep Structural(object expected, object actual)
@@ -62,17 +76,23 @@ readonly struct EqualityStep
         if (Unions.IsUnion(expected) || Unions.IsUnion(actual))
             return new(EqualityStepKind.Union);
 
-        // Strings are compared with their own Equals rather than walked as sequences of characters.
+        if (AreDifferentKindsOfValue(expected, actual))
+            return new(EqualityStepKind.OwnEquality);
+
         if (expected is string && actual is string)
             return new(EqualityStepKind.String);
 
         if (Numbers.IsNumber(expected) && Numbers.IsNumber(actual))
             return new(EqualityStepKind.Number);
 
-        // Anything it can enumerate, a Memory<T> included. The order a dictionary or a set enumerates in isn't part
-        // of its value (#1430).
-        if (expected.TryGetEnumerable(out var expectedItems) && actual.TryGetEnumerable(out var actualItems))
+        // Anything it can enumerate, a Memory<T> included. Multidimensional arrays must match in rank and
+        // dimension lengths instead of flattening, and the order an inherently unordered dictionary or set
+        // enumerates in isn't part of its value (#1430).
+        if (ItemsOf(expected, actual) is { } expectedItems && ItemsOf(actual, expected) is { } actualItems)
         {
+            if (!HaveSameArrayShape(expected, actual))
+                return new(EqualityStepKind.ArrayShapeMismatch);
+
             return new(
                 UnorderedCollection.IgnoresOrder(actual, expected) ? EqualityStepKind.UnorderedCollection : EqualityStepKind.Sequence,
                 expectedItems: expectedItems,
@@ -86,6 +106,54 @@ readonly struct EqualityStep
             return new(EqualityStepKind.Tuple);
 
         return new(EqualityStepKind.OwnEquality);
+    }
+
+    /// <summary>
+    /// The items of <paramref name="value"/> as it is compared with <paramref name="other"/>, or null when it isn't a
+    /// sequence. Two dictionaries are compared by their entries, whatever else either enumerates (see
+    /// <see cref="DictionaryEntries"/>). Against anything else, a dictionary is read as it enumerates itself.
+    /// <c>ShouldBeEquivalentTo</c> agrees.
+    /// </summary>
+    public static IEnumerable? ItemsOf(object value, object other)
+    {
+        if (!value.TryGetEnumerable(out var items))
+            return null;
+
+        return UnorderedCollection.AreBothDictionaries(value, other) ? DictionaryEntries.Of(items) : items;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="value"/> could be compared with <paramref name="other"/> item by item: the other is a
+    /// sequence too, and neither is a string.
+    /// </summary>
+    public static bool CanBeWalkedAgainst(object value, [NotNullWhen(true)] object? other) =>
+        value is not string &&
+        !NullEquivalence.IsNull(other) &&
+        other.TryGetEnumerable(out _) &&
+        !AreDifferentKindsOfValue(other, value);
+
+    /// <summary>
+    /// Whether two collections agree on multidimensional array shape. When neither is a multidimensional array
+    /// (<see cref="Array.Rank"/> &gt; 1), any two sequences can be compared element by element; when either is,
+    /// both must be arrays of the same rank and dimension lengths, matching <c>ShouldBeEquivalentTo</c>.
+    /// </summary>
+    public static bool HaveSameArrayShape(object expected, object actual)
+    {
+        var expectedArray = CapturedSequence.Original(expected) as Array;
+        var actualArray = CapturedSequence.Original(actual) as Array;
+        if (expectedArray is not { Rank: > 1 } && actualArray is not { Rank: > 1 })
+            return true;
+
+        if (expectedArray is null || actualArray is null || expectedArray.Rank != actualArray.Rank)
+            return false;
+
+        for (var dimension = 0; dimension < expectedArray.Rank; dimension++)
+        {
+            if (expectedArray.GetLength(dimension) != actualArray.GetLength(dimension))
+                return false;
+        }
+
+        return true;
     }
 }
 
@@ -118,12 +186,15 @@ enum EqualityStepKind
     /// <summary>Two sequences: items compared in order.</summary>
     Sequence,
 
+    /// <summary>A multidimensional array paired with an array of different rank/dimensions or a non-array.</summary>
+    ArrayShapeMismatch,
+
     /// <summary>Two key/value pairs or tuples: items compared one by one.</summary>
     Tuple,
 
     /// <summary>
-    /// The type's own equality: <c>IEquatable&lt;T&gt;</c>, an <c>Equals</c> override, <c>CompareTo</c>, or reference
-    /// equality.
+    /// The type's own equality: <c>IEquatable&lt;T&gt;</c>, an <c>Equals</c> override, <c>ValueType.Equals</c>, or
+    /// reference equality.
     /// </summary>
     OwnEquality
 }

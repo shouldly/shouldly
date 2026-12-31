@@ -75,8 +75,9 @@ public class JsonScenarios
         Should.Throw<ShouldAssertException>(() => Read(nested).ShouldBe(Read($"[{nested}]")));
     }
 
-    // Shouldly walks two elements itself, so that it compares them the same way on .NET 8, which has no
-    // JsonElement.DeepEquals. This holds what it says to what .NET says.
+    // .NET 8 has no JsonElement.DeepEquals to compare with.
+#if NET9_0_OR_GREATER
+    // Shouldly walks two elements itself. This holds what it says to what .NET says.
     [Theory]
     [InlineData("""{"x":1,"x":2}""", """{"x":1,"x":2}""")]
     [InlineData("""{"x":1,"x":2}""", """{"x":1,"x":3}""")]
@@ -119,6 +120,7 @@ public class JsonScenarios
             Element(expected).ShouldNotBe(Element(actual));
         }
     }
+#endif
 
     // An element may repeat a property name, which a node can't hold.
     [Fact]
@@ -138,20 +140,181 @@ public class JsonScenarios
         ((object)Node("""{"a":1}""")).ShouldBe(Element("""{"a":1}"""));
         // ReSharper disable once RedundantCast
         ((object)Element("""{"a":1}""")).ShouldNotBe(Node("""{"a":2}"""));
+        // ReSharper disable once RedundantCast
+        ((object)Node("""{"a":1,"b":[true,false,null,"x",1.5]}""")).ShouldBe(Element("""{ "b": [true, false, null, "\u0078", 1.5], "a": 1 }"""));
+
+        // What makes two numbers or strings the same is for the runtime to say. To .NET 8, 1.0 and 1 differ.
+#if NET9_0_OR_GREATER
+        // ReSharper disable once RedundantCast
+        ((object)Node("[1.0]")).ShouldBe(Element("[1]"));
+#endif
     }
 
-    // Against a collection that isn't JSON, an array or an object of nodes is the collection it also is, as a string
-    // is a sequence of characters against a char[]. Each pair of nodes is still compared as JSON.
+    // Guid and DateTimeOffset values have more than one text. From .NET 9 the runtime compares the values.
+#if NET9_0_OR_GREATER
     [Fact]
-    public void AJsonArrayOrObjectIsACollectionAgainstOneThatIsNotJson()
+    public void AJsonValueHoldingAGuidOrADateIsComparedByItsValue()
     {
-        new JsonArray(1, Node("""{"a":1}""")).ShouldBe(new List<JsonNode?> { 1, Node("""{ "a": 1 }""") });
-        new List<JsonNode?> { 1, 2 }.ShouldBe(new JsonArray(1, 2));
-        new JsonObject { ["a"] = 1 }.ShouldBe(new Dictionary<string, JsonNode?> { ["a"] = 1 });
+        var guid = Wrapped(Guid.Parse("11111111-2222-3333-4444-aaaaaaaaaaaa"));
+        guid.ShouldBe(Element("\"11111111-2222-3333-4444-AAAAAAAAAAAA\""));
+        guid.ShouldNotBe(Element("\"11111111-2222-3333-4444-BBBBBBBBBBBB\""));
 
-        Should.Throw<ShouldAssertException>(() => new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 1, 3 }));
+        var date = Wrapped(new DateTimeOffset(2020, 1, 2, 0, 0, 0, TimeSpan.Zero));
+        date.ShouldBe(Element("\"2020-01-02T00:00:00Z\""));
+        date.ShouldNotBe(Element("\"2020-01-03T00:00:00Z\""));
+    }
+#endif
+
+    // JsonValue.Create(new[] { 1 }) is the JSON [1] without being a JsonArray, and compares as that JSON.
+    [Fact]
+    public void AJsonValueWrappingAnArrayOrObjectIsComparedAsItsJson()
+    {
+        Wrapped(new[] { 1, 2 }).ShouldBe(Element("[1, 2]"));
+        ((object)Element("[1, 2]")).ShouldBe(Wrapped(new[] { 1, 2 }));
+        Wrapped(new Dictionary<string, int> { ["a"] = 1 }).ShouldBe(Element("""{"a":1}"""));
+
+        Wrapped(new[] { 1, 2 }).ShouldNotBe(Element("[2, 1]"));
+        Wrapped(new Dictionary<string, int> { ["a"] = 1 }).ShouldNotBe(Element("""{"a":2}"""));
+        Wrapped(new[] { 1 }).ShouldNotBe(Element("""{"a":1}"""));
+    }
+
+    // System.Text.Json writes no more than 1000 levels of a node by default, but reads as many as it is told to.
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1001)]
+    public void ANodeAndAnElementAreComparedHoweverDeepTheyNest(int depth)
+    {
+        var options = new JsonDocumentOptions { MaxDepth = depth };
+        string Nested(int value) => new string('[', depth) + value + new string(']', depth);
+        using var same = JsonDocument.Parse(Nested(1), options);
+        using var different = JsonDocument.Parse(Nested(2), options);
+        var node = JsonNode.Parse(Nested(1), documentOptions: options)!;
+
+        ((object)node).ShouldBe(same.RootElement);
+        ((object)same.RootElement).ShouldBe(node);
+        ((object)node).ShouldNotBe(different.RootElement);
+    }
+
+    // What it wraps may nest deeper than a parser allows by default, as an element read with a higher MaxDepth can.
+    [Fact]
+    public void AJsonValueWrappingDeeplyNestedJsonIsComparedAsItsJson()
+    {
+        var nested = new string('[', 65) + new string(']', 65);
+        var options = new JsonDocumentOptions { MaxDepth = 200 };
+        JsonElement Read(string json) => JsonDocument.Parse(json, options).RootElement.Clone();
+
+        Wrapped(new[] { Read(nested) }).ShouldBe(Read($"[{nested}]"));
+        Wrapped(new[] { Read(nested) }).ShouldNotBe(Read($"[[{nested}]]"));
+    }
+
+    private static object Wrapped<T>(T value) => JsonValue.Create(value)!;
+
+    // A JsonElement may repeat a property name, which JsonObject cannot hold; comparing it against a JsonNode
+    // must report inequality cleanly without throwing ArgumentException from JsonObject.Create.
+    [Fact]
+    public void ANodeAndADuplicateKeyElementAreComparedWithoutThrowingArgumentException()
+    {
+        var singleKeyNode = Node("""{"x":1}""");
+        var duplicateKeyElement = Element("""{"x":1,"x":2}""");
+        var duplicateSameValueElement = Element("""{"x":1,"x":1}""");
+        var nestedDuplicateElement = Element("""{"a":{"x":1,"x":2}}""");
+        var arrayDuplicateElement = Element("""[{"x":1,"x":2}]""");
+
+        ((object)singleKeyNode).ShouldNotBe(duplicateKeyElement);
+        ((object)duplicateKeyElement).ShouldNotBe(singleKeyNode);
+        ((object)singleKeyNode).ShouldNotBe(duplicateSameValueElement);
+        ((object)Node("""{"a":{"x":1}}""")).ShouldNotBe(nestedDuplicateElement);
+        ((object)Node("""[{"x":1}]""")).ShouldNotBe(arrayDuplicateElement);
+
+        var ex = Should.Throw<ShouldAssertException>(() => ((object)singleKeyNode).ShouldBe(duplicateKeyElement));
+        ex.Message.ShouldContain("""{"x":1,"x":2}""");
+        ex.Message.ShouldNotContain("same key");
+
+        var reversed = Should.Throw<ShouldAssertException>(() => ((object)duplicateKeyElement).ShouldBe(singleKeyNode));
+        reversed.Message.ShouldContain("""{"x":1,"x":2}""");
+        reversed.Message.ShouldNotContain("same key");
+    }
+
+    [Fact]
+    public void DocumentsAreComparedAsJson()
+    {
+        using var first = JsonDocument.Parse("""{"name":"Alice","roles":["admin"]}""");
+        using var same = JsonDocument.Parse("""{ "roles": ["admin"], "name": "Alice" }""");
+        using var different = JsonDocument.Parse("""{"name":"Bob"}""");
+        using var nullDoc = JsonDocument.Parse("null");
+        using var otherNullDoc = JsonDocument.Parse("null");
+
+        first.ShouldBe(same);
+        first.ShouldNotBe(different);
+        nullDoc.ShouldBe(otherNullDoc);
+
+        // Cross-type against JsonElement and JsonNode
+        ((object)first).ShouldBe(Element("""{"roles":["admin"],"name":"Alice"}"""));
+        ((object)Element("""{"roles":["admin"],"name":"Alice"}""")).ShouldBe(first);
+        ((object)first).ShouldBe(Node("""{"roles":["admin"],"name":"Alice"}"""));
+        ((object)Node("""{"roles":["admin"],"name":"Alice"}""")).ShouldBe(first);
+        ((object)nullDoc).ShouldBe(Element("null"));
+        ((object)nullDoc).ShouldNotBe(null);
+
+        // Inside collections
+        new[] { first }.ShouldBe([same]);
+
+        // Failure message formats documents as JSON text rather than type + hash code.
+        var ex = Should.Throw<ShouldAssertException>(() => first.ShouldBe(different));
+        ex.Message.ShouldContain("""{"name":"Bob"}""");
+        ex.Message.ShouldContain("""{"name":"Alice","roles":["admin"]}""");
+        ex.Message.ShouldNotContain("System.Text.Json.JsonDocument");
+    }
+
+    [Fact]
+    public void NullJsonElementAndNullJsonNodeAreHandledCleanly()
+    {
+        // Inside objects and arrays, JsonNode represents JSON null as a C# null reference.
+        ((object)Node("""{"a":null}""")).ShouldBe(Element("""{"a":null}"""));
+        ((object)Element("""{"a":null}""")).ShouldBe(Node("""{"a":null}"""));
+        ((object)Node("[null,1]")).ShouldBe(Element("[null, 1]"));
+        ((object)Element("[null, 1]")).ShouldBe(Node("[null,1]"));
+        ((object)Node("""{"a":null}""")).ShouldNotBe(Element("""{"a":1}"""));
+        ((object)Node("""{"a":null}""")).ShouldNotBe(Element("{}"));
+        ((object)Node("{}")).ShouldNotBe(Element("""{"a":null}"""));
+
+        // At top level, JsonNode.Parse("null") is C# null, distinct from a boxed JsonElement(ValueKind.Null).
+        ((object)Element("null")).ShouldNotBe(null);
+        ((object)Element("null")).ShouldNotBe(JsonNode.Parse("null"));
+        ((object?)JsonNode.Parse("null")).ShouldNotBe(Element("null"));
+        ((object)Element("null")).ShouldNotBe(Node("0"));
+        ((object)Node("0")).ShouldNotBe(Element("null"));
+    }
+
+    // An empty JsonArray and an empty JsonObject differ, so they can't both equal an empty list. ShouldBeEquivalentTo
+    // agrees, regardless of static type, overload, or ignoreOrder.
+    [Fact]
+    public void AJsonValueIsNotEqualToANonJsonCollection()
+    {
+        ((object)new JsonArray()).ShouldNotBe(new Dictionary<string, int>());
+        ((object)new JsonArray()).ShouldNotBe(new List<JsonNode?>());
+        ((object)new JsonObject()).ShouldNotBe(new Dictionary<string, int>());
+        ((object)new JsonObject()).ShouldNotBe(new List<JsonNode?>());
+        ((object)Element("[]")).ShouldNotBe(Array.Empty<int>());
+
+        ((object)new JsonArray(1, 2)).ShouldNotBe(new List<JsonNode?> { 1, 2 });
+        ((object)new JsonObject { ["a"] = 1 }).ShouldNotBe(new Dictionary<string, JsonNode?> { ["a"] = 1 });
+        new object[] { new JsonArray(1, 2) }.ShouldNotBe([new List<JsonNode?> { 1, 2 }]);
+
+        // Sequence overloads keep JSON atomic too.
+        new JsonArray(1, 2).ShouldNotBe(new List<JsonNode?> { 1, 2 });
+        new List<JsonNode?> { 1, 2 }.ShouldNotBe(new JsonArray(1, 2));
+        new JsonArray(1, 2).ShouldNotBe(new List<JsonNode?> { 2, 1 }, ignoreOrder: true);
+        new JsonObject { ["a"] = 1, ["b"] = 2 }.ShouldNotBe(new Dictionary<string, JsonNode?> { ["b"] = 2, ["a"] = 1 });
+
+        Should.Throw<ShouldAssertException>(() => ((object)new JsonArray()).ShouldBe(new Dictionary<string, int>()));
+        Should.Throw<ShouldAssertException>(() => new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 1, 2 }));
+        Should.Throw<ShouldAssertException>(() => new JsonArray(1, 2).ShouldBe(new List<JsonNode?> { 2, 1 }, ignoreOrder: true));
         Should.Throw<ShouldAssertException>(() =>
-            new JsonObject { ["a"] = 1 }.ShouldBe(new Dictionary<string, JsonNode?> { ["a"] = 2 }));
+            new JsonObject { ["a"] = 1 }.ShouldBe(new Dictionary<string, JsonNode?> { ["a"] = 1 }));
+
+        // Explicit conversion compares the elements as a sequence, with each pair of nodes compared as JSON.
+        new JsonArray(1, Node("""{"a":1}""")).ToList().ShouldBe(new List<JsonNode?> { 1, Node("""{ "a": 1 }""") });
     }
 
     [Fact]

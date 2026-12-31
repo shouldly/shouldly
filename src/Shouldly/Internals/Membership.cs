@@ -58,6 +58,33 @@ static class Membership
     }
 
     /// <summary>
+    /// Whether <paramref name="actual"/> has an element equal to <paramref name="expected"/>:
+    /// <see cref="Contains{T}(IEnumerable{T}, T)"/> for spans, which can't be enumerated as sequences. A span has no
+    /// lookup of its own, so every element is compared, without copying.
+    /// </summary>
+    public static bool Contains<T>(ReadOnlySpan<T> actual, T expected) =>
+        AnyEqual(actual, expected, Equality<T>.Default);
+
+    /// <summary>
+    /// Whether <paramref name="actual"/> has an element that <paramref name="comparer"/>, a comparer of the caller's,
+    /// finds equal to <paramref name="expected"/>: <see cref="Contains{T}(IEnumerable{T}, T, IEqualityComparer{T})"/>
+    /// for spans.
+    /// </summary>
+    public static bool Contains<T>(ReadOnlySpan<T> actual, T expected, IEqualityComparer<T> comparer) =>
+        AnyEqual(actual, expected, Equality.Using(comparer));
+
+    private static bool AnyEqual<T>(ReadOnlySpan<T> actual, T expected, Equality<T> equality)
+    {
+        foreach (var item in actual)
+        {
+            if (equality.Equal(item, expected))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether <paramref name="actual"/> equals one of <paramref name="candidates"/>.
     /// </summary>
     public static bool IsOneOf<T>(T? actual, IEnumerable<T> candidates)

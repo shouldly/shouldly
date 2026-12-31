@@ -45,23 +45,29 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
         new(this, sentence => WithinWording.Word(sentence, expected, tolerance, equality));
 
     // Dictionaries and sets are never compared in order, so they are told apart as ShouldBe without ignoreOrder tells
-    // them apart: a dictionary by key.
+    // them apart: a dictionary by key. A string or JSON value compared against another kind of collection wasn't
+    // walked either, so Word reports the mismatch cleanly instead of looking for unpaired items.
     private FailureMessage IgnoringOrder(object? expected, Equality equality) =>
         new(this, sentence =>
-            !IsWalkable(sentence.Actual) || !IsWalkable(expected)
+            !IsWalkable(sentence.Actual) || !IsWalkable(expected) || EqualityStep.AreDifferentKindsOfValue(expected!, sentence.Actual!)
                 ? Word(sentence, expected, equality)
                 : !UnorderedCollection.IgnoresOrder(sentence.Actual, expected)
                     ? IgnoringOrderWording.Word(sentence, expected, equality)
                     : WordEquality(sentence, expected, equality, equality.Case));
 
-    // A sequence of strings that should have equalled another says how case was treated.
+    // A sequence of strings that should have equalled another says how case was treated, unless an equality rule
+    // judged the two whole instead of comparing their string elements.
     private string WordEquality(Sentence sentence, object? expected, Equality? equality, Case? caseSensitivity) =>
-        SaysHowCaseWasTreated(sentence.Actual, expected)
+        SaysHowCaseWasTreated(sentence.Actual, expected, equality)
             ? StringSequenceWording.Word(sentence, expected, equality, caseSensitivity)
             : Word(sentence, expected, equality);
 
-    private bool SaysHowCaseWasTreated(object? actual, object? expected) =>
-        !Negated && actual is not null && CapturedSequence.Original(actual) is IEnumerable<string> && expected is not Expression;
+    private bool SaysHowCaseWasTreated(object? actual, object? expected, Equality? equality = null) =>
+        !Negated &&
+        actual is not null &&
+        CapturedSequence.Original(actual) is IEnumerable<string> &&
+        expected is not Expression &&
+        !(equality is not null && equality.DifferencesBetween(actual, expected).Step?.Kind == EqualityStepKind.Rule);
 
     // A default ImmutableArray<T> is IEnumerable but throws when enumerated; it is reported as null (#1406).
     private static bool IsWalkable(object? value) =>
@@ -72,9 +78,9 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
     /// <param name="equality">How the assertion compared them, or null when that isn't known, as for a custom assertion.</param>
     internal static string Word(Sentence sentence, object? expectedValue, Equality? equality)
     {
-        var subject = sentence.Subject;
-        var expected = expectedValue.ToStringAwesomely();
-        var actualValue = sentence.ActualText;
+        var expected = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+        var actualValue = sentence.Actual.ToStringAsCompared(expectedValue, equality);
+        var subject = sentence.SubjectOr(actualValue);
         string actual;
         if (sentence.Negated)
         {
@@ -85,7 +91,7 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
                 ? " (using a custom comparer)"
                 : actualValue == expected
                     ? string.Empty
-                    : $"\r\n{actualValue}";
+                    : $"\n{actualValue}";
         }
         else if (subject == actualValue)
         {
@@ -93,7 +99,7 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
         }
         else
         {
-            actual = $"\r\n{actualValue}";
+            actual = $"\n{actualValue}";
         }
 
         var message =

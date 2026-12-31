@@ -30,6 +30,13 @@ public class RecordSpecs
     {
         Compare.Run(new PointRecordStruct(1, 2), new PointRecordStruct(1, 3)).ShouldAgree(Outcome.Fail);
     }
+
+    [Fact]
+    public void Record_structs_with_collection_members_compare_member_by_member()
+    {
+        Compare.Run(new TaggedRecordStruct("a", ["x", "y"]), new TaggedRecordStruct("a", ["x", "y"])).ShouldAgree(Outcome.Pass);
+        Compare.Run(new TaggedRecordStruct("a", ["x", "y"]), new TaggedRecordStruct("a", ["x", "z"])).ShouldAgree(Outcome.Fail);
+    }
 }
 
 /// <summary>

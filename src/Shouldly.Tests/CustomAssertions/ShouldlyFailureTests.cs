@@ -36,6 +36,22 @@ public class ShouldlyFailureTests
     }
 
     [Fact]
+    [UseCulture("tr-TR")]
+    public void ThePhraseDoesNotDependOnTheCulture()
+    {
+        var item = "apple";
+
+        MessageOf(() => ShouldAssertException.For(item, null, nameof(item), "ShouldBeInStock").Throw())
+            .ShouldBe(
+                """
+                item
+                    should be in stock
+                    but was
+                "apple"
+                """, StringCompareShould.IgnoreLineEndings);
+    }
+
+    [Fact]
     public void ExpectedAddsTheExpectedValue()
     {
         var name = "Bob";

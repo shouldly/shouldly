@@ -1,0 +1,49 @@
+Comparing object equivalence, found 5 differences:
+
+at path:
+subject [<anonymous type>]
+    Headers [System.Collections.Specialized.NameValueCollection]
+        ["b"]
+
+    Expected value to be
+["2"]
+    but was
+["2", "3"]
+
+at path:
+subject [<anonymous type>]
+    Headers [System.Collections.Specialized.NameValueCollection]
+        ["a"]
+
+    Expected value to be
+["9"]
+    but was
+["1"]
+
+at path:
+subject [<anonymous type>]
+    Headers [System.Collections.Specialized.NameValueCollection]
+        ["c"]
+
+    Expected value to be
+null
+    but was
+["3"]
+
+at path:
+subject [<anonymous type>]
+    Headers [System.Collections.Specialized.NameValueCollection]
+
+    Expected key
+"e"
+    but was not found
+
+at path:
+subject [<anonymous type>]
+    Headers [System.Collections.Specialized.NameValueCollection]
+
+    Found key(s) not present on the expectation
+["d"]
+
+Additional Info:
+    Some additional context

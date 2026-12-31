@@ -29,4 +29,11 @@ internal enum EquivalencyNodeKind
 
     /// <summary>Member-wise recursive comparison over public properties and fields.</summary>
     Complex,
+
+    /// <summary>
+    /// A framework type whose state is not exposed through public properties or fields (such as
+    /// <see cref="StringBuilder"/>, <see cref="Regex"/>, or <see cref="Stream"/>), so member-wise
+    /// comparison would ignore its contents. Two distinct instances fail with guidance.
+    /// </summary>
+    Opaque,
 }

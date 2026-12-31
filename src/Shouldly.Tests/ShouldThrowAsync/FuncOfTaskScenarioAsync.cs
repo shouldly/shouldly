@@ -188,7 +188,7 @@ public class FuncOfTaskScenarioAsync
     [Fact]
     public async Task ShouldFailWhenExceptionIsNotAssignable_ExceptionTypePassedIn()
     {
-        var action = () => Task.FromException(new InvalidOperationException());
+        var action = () => Task.FromException(new InvalidOperationException("db down"));
 
         try
         {
@@ -203,6 +203,8 @@ public class FuncOfTaskScenarioAsync
                 System.ArgumentException
                     but threw
                 System.InvalidOperationException
+                    with message
+                "db down"
                 """, StringCompareShould.IgnoreLineEndings);
             return;
         }

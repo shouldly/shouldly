@@ -1,0 +1,10 @@
+value
+    should not be within
+0.1d
+    of
+3.15d
+    but was
+3.14d
+
+Additional Info:
+    Some additional context

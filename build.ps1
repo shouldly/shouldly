@@ -30,7 +30,7 @@ Write-Host "Packing..." -ForegroundColor Cyan
 if (Test-Path $packagesDir) {
     Remove-Item -Recurse -Force $packagesDir
 }
-$packProjects = @("src\Shouldly", "src\Shouldly.DiffEngine")
+$packProjects = @("src\Shouldly", "src\Shouldly.DiffEngine", "src\Shouldly.SourceGeneration")
 foreach ($project in $packProjects) {
     dotnet pack $project --no-build --output $packagesDir @dotnetArgs /bl:"$logsDir/pack-$(Split-Path $project -Leaf).binlog"
     if ($LASTEXITCODE -ne 0) {
@@ -48,9 +48,12 @@ if (Test-Path $testResultsDir) {
 # Define test projects
 $testProjects = @(
     "src/Shouldly.Tests/Shouldly.Tests.csproj"
+    "src/Shouldly.Analyzers.Tests/Shouldly.Analyzers.Tests.csproj"
+    "src/Shouldly.SourceGeneration.Tests/Shouldly.SourceGeneration.Tests.csproj"
     "src/EquivalencyComparisonTests/EquivalencyComparisonTests.csproj"
     "src/DocumentationExamples/DocumentationExamples.csproj"
     "src/LangVersionCompatTests/LangVersionCompatTests.csproj"
+    "src/NetStandardTests/NetStandardTests.csproj"
 )
 
 # Run tests for each project

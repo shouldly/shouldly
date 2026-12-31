@@ -319,4 +319,17 @@ public class ObjectScenario
         Verify.ShouldFail(() =>
             subject.ShouldBeEquivalentTo(expected, "Some additional context"));
     }
+
+    [Fact]
+    public void ShouldFailWhenANestedValueHasNoMembers() =>
+        Verify.ShouldFail(() =>
+            new Holder { Id = 1 }.ShouldBeEquivalentTo(new Holder { Id = 1 }, "Some additional context"));
+
+    public class Holder
+    {
+        public int Id { get; set; }
+        public Empty Held { get; } = new();
+    }
+
+    public class Empty;
 }

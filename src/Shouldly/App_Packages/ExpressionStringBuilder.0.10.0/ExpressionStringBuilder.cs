@@ -123,7 +123,7 @@ class ExpressionStringBuilder : ExpressionVisitor
                 }
                 else
                 {
-                    var valueToString = node.Value.ToString();
+                    var valueToString = node.Value.ToStringInvariant();
                     var type = node.Value.GetType();
                     if (type.FullName != valueToString)
                     {

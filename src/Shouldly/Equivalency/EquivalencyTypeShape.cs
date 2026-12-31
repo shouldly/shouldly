@@ -62,6 +62,17 @@ internal abstract class EquivalencyTypeShape
 
     /// <summary>Enumerates the entries of a Dictionary instance of this shape's type.</summary>
     public abstract IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance);
+
+    /// <summary>
+    /// Enumerates the elements of a Sequence, Set or Dictionary instance of this shape's type.
+    /// Defaults to <see cref="TypeExtensions.TryGetEnumerable"/>; source-generated shapes for
+    /// non-<see cref="IEnumerable"/> sequences (such as <see cref="ReadOnlyMemory{T}"/> or
+    /// <see cref="System.Buffers.ReadOnlySequence{T}"/>) can override this to avoid reflection.
+    /// </summary>
+    public virtual IEnumerable GetElements(object instance) =>
+        instance.TryGetEnumerable(out var enumerable)
+            ? enumerable
+            : throw new InvalidOperationException($"Cannot enumerate elements of collection type {Type.FullName}.");
 }
 
 /// <summary>A single readable member (public instance field or property) of a Complex node.</summary>

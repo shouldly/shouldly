@@ -33,6 +33,16 @@ static class CapturedSequence
             : new(null, new LazyCapture<T>(sequence, sequence));
 
     /// <summary>
+    /// Captures a second sequence for an assertion that has already captured one as <paramref name="first"/>. When
+    /// the two are the same sequence, it is read once, through the first capture, so passing a sequence that can
+    /// only be read once as both actual and expected doesn't read it twice.
+    /// </summary>
+    public static CapturedSequence<T> Of<T>(IEnumerable<T>? sequence, CapturedSequence<T> first) =>
+        sequence is not null && first.Items is ICapturedSequence captured && ReferenceEquals(captured.Original, sequence)
+            ? new(first.Items, null)
+            : Of(sequence);
+
+    /// <summary>
     /// <paramref name="value"/> read as far as a failure message shows, when it is a sequence, so that the message
     /// can format it, fall back to it as the subject and highlight its differences without reading it again, and
     /// is unaffected if the sequence changes later. Any other value, and a collection, is returned as it is.
@@ -50,10 +60,18 @@ static class CapturedSequence
     /// it: a count, or the items outside another sequence. Any other value, and a collection, is returned as it is.
     /// Release the capture with <see cref="Release"/> once the message is written.
     /// </summary>
-    public static object? Lazily(object? value) =>
-        value is IEnumerable sequence and not (string or ICollection or ICapturedSequence) && !NullEquivalence.IsNull(value)
-            ? new LazyCapture<object?>(sequence.Cast<object?>(), value)
-            : value;
+    /// <param name="value">The value to capture.</param>
+    /// <param name="other">The value the message compares it with, which decides how a dictionary is read.</param>
+    public static object? Lazily(object? value, object? other)
+    {
+        if (value is not IEnumerable sequence || value is string or ICollection or ICapturedSequence || NullEquivalence.IsNull(value))
+            return value;
+
+        var items = EqualityStep.CanBeWalkedAgainst(value, other)
+            ? EqualityStep.ItemsOf(value, other)!
+            : DictionaryEntries.Of(sequence);
+        return new LazyCapture<object?>(items.Cast<object?>(), value);
+    }
 
     /// <summary>
     /// Releases a capture made by <see cref="Lazily"/>. Any other value is left alone, even one that is disposable.
@@ -134,7 +152,7 @@ static class CapturedSequence
             Original = CapturedSequence.Original(sequence);
 
             // One item more than a message shows is read, which is how the message knows to end with the "..." marker.
-            _items = sequence.ReadForMessage(out _);
+            _items = DictionaryEntries.Of(sequence).ReadForMessage(out _);
         }
 
         public object Original { get; }
@@ -144,7 +162,7 @@ static class CapturedSequence
 }
 
 /// <summary>
-/// A sequence captured by <see cref="CapturedSequence.Of{T}"/>, for the length of one assertion.
+/// A sequence captured by <see cref="CapturedSequence.Of{T}(IEnumerable{T})"/>, for the length of one assertion.
 /// </summary>
 readonly struct CapturedSequence<T> : IDisposable
 {

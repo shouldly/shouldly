@@ -11,15 +11,22 @@ sealed class ThrowFailure(bool extensionForm = false, bool exactly = false, [Cal
             : null;
 
     /// <summary>
-    /// The exception type required and the type thrown instead, or null when nothing was thrown.
+    /// The exception type required and the exception thrown instead, or null when nothing was thrown.
     /// </summary>
     /// <param name="expected">The exception type that should have been thrown.</param>
-    /// <param name="thrown">The type thrown instead, or null when nothing was thrown.</param>
+    /// <param name="thrown">The exception thrown instead, or null when nothing was thrown.</param>
     /// <param name="isTask">Whether the subject is a task, as opposed to a delegate.</param>
-    public FailureMessage With(Type expected, Type? thrown, bool isTask) =>
-        new(this, sentence => Word(sentence, expected, thrown, exceptionMessage: null, isTask, extensionForm, exactly));
+    public FailureMessage With(Type expected, Exception? thrown, bool isTask) =>
+        new(this, sentence => Word(sentence, expected, thrown?.GetType(), thrown?.Message, isTask, extensionForm, exactly));
 
-    internal static string Word(Sentence sentence, object? expectedValue, object? thrown, string? exceptionMessage, bool isTask, bool extensionForm, bool exactly)
+    /// <summary>
+    /// The exception type required, when the delegate returned null rather than a task.
+    /// </summary>
+    /// <param name="expected">The exception type that should have been thrown.</param>
+    public FailureMessage WithNullTask(Type expected) =>
+        new(this, sentence => Word(sentence, expected, thrown: null, exceptionMessage: null, isTask: true, extensionForm, exactly, NullTaskWording.Outcome));
+
+    internal static string Word(Sentence sentence, object? expectedValue, object? thrown, string? exceptionMessage, bool isTask, bool extensionForm, bool exactly, string nothingThrown = "but did not")
     {
         var isExtensionMethod = extensionForm;
         var maybeInvokeMethod = isExtensionMethod && !isTask ? "()" : string.Empty;
@@ -55,14 +62,15 @@ sealed class ThrowFailure(bool extensionForm = false, bool exactly = false, [Cal
                             {subject}
                                 {shouldThrow}
                             {expected}
-                                but did not
+                                {nothingThrown}
                             """;
         }
 
         errorMessage += exceptionMessage != null ?
             $"""
-              with message
-             "{exceptionMessage}"
+
+                 with message
+             "{exceptionMessage.EscapeControlCharactersInExceptionMessage()}"
              """
             : string.Empty;
 

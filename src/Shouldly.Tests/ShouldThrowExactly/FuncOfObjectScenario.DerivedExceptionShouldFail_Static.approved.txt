@@ -1,5 +1,7 @@
-`new Person(null!)`
+`func`
     should throw exactly
 System.ArgumentException
     but threw
 System.ArgumentNullException
+    with message
+"Value cannot be null."

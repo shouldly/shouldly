@@ -29,6 +29,34 @@ public class SetScenario
         subject.ShouldBeEquivalentTo(expected);
     }
 
+    // #1562: matching sets of complex items in reverse order used to collect every difference and
+    // build full paths and explanations for each candidate pair, though a trial only needs yes or no.
+    [Fact]
+    public void ShouldPassForLargeSetsOfComplexItemsInDifferentOrder()
+    {
+        var subject = new HashSet<Item>(Enumerable.Range(0, 1500).Select(i => new Item { Id = i }));
+        var expected = new HashSet<Item>(Enumerable.Range(0, 1500).Reverse().Select(i => new Item { Id = i }));
+
+        subject.ShouldBeEquivalentTo(expected);
+    }
+
+    // A trial that stops at the first difference must still leave the assertion's own failure
+    // message with the full path and explanation of the unmatched item.
+    [Fact]
+    public void ShouldReportTheUnmatchedItemForLargeSetsOfComplexItems()
+    {
+        var subject = new HashSet<Item>(Enumerable.Range(0, 1500).Select(i => new Item { Id = i }));
+        var expected = new HashSet<Item>(Enumerable.Range(0, 1500).Select(i => new Item { Id = i == 1499 ? -1 : i }));
+
+        Should.Throw<ShouldAssertException>(() => subject.ShouldBeEquivalentTo(expected))
+            .Message.ShouldContain("but was not found");
+    }
+
+    private class Item
+    {
+        public int Id { get; set; }
+    }
+
     [Fact]
     public void ShouldFailWhenSetIsTooShort()
     {
@@ -70,19 +98,25 @@ public class SetScenario
             new HashSet<int> { 2, 1 }.ShouldBeEquivalentTo(new[] { 1, 1, 2 }));
     }
 
-    // A SortedSet does have one, which a test may be about. Against another set, it isn't compared.
+    // A SortedSet keeps an order of its own, so against a list or another SortedSet it is compared in order.
+    // Against an inherently unordered HashSet, order is ignored.
     [Fact]
-    public void ShouldCompareASortedSetWithAListInOrder()
+    public void ShouldCompareASortedSetWithAListAndAnotherSortedSetInOrder()
     {
         var descending = new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 };
+        var ascending = new SortedSet<int> { 1, 2, 3 };
 
         descending.ShouldBeEquivalentTo(new[] { 3, 2, 1 });
         new[] { 3, 2, 1 }.ShouldBeEquivalentTo(descending);
         descending.ShouldBeEquivalentTo(new HashSet<int> { 1, 2, 3 });
         new HashSet<int> { 1, 2, 3 }.ShouldBeEquivalentTo(descending);
+        descending.ShouldBeEquivalentTo(new SortedSet<int>(Comparer<int>.Create((x, y) => y.CompareTo(x))) { 1, 2, 3 });
 
         Should.Throw<ShouldAssertException>(() => descending.ShouldBeEquivalentTo(new[] { 1, 2, 3 }));
         Should.Throw<ShouldAssertException>(() => new[] { 1, 2, 3 }.ShouldBeEquivalentTo(descending));
+        Should.Throw<ShouldAssertException>(() => descending.ShouldBeEquivalentTo(ascending));
+        Should.Throw<ShouldAssertException>(() => ascending.ShouldBeEquivalentTo(descending));
+        descending.ShouldBeEquivalentTo(ascending, new EquivalencyOptions { IgnoreOrder = true });
     }
 
     [Fact]

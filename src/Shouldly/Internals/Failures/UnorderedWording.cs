@@ -14,6 +14,7 @@ static class UnorderedWording
     public static string? Difference(Differences found)
     {
         if (found.Equality.ComparesValuesItself ||
+            found.Step?.Kind == EqualityStepKind.Rule ||
             found.Unordered is not { Items.Count: > 0 } differences)
             return null;
 
@@ -28,7 +29,7 @@ static class UnorderedWording
         return $"""
 
                     difference
-                {string.Join("\r\n", lines)}
+                {string.Join("\n", lines)}
                 """;
     }
 

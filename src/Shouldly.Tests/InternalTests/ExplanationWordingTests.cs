@@ -1,4 +1,7 @@
 using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Shouldly.Internals;
 using Shouldly.Internals.Failures;
 
@@ -30,11 +33,29 @@ public class ExplanationWordingTests
             () => Explain(new BigInteger(5), 5),
             "but they are different types (expected System.Int32, actual System.Numerics.BigInteger)"),
         ["different types, told apart only by a numeric suffix"] = (
-            () => Explain((Int128)5, 5L),
-            "but they are different types (expected System.Int64, actual System.Int128)"),
-        ["different types, floating point"] = (
+            () => Explain(new BigInteger(5), 5L),
+            "but they are different types (expected System.Int64, actual System.Numerics.BigInteger)"),
+        ["different numeric types with distinct exact values, Half vs double"] = (
             () => Explain((Half)0.1, 0.1),
-            "but they are different types (expected System.Double, actual System.Half)"),
+            "but their exact numeric values differ (expected System.Double, actual System.Half)"),
+        ["different numeric types with distinct exact values, decimal vs double"] = (
+            () => Explain(0.1m, 0.1),
+            "but their exact numeric values differ (expected System.Double, actual System.Decimal)"),
+        ["different numeric types with distinct exact values, float vs double"] = (
+            () => Explain(0.1f, 0.1),
+            "but their exact numeric values differ (expected System.Double, actual System.Single)"),
+        ["different numeric types with distinct exact values, float vs decimal"] = (
+            () => Explain(0.1f, 0.1m),
+            "but their exact numeric values differ (expected System.Decimal, actual System.Single)"),
+        ["null expected, actual formats as null (JsonElement)"] = (
+            () => Explain(JsonDocument.Parse("null").RootElement.Clone(), null),
+            "but actual is System.Text.Json.JsonElement, not null"),
+        ["null actual, expected formats as null (JsonElement)"] = (
+            () => Explain(null, JsonDocument.Parse("null").RootElement.Clone()),
+            "but expected is System.Text.Json.JsonElement, not null"),
+        ["null expected, actual formats as null (custom ToString)"] = (
+            () => Explain(new Hidden(null, 30), null),
+            "but actual is Shouldly.Tests.InternalTests.ExplanationWordingTests+Hidden, not null"),
         ["different generic types"] = (
             () => Explain(new Box<int>(), new Box<long[]>()),
             "but they are different types (expected Shouldly.Tests.InternalTests.ExplanationWordingTests+Box<System.Int64[]>, actual Shouldly.Tests.InternalTests.ExplanationWordingTests+Box<System.Int32>)"),
@@ -52,11 +73,23 @@ public class ExplanationWordingTests
         ["reference equality, exception"] = (
             () => Explain(new InvalidOperationException("x"), new InvalidOperationException("x")),
             $"but they are different instances, and InvalidOperationException compares by reference; {UseEquivalentTo}"),
+        ["reference equality, opaque StringBuilder omits ShouldBeEquivalentTo advice"] = (
+            () => Explain(new StringBuilder("abc"), new StringBuilder("abc")),
+            "but they are different instances, and StringBuilder compares by reference"),
+        ["reference equality, opaque Regex omits ShouldBeEquivalentTo advice"] = (
+            () => Explain(new Regex("abc"), new Regex("abc")),
+            "but they are different instances, and Regex compares by reference"),
+        ["reference equality, opaque StringWriter omits ShouldBeEquivalentTo advice"] = (
+            () => Explain(Write("abc"), Write("abc")),
+            "but they are different instances, and StringWriter compares by reference"),
 
         // One type, with its own equality
         ["Equals override"] = (() => Explain(new Versioned("a", 1), new Versioned("a", 2)), "but Versioned.Equals returned false"),
         ["IEquatable without an Equals override"] = (() => Explain(new NeverEquatable(), new NeverEquatable()), "but NeverEquatable.Equals returned false"),
-        ["IComparable without Equals"] = (() => Explain(new Ranked("a", 1), new Ranked("a", 2)), "but Ranked.CompareTo did not return 0"),
+        // Finding out whether these are records threw, which left the line out (#1536)
+        ["Equals with a generic overload"] = (() => Explain(new Tagged("a", 1), new Tagged("a", 2)), "but Tagged.Equals returned false"),
+        ["Equals overloads for two interfaces"] = (() => Explain(new EquatableToTwo(), new EquatableToTwo()), "but EquatableToTwo.Equals returned false"),
+        ["IComparable without Equals"] = (() => Explain(new Ranked("a", 1), new Ranked("a", 2)), "but they are different instances, and Ranked compares by reference"),
         ["Equals that throws when asked again"] = (() => Explain(new ThrowsOnEquals(), new ThrowsOnEquals()), "but they are not equal as ThrowsOnEquals compares them"),
 
         // Records, tuples, anonymous types and plain structs compare each member with its own Equals
@@ -75,6 +108,9 @@ public class ExplanationWordingTests
         ["record within a record"] = (
             () => Explain(new Wrapper(new Order(1, ["a"])), new Wrapper(new Order(1, ["a"]))),
             $"but at Inner.Lines, they are different instances, and List<String> compares by reference; {UseEquivalentTo}"),
+        ["record with a generic Equals overload"] = (
+            () => Explain(new TaggedOrder(1, ["a"]), new TaggedOrder(1, ["a"])),
+            $"but at Lines, they are different instances, and List<String> compares by reference; {UseEquivalentTo}"),
         ["record struct"] = (
             () => Explain(new Point(1, [1]), new Point(1, [1])),
             $"but at Tags, they are different instances, and Int32[] compares by reference; {UseEquivalentTo}"),
@@ -87,6 +123,9 @@ public class ExplanationWordingTests
         ["record with a member that can't be read"] = (
             () => Explain(new Unreadable(1), new Unreadable(2)),
             "but Unreadable.Equals returned false"),
+        ["record with a ref struct property still explains other members"] = (
+            () => Explain(new WithSpanView("a", ["x"]), new WithSpanView("a", ["x"])),
+            $"but at Lines, they are different instances, and List<String> compares by reference; {UseEquivalentTo}"),
         // A tuple's items are compared by Shouldly's equality (#1429), so a collection item is walked and numbers
         // compare across types: what differs is found inside the item.
         ["tuple with a record element"] = (
@@ -147,6 +186,18 @@ public class ExplanationWordingTests
         ["items of different types"] = (
             () => Explain(new object[] { 1, new BigInteger(5) }, new object[] { 1, (Int128)5 }),
             "first difference at index 1: they are different types (expected System.Int128, actual System.Numerics.BigInteger)"),
+        ["numeric items with distinct exact values"] = (
+            () => Explain(new object[] { 0.1m }, new object[] { 0.1 }),
+            "first difference at index 0: their exact numeric values differ (expected System.Double, actual System.Decimal)"),
+        ["tuple with numeric item of distinct exact value"] = (
+            () => Explain((1, 0.1f), (1, 0.1)),
+            "but at Item2, their exact numeric values differ (expected System.Double, actual System.Single)"),
+        ["null item vs non-null formatting as null"] = (
+            () => Explain(new object?[] { JsonDocument.Parse("null").RootElement.Clone() }, new object?[] { null }),
+            "first difference at index 0: actual is System.Text.Json.JsonElement, not null"),
+        ["tuple with null vs non-null formatting as null"] = (
+            () => Explain((1, (object?)JsonDocument.Parse("null").RootElement.Clone()), (1, (object?)null)),
+            "but at Item2, actual is System.Text.Json.JsonElement, not null"),
         ["items within items"] = (
             () => Explain(new object[] { new object[] { 1, (1, new BigInteger(2)) } }, new object[] { new object[] { 1, (1, (Int128)2) } }),
             "first difference at index 0: at [1].Item2, they are different types (expected System.Int128, actual System.Numerics.BigInteger)"),
@@ -159,6 +210,17 @@ public class ExplanationWordingTests
         ["items compared by a custom comparer"] = (
             () => Explain(new[] { new Named("a") }, new[] { new Named("a") }, Equality.OfSequences(Equality.Using(new NeverEqual<Named>()))),
             "first difference at index 0: the custom comparer says they are not equal"),
+
+        // Multidimensional array shape mismatches
+        ["multidimensional arrays with different dimensions"] = (
+            () => Explain(new int[2, 3] { { 1, 2, 3 }, { 4, 5, 6 } }, new int[3, 2] { { 1, 2 }, { 3, 4 }, { 5, 6 } }),
+            "but their array dimensions differ (expected [3, 2], actual [2, 3])"),
+        ["multidimensional array vs 1D array"] = (
+            () => Explain(new int[2, 2] { { 1, 2 }, { 3, 4 } }, new[] { 1, 2, 3, 4 }),
+            "but their array dimensions differ (expected [4], actual [2, 2])"),
+        ["multidimensional array vs list"] = (
+            () => Explain(new int[2, 2] { { 1, 2 }, { 3, 4 } }, new List<int> { 1, 2, 3, 4 }),
+            "but they are different types (expected System.Collections.Generic.List<System.Int32>, actual System.Int32[,])"),
     };
 
     public static TheoryData<string> CaseNames => [.. Cases.Keys];
@@ -192,6 +254,13 @@ public class ExplanationWordingTests
 
     private static string? Explain(object? actual, object? expected, Equality? equality = null) =>
         ExplanationWording.Explain((equality ?? Equality<object?>.Default).DifferencesBetween(actual, expected));
+
+    private static StringWriter Write(string text)
+    {
+        var writer = new StringWriter();
+        writer.Write(text);
+        return writer;
+    }
 
     private static int[] Numbers(int count, int? changedAt = null) =>
         [.. Enumerable.Range(0, count).Select(n => n == changedAt ? -1 : n)];
@@ -235,7 +304,42 @@ public class ExplanationWordingTests
         public override string ToString() => name;
     }
 
+    private sealed class Tagged(string name, int version) : IEquatable<Tagged>
+    {
+        private int Version { get; } = version;
+
+        public bool Equals(Tagged? other) => other?.Version == Version;
+
+        public bool Equals<TComparer>(Tagged? other)
+            where TComparer : IEqualityComparer<Tagged>, new() => new TComparer().Equals(this, other!);
+
+        public override bool Equals(object? obj) => Equals(obj as Tagged);
+
+        public override int GetHashCode() => Version;
+
+        public override string ToString() => name;
+    }
+
+    private sealed record TaggedOrder(int Id, List<string> Lines)
+    {
+        public bool Equals<TComparer>(TaggedOrder? other)
+            where TComparer : IEqualityComparer<TaggedOrder>, new() => new TComparer().Equals(this, other!);
+    }
+
+    private interface IFirst;
+
+    private interface ISecond;
+
 #pragma warning disable CA1067
+    private sealed class EquatableToTwo : IFirst, ISecond, IEquatable<IFirst>, IEquatable<ISecond>
+    {
+        public bool Equals(IFirst? other) => false;
+
+        public bool Equals(ISecond? other) => false;
+
+        public override string ToString() => "two";
+    }
+
     private sealed class NeverEquatable : IEquatable<NeverEquatable>
     {
         public bool Equals(NeverEquatable? other) => false;
@@ -300,6 +404,12 @@ public class ExplanationWordingTests
         public int Secret => throw new InvalidOperationException($"{field} can't be read");
 
         public override string ToString() => "unreadable";
+    }
+
+    private sealed record WithSpanView(string Name, List<string> Lines)
+    {
+        public ReadOnlySpan<char> NameSpan => Name.AsSpan();
+        public override string ToString() => Name;
     }
 
     private sealed class NeverEqual<T> : IEqualityComparer<T>

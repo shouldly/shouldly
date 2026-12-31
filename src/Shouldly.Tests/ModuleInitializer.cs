@@ -10,6 +10,17 @@ internal static class ModuleInitializer
     {
         ShouldlyConfiguration.DefaultTaskTimeout = LongWait;
 
+#if !NETFRAMEWORK
+        // The approved files are shared, but each run writes, reads back and deletes received files of its own.
+        // .NET Framework keeps the default names, which are its own as only one project runs on it: some are close
+        // to its limit of 260 characters for a path.
+        ShouldMatchConfiguration.ShouldMatchApprovedDefaults.WithFilenameGenerator((method, discriminator, type, extension) =>
+        {
+            var run = type == "received" ? $".{TestRun.Name}" : "";
+            return $"{method.SourceFileName}.{method.MethodName}{discriminator}{run}.{type}.{extension}";
+        });
+#endif
+
         // Equality rules, registered before any test runs as a consumer would. Strange emulates JValue (an empty
         // enumerable of itself that overrides Equals); Node emulates JToken as a whole (an abstract base whose
         // subtypes compare by reference but have a static DeepEquals); CaseInsensitiveLeaf tests that the most
@@ -17,6 +28,7 @@ internal static class ModuleInitializer
         ShouldlyConfiguration.UseEquality<Strange>((expected, actual) => expected.Equals(actual));
         ShouldlyConfiguration.UseEquality<Shade>(ShadeEquality.Equal);
         ShouldlyConfiguration.UseEquality<IdBag>((expected, actual) => expected.Equals(actual));
+        ShouldlyConfiguration.UseEquality<TagBag>((expected, actual) => expected.Equals(actual));
         ShouldlyConfiguration.UseEquality<Node>(Node.DeepEquals);
         ShouldlyConfiguration.UseEquality<CaseInsensitiveLeaf>((expected, actual) =>
             string.Equals(expected.Text, actual.Text, StringComparison.OrdinalIgnoreCase));

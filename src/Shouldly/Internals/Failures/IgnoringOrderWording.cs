@@ -7,9 +7,37 @@ static class IgnoringOrderWording
 {
     internal static string Word(Sentence sentence, object? expectedValue, Equality equality)
     {
+        // A custom comparer decides case sensitivity itself, so only report a Case the caller passed.
+        var caseSensitivity = equality.UsesCustomComparer
+            ? string.Empty
+            : equality.Case switch
+            {
+                Case.Insensitive => ", case insensitive comparison",
+                Case.Sensitive => ", case sensitive comparison",
+                _ => string.Empty
+            };
+
+        // The two matched, so there is nothing unpaired to find, and the caller's comparer isn't called again.
+        if (sentence.Negated)
+        {
+            var expectedFormatted = expectedValue.ToStringAsCompared(sentence.Actual, equality);
+            var actualFormatted = sentence.Actual.ToStringAsCompared(expectedValue, equality);
+            var actual = equality.UsesCustomComparer
+                ? " (using a custom comparer)"
+                : actualFormatted == expectedFormatted
+                    ? string.Empty
+                    : $"\n{actualFormatted}";
+            return $"""
+                    {sentence.SubjectOr(actualFormatted)}
+                        {sentence.Phrase} (ignoring order{caseSensitivity})
+                    {expectedFormatted}
+                        but was{actual}
+                    """;
+        }
+
         var unpaired = equality.DifferencesBetween(sentence.Actual, expectedValue).Unpaired
                        ?? throw new("`sentence.Actual` and `expectedValue` should be IEnumerable");
-        var subject = sentence.Subject;
+        var subject = sentence.SubjectFromSource ? sentence.Subject : sentence.Actual.ToStringAsCompared(expectedValue, equality);
         var expectedFormattedValue = unpaired.Expected.ToStringAwesomely();
 
         // An item is only known to be missing from a side that was read to the end; the unread
@@ -29,19 +57,10 @@ static class IgnoringOrderWording
                """
             : string.Empty;
 
-        // A custom comparer decides case sensitivity itself, so only report a Case the caller passed.
-        var caseSensitivity = equality.UsesCustomComparer
-            ? string.Empty
-            : equality.Case switch
-            {
-                Case.Insensitive => ", case insensitive comparison",
-                Case.Sensitive => ", case sensitive comparison",
-                _ => string.Empty
-            };
-
         if (actualMissingMessage.Length == 0 && expectedMissingMessage.Length == 0)
         {
-            // Both sides were too long to tell what's missing, so show them as far as they were read.
+            // Both sides were too long to tell what's missing, so show them as far as they were read. Or neither has
+            // any items, and an equality rule told them apart.
             return $"""
                     {subject}
                         {sentence.Phrase} (ignoring order{caseSensitivity})

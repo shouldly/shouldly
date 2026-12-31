@@ -159,4 +159,16 @@ public class BasicSpecs
             fluentAssertions: Outcome.Fail,
             because: "FluentAssertions honors the Equals override even when it reports inequality; Shouldly ignores Equals on reference types and compares members");
     }
+
+    [Fact]
+    public void Equatable_class_with_collection_member_compares_members_in_Shouldly()
+    {
+        var actual = new EquatableDto { Name = "tok", Tags = ["read", "write"] };
+        var expected = new EquatableDto { Name = "tok", Tags = ["read", "write"] };
+
+        Compare.Run(actual, expected).ShouldDiverge(
+            shouldly: Outcome.Pass,
+            fluentAssertions: Outcome.Fail,
+            because: "FluentAssertions uses IEquatable<T>/Equals on reference types by default (which compares the list by reference); Shouldly compares classes member by member");
+    }
 }

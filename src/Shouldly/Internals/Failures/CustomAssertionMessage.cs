@@ -14,8 +14,8 @@ static class CustomAssertionMessage
         // The message reads a sequence more than once: to format it, to stand in for the subject and to highlight
         // differences. Some wordings also read all of it, to count it or to find the items outside another, so a
         // sequence is captured as it is read rather than cut to what the message shows.
-        var expected = CapturedSequence.Lazily(slots.Expected);
-        var actual = CapturedSequence.Lazily(slots.Actual);
+        var expected = CapturedSequence.Lazily(slots.Expected, slots.Actual);
+        var actual = CapturedSequence.Lazily(slots.Actual, slots.Expected);
         try
         {
             slots = slots.WithValues(expected, actual);
@@ -62,7 +62,7 @@ static class CustomAssertionMessage
                 wording = sentence => ThrowFailure.Word(sentence, slots.Expected, slots.HasActual ? slots.Actual : null, slots.ExceptionMessage, isTask: false, extensionForm: false, exactly: false);
                 break;
             case MessageShape.Equivalence:
-                wording = sentence => EquivalentFailure.Word(sentence, slots.Expected, null, slots.Path);
+                wording = sentence => EquivalentFailure.Word(sentence, slots.Expected, slots.Path);
                 break;
             default:
                 wording = sentence => PlainFailure.Word(sentence, slots.Expected);

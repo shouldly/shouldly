@@ -46,7 +46,7 @@ sealed class Differences
 
     /// <summary>
     /// Where two sequences compared in order differ, walking them in step as far as a message shows them. Null when
-    /// they aren't sequences compared in order: when either is null or a string, or one is a dictionary or a set.
+    /// they aren't sequences compared in order: when either is null, both are strings, or one is a dictionary or a set.
     /// </summary>
     public SequenceDifference? InOrder => _inOrder.Get(this, static d => d.FindInOrder());
 
@@ -73,17 +73,26 @@ sealed class Differences
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) || Equality.ComparesValuesItself)
             return null;
 
-        var step = Equality.UsesCustomComparer
-            ? EqualityStep.Structural(Expected, Actual)
-            : EqualityStep.For(Expected, Actual);
-        return step.Kind == EqualityStepKind.Json ? EqualityStep.Structural(Expected, Actual) : step;
+        var usesOwnRules = !Equality.UsesCustomComparer && !Equality.IgnoresOrder && Equality.Case is null && Equality.Tolerance is null;
+        var step = usesOwnRules ? EqualityStep.ByRule(Expected, Actual) : null;
+        return step is { Kind: not EqualityStepKind.Json }
+            ? step
+            : EqualityStep.Structural(Expected, Actual);
     }
+
+    // Whether the check could have walked the two: a string or a JSON value is never walked against a collection
+    // of another kind.
+    private bool CouldBeWalked =>
+        Actual is not null && Expected is not null &&
+        !(Actual is string && Expected is string) &&
+        !EqualityStep.AreDifferentKindsOfValue(Expected, Actual);
 
     private SequenceDifference? FindInOrder()
     {
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) ||
-            Actual is string || Expected is string ||
-            !Actual.TryGetEnumerable(out var actualItems) || !Expected.TryGetEnumerable(out var expectedItems) ||
+            !CouldBeWalked ||
+            !EqualityStep.HaveSameArrayShape(Expected, Actual) ||
+            Equality.ItemsOf(Actual, Expected) is not { } actualItems || Equality.ItemsOf(Expected, Actual) is not { } expectedItems ||
             UnorderedCollection.IgnoresOrder(Actual, Expected))
             return null;
 
@@ -146,14 +155,17 @@ sealed class Differences
     private bool ItemsEqual(object? actual, object? expected)
     {
         if (!Equality.ComparesElementsItself
+            && actual is not null
+            && expected is not null
+            && !EqualityStep.AreDifferentKindsOfValue(expected, actual)
             && !UnorderedCollection.IgnoresOrder(actual, expected)
-            && actual is IEnumerable actualItems and not string
-            && expected is IEnumerable expectedItems and not string
+            && actual is IEnumerable and not string
+            && expected is IEnumerable and not string
             && !NullEquivalence.IsNull(actual)
             && !NullEquivalence.IsNull(expected))
         {
-            var actualRead = actualItems.ReadForMessage(out var actualTruncated);
-            var expectedRead = expectedItems.ReadForMessage(out var expectedTruncated);
+            var actualRead = EqualityStep.ItemsOf(actual, expected)!.ReadForMessage(out var actualTruncated);
+            var expectedRead = EqualityStep.ItemsOf(expected, actual)!.ReadForMessage(out var expectedTruncated);
             if (actualTruncated || expectedTruncated)
                 return Equality<List<object?>>.Default.Equal(actualRead, expectedRead);
         }
@@ -163,15 +175,15 @@ sealed class Differences
 
     private UnorderedDifferences? FindUnordered()
     {
-        var kind = UnorderedCollection.KindOfPair(Actual, Expected);
+        var kind = CouldBeWalked ? UnorderedCollection.KindOfPair(Actual, Expected) : UnorderedCollection.Kind.None;
         if (kind == UnorderedCollection.Kind.None || Actual is not IEnumerable || Expected is not IEnumerable)
             return null;
 
-        if (!TryReadWhole(Actual, out var actualList) || !TryReadWhole(Expected, out var expectedList))
+        if (!TryReadWhole(Actual, Expected, out var actualList) || !TryReadWhole(Expected, Actual, out var expectedList))
             return new(ByKey: false, []);
 
-        // A dictionary is read by key only when its entries are key/value pairs (a Hashtable's are DictionaryEntry
-        // structs) and Shouldly's own equality compared them.
+        // A dictionary is read by key when its entries are key/value pairs (KeyValuePair<,> or DictionaryEntry)
+        // and Shouldly's own equality compared them.
         var byKey = kind == UnorderedCollection.Kind.Dictionary &&
                     !Equality.UsesCustomComparer &&
                     actualList.Concat(expectedList).All(entry => entry is not null && Tuples.TryDeconstructKeyValuePair(entry, out _, out _));
@@ -211,16 +223,16 @@ sealed class Differences
     // from the sequence behind it, which may be readable only once and was read by the assertion already. It is read
     // no further than a message shows, as it may never end. False when that isn't all of it, so that what the two
     // sides don't share can't be told.
-    private static bool TryReadWhole(object value, out List<object?> items)
+    private bool TryReadWhole(object value, object other, out List<object?> items)
     {
         var original = CapturedSequence.Original(value);
         if (original is ICollection || UnorderedCollection.KindOf(original) != UnorderedCollection.Kind.None)
         {
-            items = [.. ((IEnumerable)original).Cast<object?>()];
+            items = [.. Equality.ItemsOf(original, other)!.Cast<object?>()];
             return true;
         }
 
-        items = ((IEnumerable)value).ReadForMessage(out var cutShort);
+        items = Equality.ItemsOf(value, other)!.ReadForMessage(out var cutShort);
         return !cutShort;
     }
 
@@ -235,13 +247,13 @@ sealed class Differences
 
     private UnpairedItems? FindUnpaired()
     {
-        if (Expected is not IEnumerable expectedEnumerable || Actual is not IEnumerable actualEnumerable)
+        if (Expected is not IEnumerable || Actual is not IEnumerable)
             return null;
 
         // Read only as far as a message can show, so an infinite sequence can't hang it. A side that was cut short
         // may still hold matches for the other side's items further on.
-        var expected = expectedEnumerable.ReadForMessage(out var expectedCutShort);
-        var actual = actualEnumerable.ReadForMessage(out var actualCutShort);
+        var expected = Equality.ItemsOf(Expected, Actual)!.ReadForMessage(out var expectedCutShort);
+        var actual = Equality.ItemsOf(Actual, Expected)!.ReadForMessage(out var actualCutShort);
 
         // Occurrences are matched one for one, as the check matches them, so a difference in how many times an item
         // occurs is reported rather than hidden by an earlier match.
