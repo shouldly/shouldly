@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Text.Json.Nodes;
 using System.Web;
+using System.Xml;
 using Newtonsoft.Json.Linq;
 using Shouldly;
 
@@ -15,6 +16,8 @@ Passes("a LINQ iterator", () => Enumerable.Range(1, 3).Select(i => i * 2).Should
 Passes("memory", () => new ReadOnlyMemory<int>([1, 2]).ShouldBeEquivalentTo(new[] { 1, 2 }));
 Fails("memory of a class", "Quantity", () => Lines(quantity: 1).ShouldBeEquivalentTo(Lines(quantity: 2)));
 Passes("JSON", () => JsonNode.Parse("""{"a":1}""")!.ShouldBeEquivalentTo(JsonNode.Parse("""{ "a": 1 }""")));
+Passes("XML", () => Xml("<a>1</a>").ShouldBeEquivalentTo(Xml("<a>1</a>")));
+Fails("XML", "<b>2</b>", () => Xml("<a>1</a>").ShouldBeEquivalentTo(Xml("<b>2</b>")));
 Passes("a query string", () => HttpUtility.ParseQueryString("a=1&b=2").ShouldBeEquivalentTo(HttpUtility.ParseQueryString("b=2&a=1")));
 Fails("a query string", "[\"a\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBeEquivalentTo(HttpUtility.ParseQueryString("a=2")));
 Fails("a query string, with ShouldBe", "[\"a\"] should be [\"2\"] but was [\"1\"]", () => HttpUtility.ParseQueryString("a=1").ShouldBe(HttpUtility.ParseQueryString("a=2")));
@@ -68,6 +71,13 @@ Console.WriteLine(failures == 0 ? "Every check passed." : $"{failures} failed.")
 return failures;
 
 static Pet Pet(string name) => new Dog(name);
+
+static XmlDocument Xml(string xml)
+{
+    var document = new XmlDocument();
+    document.LoadXml(xml);
+    return document;
+}
 
 static ReadOnlyMemory<Line> Lines(int quantity) => new[] { new Line { Quantity = quantity } };
 

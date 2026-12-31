@@ -498,6 +498,24 @@ A JSON value is a single value everywhere, so it equals only another JSON value:
 
 A rule registered for `JsonNode` or `JsonElement` still decides instead. On .NET Framework, projects use Shouldly's `netstandard2.0` build, which doesn't reference `System.Text.Json`, and compares its values by reflection. That needs version 9 or later of the package. Version 8 can compare a `JsonNode`, but not two `JsonElement`s. Where the version in use can't compare two values, and no rule covers them, the assertion throws a `NotSupportedException`.
 
+#### System.Xml
+
+`XmlNode` (and so `XmlDocument`, `XmlElement`, `XmlAttribute` and the rest) needs no rule. `ShouldBe`, `ShouldBeEquivalentTo` and the other assertions compare two of them by the XML they write, their `OuterXml`, wherever they sit, and a failure message shows it:
+
+```
+actual
+    should be
+<user>Bob</user>
+    but was
+<user>Alice</user>
+```
+
+The comparison is strict: the order of attributes counts, and so do comments, namespace prefixes, the XML declaration, and `<a />` against `<a></a>`. Whitespace that only lays out elements doesn't, unless the document was loaded with `PreserveWhitespace` or `xml:space="preserve"` applies to it. To compare XML in another way, [register a rule](../configuration.md#useequality) for `XmlNode`, which replaces this one.
+
+A node is a single value, so it equals only another node of the same kind: an `XmlElement` never equals a list of its child nodes, nor the `XmlDocument` it is the root of. Two `XmlEntity`s or `XmlNotation`s, which a document type declares, write no XML of their own, so comparing them without a rule throws a `NotSupportedException`.
+
+LINQ to XML's `XElement` and `XDocument` are compared by reference in `ShouldBe`, unless you register `XNode.DeepEquals`.
+
 ## Enumerables of Numerics
 
 If you have enumerables of `float`, `decimal` or `double` types then you can use the tolerance overloads, similar to the value extensions.

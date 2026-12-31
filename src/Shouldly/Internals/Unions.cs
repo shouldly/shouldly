@@ -87,6 +87,7 @@ static class Unions
         }
 
         return heldActual is not null && heldExpected is not null &&
+               !XmlValues.IsXml(heldActual) &&
                EqualityStep.CanBeWalkedAgainst(heldActual, heldExpected) &&
                EqualityStep.CanBeWalkedAgainst(heldExpected, heldActual) &&
                EqualityStep.HaveSameArrayShape(heldExpected, heldActual);

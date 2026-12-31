@@ -147,7 +147,7 @@ See [union types in `ShouldBe`](shouldBe.md#union-types).
 
 ## An assertion after `?.` can be skipped
 
-An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes. Shouldly's analyzer reports this as an error, [SHLDLY1001](../analyzers/shldly1001.md):
+An assertion that follows `?.` is part of the null-conditional chain. When the value is null the whole chain is skipped, the assertion included, and the test passes. Shouldly's analyzer warns about this, with [SHLDLY1001](../analyzers/shldly1001.md):
 
 <!-- snippet: NullConditionalSkipsTheAssertion -->
 <a id='snippet-NullConditionalSkipsTheAssertion'></a>

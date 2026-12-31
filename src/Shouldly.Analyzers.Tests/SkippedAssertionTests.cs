@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.CSharp;
+
 namespace Shouldly.Analyzers.Tests;
 
 using Verify = Verify<SkippedAssertionAnalyzer>;
@@ -81,7 +83,243 @@ public class SkippedAssertionTests
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
 
     [Theory]
-    [InlineData("""{|SHLDLY1001:number?.ShouldBePositive|}();""", """number.ShouldNotBeNull().ShouldBePositive();""")]
+    [InlineData("""{|SHLDLY1001:person?.Name.ShouldBe|}("Homer");""", "if (person is not null)\n    person.Name.ShouldBe(\"Homer\");")]
+    [InlineData("""{|SHLDLY1001:person?.Partner.ShouldNotBeNull|}()?.Name.ToString();""", "if (person is not null)\n    person.Partner.ShouldNotBeNull()?.Name.ToString();")]
+    [InlineData("""{|SHLDLY1001:number?.ShouldBe|}(3);""", "if (number is not null)\n    number.Value.ShouldBe(3);")]
+    [InlineData("// Why\n{|SHLDLY1001:person?.Name.ShouldBe|}(\"Homer\"); // or not", "// Why\nif (person is not null)\n    person.Name.ShouldBe(\"Homer\"); // or not")]
+    [InlineData("{|SHLDLY1001:person\n    ?.Name\n    .ShouldBe|}(\"Homer\");", "if (person is not null)\n    person\n        .Name\n        .ShouldBe(\"Homer\");")]
+    [InlineData("foreach (var name in names)\n    {|SHLDLY1001:person?.Name.ShouldBe|}(name);", "foreach (var name in names)\n{\n    if (person is not null)\n        person.Name.ShouldBe(name);\n}")]
+    [InlineData("if (names.Count > 0)\n    {|SHLDLY1001:person?.Name.ShouldBe|}(\"a\");\nelse\n    names.ShouldBeEmpty();", "if (names.Count > 0)\n{\n    if (person is not null)\n        person.Name.ShouldBe(\"a\");\n}\nelse\n    names.ShouldBeEmpty();")]
+    public Task FixesByAssertingOnlyWhenTheValueIsNotNull(string statement, string expected) =>
+        Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 2);
+
+    // A property could give another value the second time it is read.
+    [Theory]
+    [InlineData("""{|SHLDLY1001:known.Partner?.Name.ShouldBe|}("M");""", "if (known.Partner is { } partner)\n    partner.Name.ShouldBe(\"M\");")]
+    [InlineData("""{|SHLDLY1001:person?.Partner?.Name.ShouldBe|}("M");""", "if (person?.Partner is { } partner)\n    partner.Name.ShouldBe(\"M\");")]
+    [InlineData("""{|SHLDLY1001:known.Partner?.Partner?.ShouldBe|}(known);""", "if (known.Partner?.Partner is { } partner)\n    partner.ShouldBe(known);")]
+    [InlineData("""{|SHLDLY1001:names.FirstOrDefault()?.Length.ShouldBe|}(1);""", "if (names.FirstOrDefault() is { } value)\n    value.Length.ShouldBe(1);")]
+    [InlineData("""{|SHLDLY1001:names.FirstOrDefault()?[0].ShouldBe|}('a');""", "if (names.FirstOrDefault() is { } value)\n    value[0].ShouldBe('a');")]
+    [InlineData("""{|SHLDLY1001:known.Children[0]?.Name.ShouldBe|}("Bart");""", "if (known.Children[0] is { } value)\n    value.Name.ShouldBe(\"Bart\");")]
+    [InlineData("""{|SHLDLY1001:(await service.FindAsync())?.Name.ShouldBe|}("Homer");""", "if ((await service.FindAsync()) is { } value)\n    value.Name.ShouldBe(\"Homer\");")]
+    [InlineData("""{|SHLDLY1001:known.Partner\n    ?.Name\n    .ShouldBe|}("M");""", "if (known.Partner is { } partner)\n    partner\n        .Name\n        .ShouldBe(\"M\");")]
+    public Task FixesByAssertingOnTheValueWhenThereIsOne(string statement, string expected) =>
+        Verify.Fix<SkippedAssertionCodeFix>(statement.Replace("\\n", "\n"), expected, codeActionIndex: 2);
+
+    [Theory]
+    [InlineData("""var partner = 1; {|SHLDLY1001:known.Partner?.Age.ShouldBe|}(partner);""", "var partner = 1; if (known.Partner is { } partner2)\n    partner2.Age.ShouldBe(partner);")]
+    [InlineData("""{|SHLDLY1001:known.Partner?.Age.ShouldBe|}(1); names.ForEach(partner => partner.ShouldBe("a"));""", "if (known.Partner is { } partner2)\n    partner2.Age.ShouldBe(1); names.ForEach(partner => partner.ShouldBe(\"a\"));")]
+    public Task FixGivesTheValueANameThatIsNotTaken(string statement, string expected) =>
+        Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 2);
+
+    [Fact]
+    public Task FixGivesTheValueANameThatIsNotAnImplicitParameters()
+    {
+        return Verify.FixCode<SkippedAssertionCodeFix>(
+            Code("{|SHLDLY1001:Find()?.Length.ShouldBe|}(1);"),
+            Code("if (Find() is { } value2)\n                value2.Length.ShouldBe(1);"),
+            codeActionIndex: 2);
+
+        static string Code(string statement) =>
+            $$"""
+            using Shouldly;
+
+            public class Tests
+            {
+                private static string? Find() => null;
+
+                public string Name
+                {
+                    set
+                    {
+                        {{statement}}
+                    }
+                }
+            }
+            """;
+    }
+
+    [Fact]
+    public Task FixReadsAFieldOnce() => Verify.FixCode<SkippedAssertionCodeFix>(
+        "using Shouldly;\n\npublic class Tests\n{\n    private string? _text = null;\n\n    public void Test()\n    {\n        {|SHLDLY1001:_text?.Length.ShouldBe|}(1);\n    }\n}\n",
+        "using Shouldly;\n\npublic class Tests\n{\n    private string? _text = null;\n\n    public void Test()\n    {\n        if (_text is { } text)\n            text.Length.ShouldBe(1);\n    }\n}\n",
+        codeActionIndex: 2);
+
+    [Theory]
+    [InlineData("InnerException", "innerException")]
+    [InlineData("URLPath", "urlPath")]
+    [InlineData("ID", "id")]
+    [InlineData("Default", "defaultValue")]
+    [InlineData("Await", "awaitValue")]
+    [InlineData("When", "whenValue")]
+    [InlineData("Value", "value")]
+    [InlineData("_Hidden", "hidden")]
+    public Task FixNamesTheVariableAfterTheProperty(string property, string variable)
+    {
+        return Verify.FixCode<SkippedAssertionCodeFix>(
+            Code($$"""{|SHLDLY1001:{{property}}?.Length.ShouldBe|}(1);"""),
+            Code($"if ({property} is {{ }} {variable})\n            {variable}.Length.ShouldBe(1);"),
+            codeActionIndex: 2);
+
+        string Code(string statement) =>
+            $$"""
+            using Shouldly;
+
+            public class Tests
+            {
+                private string? {{property}} { get; }
+
+                public async System.Threading.Tasks.Task Test()
+                {
+                    await System.Threading.Tasks.Task.Yield();
+                    {{statement}}
+                }
+            }
+            """;
+    }
+
+    [Theory]
+    [InlineData("Box? box = null; {|SHLDLY1001:box?.Content?.Name.ShouldBe|}(\"x\");", "Box? box = null; if (box?.Content is { } content)\n    content.Name.ShouldBe(\"x\");", 2)]
+    [InlineData("""{|SHLDLY1001:number?.ShouldBePositive|}();""", "if (number is not null)\n    number.Value.ShouldBePositive();", 1)]
+    public Task FixesByAssertingOnlyWhenANullableStructHasAValue(string statement, string expected, int codeActionIndex) =>
+        Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex);
+
+    [Fact]
+    public Task FixesByAssertingOnlyWhenTheValueIsNotNullBeforeCSharp9() => Verify.FixCode<SkippedAssertionCodeFix>(
+        OldCode("""{|SHLDLY1001:person?.Name.ShouldBe|}("a");"""),
+        OldCode("if (person is object)\n            person.Name.ShouldBe(\"a\");"),
+        codeActionIndex: 2,
+        LanguageVersion.CSharp8);
+
+    [Fact]
+    public Task FixesByAssertingOnTheValueOfAPropertyInCSharp8() => Verify.FixCode<SkippedAssertionCodeFix>(
+        OldCode("""{|SHLDLY1001:person!.Name?.Length.ShouldBe|}(1);"""),
+        OldCode("if (person!.Name is { } name)\n            name.Length.ShouldBe(1);"),
+        codeActionIndex: 2,
+        LanguageVersion.CSharp8);
+
+    [Fact]
+    public Task OffersNoIfForAPropertyBeforeCSharp8() => Verify.LastFixCode<SkippedAssertionCodeFix>(
+        OldCode("""{|SHLDLY1001:person.Name?.Length.ShouldBe|}(1);""").Replace("Person? ", "Person ").Replace("string?", "string"),
+        OldCode("""(person.Name?.Length).ShouldBe(1);""").Replace("Person? ", "Person ").Replace("string?", "string"),
+        codeActionIndex: 1,
+        LanguageVersion.CSharp7_3);
+
+    private static string OldCode(string statement) =>
+        $$"""
+        using Shouldly;
+
+        public class Tests
+        {
+            public void Test(Person? person)
+            {
+                {{statement}}
+            }
+        }
+
+        public class Person
+        {
+            public string? Name { get; set; }
+        }
+        """;
+
+    [Fact]
+    public Task FixKeepsTheLineEndingsOfAFileWithTheAssertionOnItsFirstLine() => Verify.FixCode<SkippedAssertionCodeFix>(
+        "using Shouldly; public class Tests { public void Test(string? text) { {|SHLDLY1001:text?.Length.ShouldBe|}(1); } }\n",
+        "using Shouldly; public class Tests { public void Test(string? text) {\n        if (text is not null)\n            text.Length.ShouldBe(1);\n    } }\n",
+        codeActionIndex: 2);
+
+    [Fact]
+    public Task IfCanHoldAVariableThatOnlyALambdaInItUses() => Verify.Fix<SkippedAssertionCodeFix>(
+        """{|SHLDLY1001:person?.ShouldSatisfy|}([p => { p.Name.ShouldBeOfType<string>(); var name = p.Name; name.ShouldBe("a"); }]);""",
+        "if (person is not null)\n    person.ShouldSatisfy([p => { p.Name.ShouldBeOfType<string>(); var name = p.Name; name.ShouldBe(\"a\"); }]);",
+        codeActionIndex: 2);
+
+    [Theory]
+    [InlineData("""Should.NotThrow(() => {|SHLDLY1001:person?.Name.ShouldBe|}("Homer"));""", """Should.NotThrow(() => (person?.Name).ShouldBe("Homer"));""")]
+    [InlineData("""var name = {|SHLDLY1001:person?.Name.ShouldNotBeNull|}();""", """var name = (person?.Name).ShouldNotBeNull();""")]
+    [InlineData("""{|SHLDLY1001:person?.Age.ShouldBe|}(int.TryParse("1", out var age) ? age : 0); age = 2;""", """(person?.Age).ShouldBe(int.TryParse("1", out var age) ? age : 0); age = 2;""")]
+    public Task OffersNoIfWhereItWouldNotDoTheSame(string statement, string expected) =>
+        Verify.LastFix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
+
+    // One of these isn't the machine's line ending.
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public Task FixAllAssertsOnlyWhenTheValuesAreNotNull(string lineEnding) => Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+        Snippet.Around("""
+            {|SHLDLY1001:person?.Name.ShouldBe|}("a");
+            {|SHLDLY1001:person?.Partner?.Name.ShouldBe|}("b");
+            foreach (var name in names)
+                {|SHLDLY1001:person
+                    ?.Name.ShouldBe|}(name);
+            """),
+        Snippet.Around("""
+            if (person is not null)
+                person.Name.ShouldBe("a");
+            if (person?.Partner is { } partner)
+                partner.Name.ShouldBe("b");
+            foreach (var name in names)
+            {
+                if (person is not null)
+                    person
+                        .Name.ShouldBe(name);
+            }
+            """),
+        codeActionIndex: 2,
+        lineEnding: lineEnding);
+
+    [Fact]
+    public Task FixAllGivesEachValueANameOfItsOwn()
+    {
+        return Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+            Code("""
+                {|SHLDLY1001:person.Partner?.Name.ShouldBe|}("a");
+                        {|SHLDLY1001:person.Partner?.Age.ShouldBe|}(1);
+                """),
+            Code("""
+                if (person.Partner is { } partner)
+                            partner.Name.ShouldBe("a");
+                        if (person.Partner is { } partner2)
+                            partner2.Age.ShouldBe(1);
+                """),
+            codeActionIndex: 2);
+
+        static string Code(string statements) =>
+            $$"""
+            using Shouldly;
+
+            public class Tests
+            {
+                public void First(Person person)
+                {
+                    {{statements}}
+                }
+
+                public void Second(Person person)
+                {
+                    {{statements}}
+                }
+            }
+
+            public record Person(string Name, int Age, Person? Partner);
+            """;
+    }
+
+    [Fact]
+    public Task FixAllAssertsOnlyWhenThereAreValuesInASharedChain() => Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+        Snippet.Around("""{|SHLDLY1001:{|SHLDLY1001:person?.Partner.ShouldNotBeNull|}().Partner?.Name.ShouldBe|}("x");"""),
+        Snippet.Around("""
+            if (person is not null)
+            {
+                if (person.Partner.ShouldNotBeNull().Partner is { } partner)
+                    partner.Name.ShouldBe("x");
+            }
+            """),
+        codeActionIndex: 2);
+
+    [Theory]
+    [InlineData("""Should.NotThrow(() => {|SHLDLY1001:number?.ShouldBePositive|}());""", """Should.NotThrow(() => number.ShouldNotBeNull().ShouldBePositive());""")]
     [InlineData("""{|SHLDLY1001:person?.ShouldNotBeNull|}();""", """person.ShouldNotBeNull();""")]
     public Task OffersOneFixWhenTheOtherIsTheSameOrDoesNotCompile(string statement, string expected) =>
         Verify.OnlyFix<SkippedAssertionCodeFix>(Snippet.Around(statement), Snippet.Around(expected));
@@ -95,8 +333,8 @@ public class SkippedAssertionTests
     public Task OffersNoFixThatBindsToAnotherLibrarysAssertion()
     {
         return Verify.OnlyFix<SkippedAssertionCodeFix>(
-            WithOtherAssertion("""{|SHLDLY1001:number?.ShouldBePositive|}();"""),
-            WithOtherAssertion("""number.ShouldNotBeNull().ShouldBePositive();"""));
+            WithOtherAssertion("""Should.NotThrow(() => {|SHLDLY1001:number?.ShouldBePositive|}());"""),
+            WithOtherAssertion("""Should.NotThrow(() => number.ShouldNotBeNull().ShouldBePositive());"""));
 
         static string WithOtherAssertion(string statement) => Snippet.Around(statement) +
             """

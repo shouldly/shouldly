@@ -16,7 +16,7 @@ An assertion that always fails needs no rule either. The test says so.
 
 - **In the Shouldly package.** The people who need the rules are those who don't know about the trap, and so won't look for a second package. Total downloads of opt-in analyzers, as a share of their library's, in December 2026: FluentAssertions 2%, NSubstitute 12%, NUnit 26%.
 - **One switch turns them off.** `DisableShouldlyAnalyzers`, an MSBuild property. `ExcludeAssets="analyzers"` on the `PackageReference` would be the usual way, but has no effect in current SDKs.
-- **Severity.** SHLDLY1001 (`?.`) and SHLDLY1002 (not awaited) are errors. The rest are warnings.
+- **Severity.** SHLDLY1002 (not awaited) is an error, because there is no good reason to write that. The rest are warnings. SHLDLY1001 (`?.`) was an error up to 5.0.0-preview.3. Trying that in open source projects showed that some of these assertions are meant to be skipped for null, and an error stopped the upgrade over them (#1554).
 - **New rules after 5.0 start as suggestions.** They become warnings or errors only in a major version, because a new warning breaks a build that treats warnings as errors.
 - **Numbered from SHLDLY1001.** Numbers below 1000 are for the build warnings in `Shouldly.targets`, so that adding one of either never takes a number meant for the other.
 - **Compiled against Roslyn 4.8**, the first .NET 8 SDK's. An older compiler skips the analyzers with a CS9057 warning.

@@ -47,6 +47,10 @@ static class StringHelpers
         if (JsonValues.TextOf(CapturedSequence.Original(value)) is { } json)
             return json;
 
+        // An XmlNode would otherwise read as a list of its child nodes, without a name or a value.
+        if (XmlValues.TextOf(CapturedSequence.Original(value)) is { } xml)
+            return xml;
+
         if (value.TryGetEnumerable(out var enumerable))
             return FormatSequence(value, DictionaryEntries.Of(enumerable));
 
@@ -113,8 +117,8 @@ static class StringHelpers
         if (NullEquivalence.IsNull(value) || !EqualityStep.CanBeWalkedAgainst(value, other))
             return value.ToStringAwesomely();
 
-        // JSON reads as its text, not as the items it holds.
-        if (JsonValues.IsJson(CapturedSequence.Original(value)))
+        // JSON and XML read as their text, not as the items they hold.
+        if (JsonValues.IsJson(CapturedSequence.Original(value)) || XmlValues.IsXml(CapturedSequence.Original(value)))
             return value.ToStringAwesomely();
 
         return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items

@@ -111,6 +111,21 @@ public class UnionScenarios
     }
 
     [Fact]
+    public void ShouldCompareXmlThatAUnionHoldsWholeWhenIgnoringOrder()
+    {
+        new Tagged(Xml("<a>x</a>"), 1).ShouldBe(new Tagged(Xml("<a>x</a>"), 2), ignoreOrder: true);
+        Should.Throw<ShouldAssertException>(() =>
+            new Tagged(Xml("<a>x</a>"), 1).ShouldBe(new Tagged(Xml("<b>x</b>"), 1), ignoreOrder: true));
+
+        static System.Xml.XmlElement Xml(string xml)
+        {
+            var document = new System.Xml.XmlDocument();
+            document.LoadXml(xml);
+            return document.DocumentElement!;
+        }
+    }
+
+    [Fact]
     public void ShouldReadASequenceThatTwoUnionsHoldOnceWhenIgnoringOrder()
     {
         var items = new SinglePass<int>(1, 2);
