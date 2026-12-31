@@ -178,6 +178,57 @@ public class LineDiffScenarios
     }
 
     [Fact]
+    public void ACarriageReturnAndLiteralEscapeTextLookDifferent()
+    {
+        const string expected = "a\\rb\nz";
+        const string actual = "a\rb\nz";
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message
+            .Replace(Environment.NewLine, "\n");
+
+        message.ShouldContain("\"a\\rb\nz\"\n    but was\n\"a␍b\nz\"");
+        message.ShouldEndWith(
+            "\n           ▼" +
+            "\nExpected: a\\rb" +
+            "\nActual:   a␍b" +
+            "\n           ▲" +
+            "\n          z");
+    }
+
+    [Fact]
+    public void MarkersFollowTheDisplayedWidthOfASharedCarriageReturn()
+    {
+        const string expected = "x\ra\rb\nz";
+        const string actual = "x\ra\\rb\nz";
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+
+        message.Replace(Environment.NewLine, "\n").ShouldEndWith(
+            "\n             ▼" +
+            "\nExpected: x␍a␍b" +
+            "\nActual:   x␍a\\rb" +
+            "\n             ▲" +
+            "\n          z");
+    }
+
+    [Fact]
+    public void OnlyTheAmbiguousLinesOfAChangeUseControlPictures()
+    {
+        var diff = GetDiffLines("a\rb\nc\rd\nz", "a\\rb\nc\re\nz");
+
+        diff.ShouldBe(new[] { "Expected: a␍b", "Expected: c\\rd", "Actual:   a\\rb", "Actual:   c\\re", "z" });
+    }
+
+    [Fact]
+    public void LiteralEscapeTextInContextDoesNotChangeOtherLines()
+    {
+        var diff = GetDiffLines("a\rb\nC:\\repo", "a␍b\nC:\\repo");
+
+        diff.ShouldContain("Expected: a\\rb");
+        diff.ShouldContain("Actual:   a␍b");
+    }
+
+    [Fact]
     public void AnExtraCarriageReturnAtTheEndOfALineIsShown()
     {
         var diff = GetDiffLines("a\r\nb", "a\r\r\nb");

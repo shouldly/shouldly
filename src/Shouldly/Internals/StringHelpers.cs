@@ -385,6 +385,11 @@ static class StringHelpers
     internal static bool NeedsEscaping(this char c) =>
         char.IsControl(c) || (char.IsWhiteSpace(c) && c != ' ');
 
+    // Use the same fallback as the character diff when "\r" is also literal text.
+    internal static string WithVisibleCarriageReturns(this string text) =>
+        text.Replace("\r", '\r'.ToSafeString(ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii
+            ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures));
+
     // Failure messages print strings on the "should be" / "but was" lines. A raw control
     // character there can recolour the terminal or move its cursor, so those characters
     // are shown with the same escapes as the difference display. A line feed is kept as a
