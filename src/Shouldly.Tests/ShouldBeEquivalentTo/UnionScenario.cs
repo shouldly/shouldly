@@ -65,7 +65,20 @@ public class UnionScenario
         Should.Throw<ShouldAssertException>(() => guest.ShouldBeEquivalentTo((Guest)(Pet)new Dog("Fido")));
     }
 
+    [Fact]
+    public void ShouldStopAtAUnionThatHoldsItself() =>
+        Should.Throw<ShouldAssertException>(() => new Loop("a").ShouldBeEquivalentTo(new Loop("a")))
+            .Message.ShouldContain("Stopped comparing at");
+
     private sealed record Owner(string Name, Pet Pet);
+
+    [System.Runtime.CompilerServices.Union]
+    private sealed class Loop(string name)
+    {
+        public object? Value => this;
+
+        public override string ToString() => name;
+    }
 
     private union Shape(Circle, Square);
 
