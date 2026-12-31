@@ -7,6 +7,7 @@ using System.Collections.Specialized;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Xml;
 using Shouldly.Equivalency;
 using Shouldly.Tests.ShouldBeEquivalentTo;
 
@@ -54,7 +55,7 @@ namespace Shouldly.SourceGeneration.Tests
             object[] values =
             [
                 1, 1.5m, "a", 'a', DayOfWeek.Friday, Guid.Empty, DateTime.MinValue, DateOnly.MinValue, TimeSpan.Zero, new Uri("https://a.b"),
-                new Version(1, 2), typeof(int), new Action(() => { }), JsonNode.Parse("[1]")!, new object(), new StringBuilder(), Stream.Null,
+                new Version(1, 2), typeof(int), new Action(() => { }), JsonNode.Parse("[1]")!, new object(), new StringBuilder(), Stream.Null, new XmlDocument(),
                 new IPEndPoint(IPAddress.Loopback, 80), new DnsEndPoint("example.test", 80),
                 new long[1], new long[1, 1], new long[1][], new Queue<long>(), new Stack<long>(), new LinkedList<long>(), new ArrayList(),
                 new HashSet<long>(), new SortedSet<long>(), new Dictionary<long, long>(), new SortedDictionary<long, long>(), new SortedList<long, long>(),

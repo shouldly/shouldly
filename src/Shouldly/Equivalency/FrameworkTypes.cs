@@ -18,6 +18,10 @@ internal static class FrameworkTypes
         if (Internals.JsonValues.IsJsonType(type))
             return true;
 
+        // XML is compared as XML, whole. Its items, the child nodes, say nothing of its name or value.
+        if (Internals.XmlValues.IsXmlType(type))
+            return true;
+
         // User-defined delegate types live in the user's assembly (not System.*), so ShipsWithDotNet doesn't cover them.
         // Walking Target and Method is never what the user wants.
         if (typeof(Delegate).IsAssignableFrom(type))
