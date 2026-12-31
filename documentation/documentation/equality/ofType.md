@@ -61,4 +61,4 @@ pet.ShouldBeOfType<Pet>();                      // passes
 pet.ShouldNotBeOfType<Dog>();                   // fails
 ```
 
-A failed check names the type of what the union holds, or `null` for an empty union. See [union types in `ShouldBe`](shouldBe.md#union-types).
+A failed check names the type of what the union holds, or `null` for an empty union. When `ShouldNotBeOfType` or `ShouldNotBeAssignableTo` fails on the union's own type, it names that instead. See [union types in `ShouldBe`](shouldBe.md#union-types).

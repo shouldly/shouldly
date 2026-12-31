@@ -13,7 +13,7 @@ sealed class TypeFailure(bool negated = false, [CallerMemberName] string name = 
 
     internal static string Word(Sentence sentence, object? expected)
     {
-        var actualType = TypeOf(sentence.Actual, expected)?.FullName;
+        var actualType = TypeOf(sentence, expected)?.FullName;
 
         var actualString = sentence.SubjectShows(actualType) || sentence.Subject == "null" ? " not" : $"""
 
@@ -29,15 +29,20 @@ sealed class TypeFailure(bool negated = false, [CallerMemberName] string name = 
              """;
     }
 
-    // Names the type of what a union holds, unless the check was of a type the union itself is.
-    private static Type? TypeOf(object? actual, object? expected)
+    // Names the type of what a union holds, unless a negated check failed on the union's own type.
+    private static Type? TypeOf(Sentence sentence, object? expected)
     {
-        if (actual is null)
+        if (sentence.Actual is null)
             return null;
 
-        actual = CapturedSequence.Original(actual);
-        return Unions.TryGetContents(actual, out var contents) && !(expected is Type type && type.IsInstanceOfType(actual))
-            ? contents?.GetType()
-            : actual.GetType();
+        var actual = CapturedSequence.Original(sentence.Actual);
+        var ownType = actual.GetType();
+        if (!Unions.TryGetContents(actual, out var contents))
+            return ownType;
+
+        var heldType = contents?.GetType();
+        return sentence.Negated && expected is Type type && heldType != type && type.IsInstanceOfType(actual)
+            ? ownType
+            : heldType;
     }
 }

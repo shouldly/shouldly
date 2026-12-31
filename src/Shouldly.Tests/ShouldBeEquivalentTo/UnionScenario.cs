@@ -65,6 +65,15 @@ public class UnionScenario
     }
 
     [Fact]
+    public void ShouldTreatAUnionAsNullWhenWhatItHoldsIs()
+    {
+        object guest = (Guest)default(Pet);
+        guest.ShouldBeEquivalentTo(default(Pet));
+        guest.ShouldBeEquivalentTo(null);
+        Should.Throw<ShouldAssertException>(() => guest.ShouldBeEquivalentTo((Pet)new Dog("Rex")));
+    }
+
+    [Fact]
     public void ShouldStopAtAUnionThatHoldsItself() =>
         Should.Throw<ShouldAssertException>(() => new Loop("a").ShouldBeEquivalentTo(new Loop("a")))
             .Message.ShouldContain("Stopped comparing at");

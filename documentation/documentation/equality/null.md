@@ -135,7 +135,7 @@ nullableValue.ShouldNotBeNull().IntProperty
 
 ## Union types
 
-A C# 15 union that holds nothing counts as null, just as the `null` pattern matches it:
+A C# 15 union that holds nothing counts as null, just as the `null` pattern matches it. So does a union that holds another value that counts as null, such as an empty union or a default `ImmutableArray<T>`:
 
 ```cs
 Pet? pet = default(Pet);

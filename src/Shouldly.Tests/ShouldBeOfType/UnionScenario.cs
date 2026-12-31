@@ -19,6 +19,26 @@ public class UnionScenario
     }
 
     [Fact]
+    public void ShouldNameWhatItHoldsWhenTheUnionIsAssignableToTheType()
+    {
+        Pet pet = new Dog("Rex");
+        Verify.ShouldFail(() =>
+            pet.ShouldBeOfType<object>("Some additional context"));
+    }
+
+    [Fact]
+    public void ShouldNameTheTypeThatANegatedCheckMatched()
+    {
+        Pet pet = new Dog("Rex");
+        Should.Throw<ShouldAssertException>(() => pet.ShouldNotBeOfType<Pet>())
+            .Message.ShouldEndWith(typeof(Pet).FullName!);
+        Should.Throw<ShouldAssertException>(() => pet.ShouldNotBeAssignableTo<ValueType>())
+            .Message.ShouldEndWith(typeof(Pet).FullName!);
+        Should.Throw<ShouldAssertException>(() => pet.ShouldNotBeOfType<Dog>())
+            .Message.ShouldEndWith(typeof(Dog).FullName!);
+    }
+
+    [Fact]
     public void ShouldPassForWhatItHolds()
     {
         Pet pet = new Dog("Rex");

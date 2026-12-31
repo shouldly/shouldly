@@ -100,6 +100,46 @@ public class UnionScenarios
     }
 
     [Fact]
+    public void ShouldCompareWhatAUnionHoldsWhenIgnoringOrder()
+    {
+        new Tagged("a", 1).ShouldBe(new Tagged("a", 2), ignoreOrder: true);
+        new Tagged("a", 1).ShouldNotBe(new Tagged("b", 1), ignoreOrder: true);
+        new Tagged(new[] { 1, 2 }, 1).ShouldBe(new Tagged(new[] { 2, 1 }, 2), ignoreOrder: true);
+        new Tagged((Outcome)new("a"), 1).ShouldBe(new Tagged("a", 2), ignoreOrder: true);
+        Should.Throw<ShouldAssertException>(() =>
+            new Tagged(new[] { 1, 2 }, 1).ShouldNotBe(new Tagged(new[] { 2, 1 }, 2), ignoreOrder: true));
+    }
+
+    [Fact]
+    public void ShouldShowWhatAUnionHoldsWhenIgnoringOrder()
+    {
+        var tagged = new Tagged("a", 1);
+        Verify.ShouldFail(() =>
+            tagged.ShouldBe(new Tagged("b", 2), ignoreOrder: true, "Some additional context"));
+    }
+
+    [Fact]
+    public void ShouldShowTheHeldItemsThatAreMissingWhenIgnoringOrder()
+    {
+        var tagged = new Tagged(new[] { 1, 2 }, 5);
+        Verify.ShouldFail(() =>
+            tagged.ShouldBe(new Tagged(new[] { 3, 1 }, 5), ignoreOrder: true, "Some additional context"));
+    }
+
+    [Fact]
+    public void ShouldTreatAUnionAsNullWhenWhatItHoldsIs()
+    {
+        object guest = (Guest)default(Pet);
+        guest.ShouldBe(default(Pet));
+        guest.ShouldBe(null);
+        guest.ShouldBeNull();
+#if NET
+        object items = new Tagged(default(System.Collections.Immutable.ImmutableArray<int>));
+        items.ShouldBe(default(System.Collections.Immutable.ImmutableArray<int>));
+#endif
+    }
+
+    [Fact]
     public void ShouldShowAUnionThatHoldsItself()
     {
         var loop = new Loop("a");

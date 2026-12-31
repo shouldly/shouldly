@@ -16,6 +16,9 @@ static class Unions
     private const string IUnionName = "System.Runtime.CompilerServices.IUnion";
     private const string MemberProviderName = "IUnionMembers";
 
+    // Far deeper than unions nest, but a union that is a class can hold itself.
+    public const int MaxDepth = 32;
+
     // Null for a type that isn't a union.
     private static readonly ConcurrentDictionary<Type, Func<object, object?>?> Readers = new();
 
@@ -58,12 +61,36 @@ static class Unions
 #endif
         type.CustomAttributes.Any(attribute => attribute.AttributeType.FullName == UnionAttributeName);
 
-    public static bool IsEmpty([NotNullWhen(true)] object? value) =>
-        TryGetContents(value, out var contents) && contents is null;
-
     /// <summary>What <paramref name="value"/> holds when it is a union; otherwise <paramref name="value"/> itself.</summary>
     public static object? Unwrap(object? value) =>
         TryGetContents(value, out var contents) ? contents : value;
+
+    /// <summary>
+    /// The sequences two values are compared as when either is a union, or false when what they hold isn't compared
+    /// item by item.
+    /// </summary>
+    public static bool TryGetHeldSequences(
+        object actual,
+        object expected,
+        [NotNullWhen(true)] out object? heldActual,
+        [NotNullWhen(true)] out object? heldExpected)
+    {
+        heldActual = actual;
+        heldExpected = expected;
+        for (var depth = 0; IsUnion(heldActual) || IsUnion(heldExpected); depth++)
+        {
+            if (depth == MaxDepth)
+                return false;
+
+            heldActual = Unwrap(heldActual);
+            heldExpected = Unwrap(heldExpected);
+        }
+
+        return heldActual is not null && heldExpected is not null &&
+               EqualityStep.CanBeWalkedAgainst(heldActual, heldExpected) &&
+               EqualityStep.CanBeWalkedAgainst(heldExpected, heldActual) &&
+               EqualityStep.HaveSameArrayShape(heldExpected, heldActual);
+    }
 
     private static Func<object, object?>? FindReader(Type type)
     {
