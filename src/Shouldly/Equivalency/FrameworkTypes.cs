@@ -44,10 +44,12 @@ internal static class FrameworkTypes
             || typeof(CriticalHandle).IsAssignableFrom(type))
             return true;
 
-        // Matched by base-type name so Shouldly doesn't pull in System.Net.Http when the caller doesn't use it.
+        // Matched by base-type name so Shouldly doesn't pull in System.Net.Http or System.Xml when the caller
+        // doesn't use them. An XmlNode enumerates its child nodes, so walking two of them compares only their shape,
+        // never a name or a value.
         for (var current = type; current != null; current = current.BaseType)
         {
-            if (current.FullName == "System.Net.Http.HttpContent")
+            if (current.FullName is "System.Net.Http.HttpContent" or "System.Xml.XmlNode")
                 return true;
         }
 

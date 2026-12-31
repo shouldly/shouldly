@@ -28,7 +28,8 @@ internal static class TypeTraits
         "System.IO.Stream",
         "System.Runtime.InteropServices.SafeHandle",
         "System.Runtime.InteropServices.CriticalHandle",
-        "System.Net.Http.HttpContent"
+        "System.Net.Http.HttpContent",
+        "System.Xml.XmlNode"
     ];
 
     private static readonly HashSet<string> KnownSets =
@@ -73,11 +74,12 @@ internal static class TypeTraits
             Implements(type, "System.Collections.Generic.IReadOnlySet`1"))
             return NodeKind.Set;
 
-        if (IsEnumerable(type) || IsMemoryOrSequence(type))
-            return NodeKind.Sequence;
-
+        // Before the sequence check: an opaque type can enumerate, as XmlNode enumerates its child nodes.
         if (BasesOf(type).Any(current => OpaqueTypes.Contains(current.MetadataFullName())))
             return NodeKind.Opaque;
+
+        if (IsEnumerable(type) || IsMemoryOrSequence(type))
+            return NodeKind.Sequence;
 
         if (definesEquality && (ShipsWithDotNet(type) || !MembersOf(type).Any()))
             return NodeKind.Leaf;

@@ -79,6 +79,13 @@ readonly struct EqualityStep
         if (Numbers.IsNumber(expected) && Numbers.IsNumber(actual))
             return new(EqualityStepKind.Number);
 
+        // An opaque type is never walked, even when it enumerates: an XmlNode enumerates its child nodes, so
+        // walking two of them would compare only their shape. Their own equality (reference, unless a rule
+        // registered above covers them) decides, as ShouldBeEquivalentTo refuses them.
+        if (Equivalency.FrameworkTypes.IsOpaque(CapturedSequence.Original(expected).GetType()) ||
+            Equivalency.FrameworkTypes.IsOpaque(CapturedSequence.Original(actual).GetType()))
+            return new(EqualityStepKind.OwnEquality);
+
         // Anything it can enumerate, a Memory<T> included. Multidimensional arrays must match in rank and
         // dimension lengths instead of flattening, and the order an inherently unordered dictionary or set
         // enumerates in isn't part of its value (#1430).
