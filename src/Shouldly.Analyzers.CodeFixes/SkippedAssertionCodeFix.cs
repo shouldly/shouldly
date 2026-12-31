@@ -82,10 +82,6 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             AssertIfNotNull(accesses, assertion, model, namesByMember, lineEnding, cancellationToken));
     }
 
-    /// <summary>
-    /// What can replace the whole chain, <paramref name="Access"/>, or the statement it is in for
-    /// <paramref name="AssertIfNotNull"/>.
-    /// </summary>
     private sealed record Fixes(
         ConditionalAccessExpressionSyntax Access,
         ExpressionSyntax AssertNotNull,
@@ -163,10 +159,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         return await FormatAsync(document, lineEnding, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Formats each new <c>if</c>. Left to do it, Roslyn would write the line ending of the machine, or of an
-    /// .editorconfig, which needn't be the one that the file has.
-    /// </summary>
+    // Roslyn would use the machine's line ending, not the file's.
     private static async Task<Document> FormatAsync(Document document, string lineEnding, CancellationToken cancellationToken)
     {
         var options = await document.GetOptionsAsync(cancellationToken).ConfigureAwait(false);
@@ -177,7 +170,6 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             cancellationToken).ConfigureAwait(false);
     }
 
-    // Of the file as it was: a fix can add a line break before the first one.
     private static string LineEndingOf(SyntaxNode root)
     {
         var text = root.SyntaxTree.GetText();
@@ -262,9 +254,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
     /// <summary>
     /// <c>a?.B?.C.ShouldBe(1);</c> to <c>if (a?.B is { } b) b.C.ShouldBe(1);</c>, and <c>a?.C.ShouldBe(1);</c> to
-    /// <c>if (a is not null) a.C.ShouldBe(1);</c> when <c>a</c> is a variable. Both do what the original does, but say so.
-    /// Null when the chain isn't a statement of its own, or declares a variable, which could be used after it. Null too
-    /// when the value can't be written twice, and the language version has no pattern to declare a variable with.
+    /// <c>if (a is not null) a.C.ShouldBe(1);</c> when <c>a</c> is a variable.
     /// </summary>
     private static StatementSyntax? AssertIfNotNull(
         List<ConditionalAccessExpressionSyntax> accesses,
@@ -309,14 +299,14 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             condition,
             statement.WithExpression(body).WithoutTrivia().WithLeadingTrivia(SyntaxFactory.ElasticEndOfLine(lineEnding), IndentationOf(statement)));
 
-        // Where a single statement is expected, an else that follows would become this if's.
+        // Otherwise a following else could become this if's.
         if (statement.Parent is not (BlockSyntax or SwitchSectionSyntax or GlobalStatementSyntax))
             result = SyntaxFactory.Block(result);
 
         return result.WithAdditionalAnnotations(NewIf);
     }
 
-    // The formatter would put braces without spaces of their own on separate lines.
+    // Without explicit spaces, the formatter puts the braces on separate lines.
     private static ExpressionSyntax IsValueNamed(ExpressionSyntax value, string name)
     {
         return SyntaxFactory.IsPatternExpression(
@@ -331,17 +321,12 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             SyntaxFactory.Token(default, kind, SyntaxFactory.TriviaList(SyntaxFactory.Space));
     }
 
-    // Reading one of these twice gives the same value. A property or a call could give another the second time, and the
-    // assertion would then check a value that the original didn't.
+    // Safe to read twice, unlike a property or a call.
     private static bool IsVariable(ExpressionSyntax value, SemanticModel model, CancellationToken cancellationToken) =>
         value is IdentifierNameSyntax &&
         model.GetSymbolInfo(value, cancellationToken).Symbol is ILocalSymbol or IParameterSymbol or IFieldSymbol;
 
-    /// <summary>
-    /// A name for the variable that holds a value: <c>innerException</c> for <c>exception.InnerException</c>, and
-    /// <c>value</c> for a call. It is one that nothing in the member uses, as the variable of an <c>if</c> is in scope
-    /// after it too, and is added to the names of the member.
-    /// </summary>
+    // Unique in the member, because the variable of an if is in scope after it too.
     private static string NewNameFor(
         ExpressionSyntax value,
         StatementSyntax statement,
@@ -355,7 +340,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             namesByMember.Add(member, names);
         }
 
-        // Some of these may not be mentioned, such as the parameter of a setter.
+        // Includes the implicit parameter of a setter.
         names.UnionWith(model.LookupSymbols(statement.SpanStart).Where(symbol => symbol is ILocalSymbol or IParameterSymbol).Select(symbol => symbol.Name));
 
         var name = CamelCase(value switch
@@ -377,7 +362,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         return unique;
     }
 
-    // Lowers a leading abbreviation as a whole: urlPath for URLPath.
+    // URLPath becomes urlPath.
     private static string CamelCase(string name)
     {
         var characters = name.TrimStart('_').ToCharArray();
@@ -392,7 +377,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         return new(characters);
     }
 
-    // The formatter moves the lines that follow the first as far as it moves the first.
+    // Lets the formatter move the lines after the first by the same amount.
     private static SyntaxTrivia IndentationOf(SyntaxNode node)
     {
         var trivia = node.GetLeadingTrivia();
@@ -401,11 +386,10 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             : SyntaxFactory.ElasticMarker;
     }
 
-    // Those of a lambda stay inside it.
     private static bool DeclaresAVariable(StatementSyntax statement) =>
         statement.DescendantNodes(node => node is not AnonymousFunctionExpressionSyntax).Any(node => node is SingleVariableDesignationSyntax);
 
-    // Before C# 9 it is "is object", not "!= null", which could be the type's own operator. A ?. doesn't ask that.
+    // Not "!= null" before C# 9, which could call the type's own operator.
     private static ExpressionSyntax IsNotNull(ExpressionSyntax value, LanguageVersion language) =>
         language >= LanguageVersion.CSharp9
             ? SyntaxFactory.IsPatternExpression(value, SyntaxFactory.UnaryPattern(

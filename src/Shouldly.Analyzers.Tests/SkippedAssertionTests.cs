@@ -93,8 +93,7 @@ public class SkippedAssertionTests
     public Task FixesByAssertingOnlyWhenTheValueIsNotNull(string statement, string expected) =>
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 2);
 
-    // Anything but a variable is only read once, as the original does. A property could give another value the second
-    // time, so that the assertion checks one that the original didn't.
+    // A property could give another value the second time it is read.
     [Theory]
     [InlineData("""{|SHLDLY1001:known.Partner?.Name.ShouldBe|}("M");""", "if (known.Partner is { } partner)\n    partner.Name.ShouldBe(\"M\");")]
     [InlineData("""{|SHLDLY1001:person?.Partner?.Name.ShouldBe|}("M");""", "if (person?.Partner is { } partner)\n    partner.Name.ShouldBe(\"M\");")]
@@ -107,14 +106,12 @@ public class SkippedAssertionTests
     public Task FixesByAssertingOnTheValueWhenThereIsOne(string statement, string expected) =>
         Verify.Fix<SkippedAssertionCodeFix>(statement.Replace("\\n", "\n"), expected, codeActionIndex: 2);
 
-    // The variable of an if is in scope after it too.
     [Theory]
     [InlineData("""var partner = 1; {|SHLDLY1001:known.Partner?.Age.ShouldBe|}(partner);""", "var partner = 1; if (known.Partner is { } partner2)\n    partner2.Age.ShouldBe(partner);")]
     [InlineData("""{|SHLDLY1001:known.Partner?.Age.ShouldBe|}(1); names.ForEach(partner => partner.ShouldBe("a"));""", "if (known.Partner is { } partner2)\n    partner2.Age.ShouldBe(1); names.ForEach(partner => partner.ShouldBe(\"a\"));")]
     public Task FixGivesTheValueANameThatIsNotTaken(string statement, string expected) =>
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 2);
 
-    // Nothing in the setter mentions its parameter.
     [Fact]
     public Task FixGivesTheValueANameThatIsNotAnImplicitParameters()
     {
@@ -181,7 +178,6 @@ public class SkippedAssertionTests
     public Task FixesByAssertingOnlyWhenANullableStructHasAValue(string statement, string expected, int codeActionIndex) =>
         Verify.Fix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex);
 
-    // Before C# 9 there is no "is not null", and "!= null" could be the type's own operator, which ?. doesn't ask.
     [Fact]
     public Task FixesByAssertingOnlyWhenTheValueIsNotNullBeforeCSharp9() => Verify.FixCode<SkippedAssertionCodeFix>(
         OldCode("""{|SHLDLY1001:person?.Name.ShouldBe|}("a");"""),
@@ -196,7 +192,6 @@ public class SkippedAssertionTests
         codeActionIndex: 2,
         LanguageVersion.CSharp8);
 
-    // There is no { } pattern to declare a variable with, and a property isn't read twice.
     [Fact]
     public Task OffersNoIfForAPropertyBeforeCSharp8() => Verify.LastFixCode<SkippedAssertionCodeFix>(
         OldCode("""{|SHLDLY1001:person.Name?.Length.ShouldBe|}(1);""").Replace("Person? ", "Person ").Replace("string?", "string"),
@@ -222,7 +217,6 @@ public class SkippedAssertionTests
         }
         """;
 
-    // The first line ending in the file is then after the one that the fix adds.
     [Fact]
     public Task FixKeepsTheLineEndingsOfAFileWithTheAssertionOnItsFirstLine() => Verify.FixCode<SkippedAssertionCodeFix>(
         "using Shouldly; public class Tests { public void Test(string? text) { {|SHLDLY1001:text?.Length.ShouldBe|}(1); } }\n",
@@ -235,7 +229,6 @@ public class SkippedAssertionTests
         "if (person is not null)\n    person.ShouldSatisfy([p => { p.Name.ShouldBeOfType<string>(); var name = p.Name; name.ShouldBe(\"a\"); }]);",
         codeActionIndex: 2);
 
-    // An if can't take the place of an expression, or hold the declaration of a variable that is used after it.
     [Theory]
     [InlineData("""Should.NotThrow(() => {|SHLDLY1001:person?.Name.ShouldBe|}("Homer"));""", """Should.NotThrow(() => (person?.Name).ShouldBe("Homer"));""")]
     [InlineData("""var name = {|SHLDLY1001:person?.Name.ShouldNotBeNull|}();""", """var name = (person?.Name).ShouldNotBeNull();""")]
@@ -243,7 +236,7 @@ public class SkippedAssertionTests
     public Task OffersNoIfWhereItWouldNotDoTheSame(string statement, string expected) =>
         Verify.LastFix<SkippedAssertionCodeFix>(statement, expected, codeActionIndex: 1);
 
-    // One of the two isn't the line ending of the machine, which is what the formatter would write.
+    // One of these isn't the machine's line ending.
     [Theory]
     [InlineData("\n")]
     [InlineData("\r\n")]
@@ -270,7 +263,6 @@ public class SkippedAssertionTests
         codeActionIndex: 2,
         lineEnding: lineEnding);
 
-    // Each member has names of its own.
     [Fact]
     public Task FixAllGivesEachValueANameOfItsOwn()
     {
