@@ -34,6 +34,14 @@ Passes("a struct with a computed member of its own type", () => new Vector(3, 4)
 Fails("a struct with a computed member of its own type", "Y [System.Double]", () => new Vector(3, 4).ShouldBeEquivalentTo(new Vector(3, 5)));
 Fails("values that nest without end", "Stopped comparing at", () => new Endless(1).ShouldBeEquivalentTo(new Endless(1)));
 
+// Obsolete, but as safe to trim as ShouldSatisfy: nothing walks the stack here, so the failure starts with the value.
+#pragma warning disable CS0618
+Fails("ShouldSatisfyAllConditions", "Address { Street = Main Street", () => new Address("Main Street", 1).ShouldSatisfyAllConditions(() => 1.ShouldBe(2)));
+Fails("ShouldSatisfyAllConditions, with a message", "context", () => new Circle().ShouldSatisfyAllConditions("context", () => 1.ShouldBe(2)));
+Fails("ShouldSatisfyAllConditions, given the value", "should be", () => new Circle { Radius = 1 }.ShouldSatisfyAllConditions(circle => circle.Radius.ShouldBe(2)));
+Fails("ShouldSatisfyAllConditions, given the value, with a message", "context", () => new Circle { Radius = 1 }.ShouldSatisfyAllConditions("context", circle => circle.Radius.ShouldBe(2)));
+#pragma warning restore CS0618
+
 PrivateTypes.Test(Passes, Fails);
 
 var unknown = Unknown.Create();
