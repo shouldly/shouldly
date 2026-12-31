@@ -39,14 +39,17 @@ public sealed class Reading<T>(object? held) : Reading<T>.IUnionMembers
 {
     public object? Value => "not what it holds";
 
-    object? IUnionMembers.Value => held;
+    object? IHolder.Value => held;
 
-    public interface IUnionMembers
+    public interface IUnionMembers : IHolder
     {
         static Reading<T> Create(T held) => new(held);
-
-        object? Value { get; }
     }
+}
+
+public interface IHolder
+{
+    object? Value { get; }
 }
 #endif
 
@@ -63,6 +66,30 @@ public readonly struct Batch(int[] items) : IEquatable<Batch>
     public override bool Equals(object? obj) => obj is Batch other && Equals(other);
 
     public override int GetHashCode() => 0;
+}
+
+/// <summary>
+/// A hand-written union that is also a sequence, of something other than what it holds.
+/// </summary>
+[System.Runtime.CompilerServices.Union]
+public sealed class Tagged(object? held, params int[] tags) : IEnumerable<int>
+{
+    public Tagged(string held) : this(held, []) { }
+
+    public object? Value => held;
+
+    public IEnumerator<int> GetEnumerator() => ((IEnumerable<int>)tags).GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>A hand-written union that holds itself.</summary>
+[System.Runtime.CompilerServices.Union]
+public sealed class Loop(string name)
+{
+    public object? Value => this;
+
+    public override string ToString() => name;
 }
 
 /// <summary>A union of a union.</summary>

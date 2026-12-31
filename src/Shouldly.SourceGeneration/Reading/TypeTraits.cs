@@ -138,7 +138,7 @@ internal static class TypeTraits
         if (type.TypeKind == TypeKind.Interface || union is null && !HasAttribute(type, "System.Runtime.CompilerServices.UnionAttribute"))
             return null;
 
-        return ValueOf(MemberProviderOf(type)) ??
+        return (MemberProviderOf(type) is { } provider ? WithInherited(provider).Select(ValueOf).FirstOrDefault(value => value is not null) : null) ??
                BasesOf(type).Select(ValueOf).FirstOrDefault(value => value is not null) ??
                ValueOf(union);
 
@@ -153,10 +153,13 @@ internal static class TypeTraits
     /// </summary>
     public static IEnumerable<ITypeSymbol> CaseTypesOf(INamedTypeSymbol type) =>
         (MemberProviderOf(type) is { } provider
-            ? provider.GetMembers("Create").OfType<IMethodSymbol>().Where(method => method.IsStatic)
+            ? WithInherited(provider).SelectMany(source => source.GetMembers("Create")).OfType<IMethodSymbol>().Where(method => method.IsStatic)
             : type.InstanceConstructors)
         .Where(method => method is { DeclaredAccessibility: Accessibility.Public, Parameters: [{ RefKind: RefKind.None or RefKind.In }] })
         .Select(method => method.Parameters[0].Type);
+
+    private static IEnumerable<INamedTypeSymbol> WithInherited(INamedTypeSymbol @interface) =>
+        @interface.AllInterfaces.Prepend(@interface);
 
     private static INamedTypeSymbol? MemberProviderOf(INamedTypeSymbol type) =>
         type.AllInterfaces.FirstOrDefault(candidate =>

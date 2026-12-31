@@ -42,6 +42,10 @@ static class Unions
     /// </summary>
     public static bool TryGetContents([NotNullWhen(true)] object? value, out object? contents)
     {
+        // A union can be a sequence too, which an assertion or its message may have captured.
+        if (value is ICapturedSequence captured)
+            value = captured.Original;
+
 #if NET11_0_OR_GREATER
         if (value is IUnion union)
         {
@@ -105,8 +109,11 @@ static class Unions
                type.GetProperty("Value", BindingFlags.Public | BindingFlags.Instance, null, typeof(object), Type.EmptyTypes, null) ??
                ValueOf(interfaces.FirstOrDefault(candidate => candidate.FullName == IUnionName));
 
+        // An interface's own GetProperty doesn't look at the interfaces it inherits from.
         static PropertyInfo? ValueOf(Type? provider) =>
-            provider?.GetProperty("Value") is { } property && property.PropertyType == typeof(object) ? property : null;
+            provider?.GetInterfaces().Prepend(provider)
+                .Select(source => source.GetProperty("Value"))
+                .FirstOrDefault(property => property?.PropertyType == typeof(object));
     }
 
     // The type an interface is nested in is the generic definition, whatever its type arguments.

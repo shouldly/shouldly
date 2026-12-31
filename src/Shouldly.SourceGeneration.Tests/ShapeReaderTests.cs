@@ -164,21 +164,22 @@ public class ShapeReaderTests
     {
         const string code =
             """
-            public class Dog;
+            public class Dog; public class Cat;
+            public interface IPet { static Pet Create(Cat cat) => null; object Value { get; } }
             [System.Runtime.CompilerServices.Union]
             public class Pet : Pet.IUnionMembers
             {
                 public Pet(int notACase) { }
                 public object Value => null;
-                object IUnionMembers.Value => null;
-                public interface IUnionMembers { static Pet Create(Dog dog) => null; object Value { get; } }
+                object IPet.Value => null;
+                public interface IUnionMembers : IPet { static Pet Create(Dog dog) => null; }
             }
             """;
 
         var pet = Read(code, "Pet");
         pet.Shape.ShouldBeOfType<ShapeModel.Union>().Value.ShouldBeOfType<MemberModel.Read>()
-            .ReadFrom.ShouldBe(new TypeReference.Named("global::Pet.IUnionMembers"));
-        pet.Reaches.Select(reached => reached.Name).ShouldBe(["Dog"]);
+            .ReadFrom.ShouldBe(new TypeReference.Named("global::IPet"));
+        pet.Reaches.Select(reached => reached.Name).ShouldBe(["Dog", "Cat"]);
     }
 
     [Fact]

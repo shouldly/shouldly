@@ -72,14 +72,6 @@ public class UnionScenario
 
     private sealed record Owner(string Name, Pet Pet);
 
-    [System.Runtime.CompilerServices.Union]
-    private sealed class Loop(string name)
-    {
-        public object? Value => this;
-
-        public override string ToString() => name;
-    }
-
     private union Shape(Circle, Square);
 
     private sealed class Circle

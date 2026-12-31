@@ -86,4 +86,27 @@ public class UnionScenarios
         Guest guest = (Pet)new Dog("Rex");
         guest.ShouldBe<object>(new Dog("Rex"));
     }
+
+    [Fact]
+    public void ShouldCompareWhatAUnionHoldsWhenItIsASequenceToo()
+    {
+        new Tagged("a", 1, 2).ShouldBe(new Tagged("a", 3));
+        Should.Throw<ShouldAssertException>(() => new Tagged("a", 1).ShouldBe(new Tagged("b", 1)));
+    }
+
+    [Fact]
+    public void ShouldShowWhatAUnionHoldsWhenItIsASequenceToo()
+    {
+        var tagged = new Tagged(new[] { 1 }, 2);
+        Verify.ShouldFail(() =>
+            tagged.ShouldBe<object>(new[] { 2 }, "Some additional context"));
+    }
+
+    [Fact]
+    public void ShouldShowAUnionThatHoldsItself()
+    {
+        var loop = new Loop("a");
+        Should.Throw<ShouldAssertException>(() => loop.ShouldBeNull())
+            .Message.ShouldContain("...");
+    }
 }
