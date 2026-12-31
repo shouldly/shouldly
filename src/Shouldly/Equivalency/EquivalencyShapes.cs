@@ -1,5 +1,3 @@
-using Shouldly.Internals;
-
 namespace Shouldly.Equivalency;
 
 /// <summary>
@@ -11,7 +9,7 @@ namespace Shouldly.Equivalency;
 /// </summary>
 internal static class EquivalencyShapes
 {
-    private const string ReflectionSwitchName = "Shouldly.Equivalency.IsReflectionEnabledByDefault";
+    internal const string ReflectionSwitchName = "Shouldly.Equivalency.IsReflectionEnabledByDefault";
 
     internal static bool IsReflectionEnabledByDefault =>
         !AppContext.TryGetSwitch(ReflectionSwitchName, out var enabled) || enabled;
@@ -37,14 +35,15 @@ internal static class EquivalencyShapes
         }
     }
 
-    /// <param name="type">The type that has no shape.</param>
-    /// <param name="purpose">What the shape was needed for, and where.</param>
-    internal static NotSupportedException NoShapeFor(Type type, string purpose) =>
-        new($"ShouldBeEquivalentTo has no generated shape for {TypeDisplayName.Full(type)}{purpose}, and can't use reflection " +
-            $"(the \"{ReflectionSwitchName}\" feature switch is off). Reference the Shouldly.SourceGeneration package, and " +
-            (type.Name.Contains("AnonymousType")
-                ? "create the anonymous type in the call to ShouldBeEquivalentTo, or in a local variable passed to it, with no member of a private type."
-                : "put [GenerateEquivalencyShape] on the type or [assembly: GenerateEquivalencyShape(typeof(...))] in the test project."));
+    /// <summary>
+    /// The shapes to go on comparing by once one is missing, to find what else is. Null in a trimmed app, where
+    /// reflection would find no members.
+    /// </summary>
+    internal static IEquivalencyShapeProvider? ToFindMissing =>
+        CanFindMissingByReflection ? ReflectionShapeProvider.Instance : null;
+
+    // Trimming with the feature switch off replaces this with false (ILLink.Substitutions.xml).
+    private static bool CanFindMissingByReflection => true;
 
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Guarded by the Shouldly.Equivalency.IsReflectionEnabledByDefault feature switch. " +

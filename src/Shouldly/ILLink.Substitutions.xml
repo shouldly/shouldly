@@ -5,6 +5,7 @@
          registered (source-generated) provider and fails with an actionable error otherwise. -->
     <type fullname="Shouldly.Equivalency.EquivalencyShapes" feature="Shouldly.Equivalency.IsReflectionEnabledByDefault" featurevalue="false">
       <method signature="System.Boolean get_IsReflectionEnabledByDefault()" body="stub" value="false" />
+      <method signature="System.Boolean get_CanFindMissingByReflection()" body="stub" value="false" />
     </type>
   </assembly>
 </linker>

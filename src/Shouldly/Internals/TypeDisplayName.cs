@@ -32,6 +32,35 @@ internal static class TypeDisplayName
         return string.Join(".", parts);
     }
 
+    /// <summary>
+    /// A type as C# code outside any namespace names it, e.g. <c>Outer&lt;System.Int32&gt;.Inner[]</c>.
+    /// </summary>
+    public static string CSharp(Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } underlying)
+            return CSharp(underlying) + "?";
+
+        // C# writes the ranks of an array of arrays from the outside in.
+        var ranks = "";
+        for (; type.IsArray; type = type.GetElementType()!)
+            ranks += $"[{new string(',', type.GetArrayRank() - 1)}]";
+        if (ranks.Length > 0)
+            return CSharp(type) + ranks;
+
+        // A nested type's arguments start with those of the types it is in.
+        var arguments = type.GetGenericArguments();
+        var name = "";
+        for (var current = type; current is not null; current = current.DeclaringType)
+        {
+            var inherited = current.DeclaringType?.GetGenericArguments().Length ?? 0;
+            var own = arguments.Take(current.GetGenericArguments().Length).Skip(inherited).Select(CSharp).ToList();
+            var segment = WithoutArity(current.Name) + (own.Count > 0 ? $"<{string.Join(", ", own)}>" : "");
+            name = name.Length > 0 ? $"{segment}.{name}" : segment;
+        }
+
+        return string.IsNullOrEmpty(type.Namespace) ? name : $"{type.Namespace}.{name}";
+    }
+
     private static string FormatOpenSegment(string name)
     {
         var tick = name.IndexOf('`');

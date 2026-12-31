@@ -88,6 +88,17 @@ public class TypeInspectionTests
         TypeDisplayName.OpenGeneric(typeof(OuterGeneric<int>.Inner)).ShouldBe("TypeInspectionTests.OuterGeneric<>.Inner");
     }
 
+    [Fact]
+    public void TypeDisplayNameWritesATypeAsCSharpDoes()
+    {
+        TypeDisplayName.CSharp(typeof(List<int?>)).ShouldBe("System.Collections.Generic.List<System.Int32?>");
+        TypeDisplayName.CSharp(typeof(int[][,])).ShouldBe("System.Int32[][,]");
+        TypeDisplayName.CSharp(typeof(OuterGeneric<int>.Inner)).ShouldBe(
+            "Shouldly.Tests.InternalTests.TypeInspectionTests.OuterGeneric<System.Int32>.Inner");
+        TypeDisplayName.CSharp(typeof(Dictionary<string, long>.KeyCollection)).ShouldBe(
+            "System.Collections.Generic.Dictionary<System.String, System.Int64>.KeyCollection");
+    }
+
     [Theory]
     [MemberData(nameof(BuiltInAndFrameworkLeafTypes))]
     public void PreviouslyHardcodedBclAndDelegateTypesAreClassifiedAsLeaves(Type type)

@@ -40,6 +40,12 @@ internal abstract class EquivalencyTypeShape
     public abstract IReadOnlyList<EquivalencyMemberShape> Members { get; }
 
     /// <summary>
+    /// Whether <see cref="FindMember"/> can tell. A provider with a closed set of shapes may know how a collection holds
+    /// its items and nothing of its members.
+    /// </summary>
+    public virtual bool KnowsMembers => true;
+
+    /// <summary>
     /// Finds the member an expectation asks for on a value of this type. For a collection type this looks beyond
     /// <see cref="Members"/>, at every public member: which of its own members a collection is compared by is a
     /// question for the expectation's type, not for the type of the value it is compared with.

@@ -214,7 +214,19 @@ A type needs `[GenerateEquivalencyShape]` when nothing at the call says it will 
 
 The generator also stops at a member whose type has more than eight generic types or arrays inside one another, as a type can refer to ever deeper versions of itself. Name such a type in the same way if a comparison reaches it.
 
-Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException` that names the type to add. The value is never compared as its base type instead, as that would compare less. An object compared with itself needs no shape, so the same mock can be on both sides, although its type is made at run time and can't be named.
+Without a shape, and with [reflection turned off](#when-reflection-is-used), the assertion throws a `NotSupportedException`. It names every type the comparison needed a shape for, with the attributes to paste into the test project:
+
+```
+ShouldBeEquivalentTo has no generated shape for Shop.Order or 1 other type in this comparison, and can't use reflection (the "Shouldly.Equivalency.IsReflectionEnabledByDefault" feature switch is off).
+
+Add to the test project:
+[assembly: GenerateEquivalencyShape(typeof(Shop.Order))]
+[assembly: GenerateEquivalencyShape(typeof(Shop.Card))]
+```
+
+A type that another of the attributes already covers isn't listed. Nor is one that the comparison didn't get to, such as the type of an item when the two collections have different counts. In a published trimmed or NativeAOT app, the types that only an unknown type leads to can't be listed either, so run the tests without publishing first.
+
+The value is never compared as its base type instead, as that would compare less. An object compared with itself needs no shape, so the same mock can be on both sides, although its type is made at run time and can't be named.
 
 Most of .NET's own collections and common values, such as a `List<T>`, a LINQ query or a `Guid`, need no shape. Less common ones do, and these are the likeliest to turn up. Name them when the call doesn't show their type:
 

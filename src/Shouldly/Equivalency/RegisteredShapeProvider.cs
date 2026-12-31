@@ -127,7 +127,7 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
     private static bool IsNoMoreThanItsItems(Type type) =>
         type.IsArray || FrameworkTypes.ShipsWithDotNet(type) || type.Name.StartsWith("<", StringComparison.Ordinal);
 
-    private static bool IsGrouping(Type type) =>
+    internal static bool IsGrouping(Type type) =>
         type.Namespace == "System.Linq" && type.Name.Contains("Grouping") && FrameworkTypes.ShipsWithDotNet(type) && typeof(IEnumerable).IsAssignableFrom(type);
 
     [UnconditionalSuppressMessage("Trimming", "IL2070",
@@ -236,14 +236,11 @@ internal sealed class RegisteredTypeShape : EquivalencyTypeShape
 
     public override Type? ValueType { get; }
 
-    public override EquivalencyMemberShape? FindMember(string name)
-    {
-        // Saying that a List<T> has no Count would be wrong.
-        if (_allMembers is null && Kind is not EquivalencyNodeKind.Leaf)
-            throw EquivalencyShapes.NoShapeFor(Type, $" to read '{name}' from");
+    // Saying that a List<T> has no Count would be wrong.
+    public override bool KnowsMembers => _allMembers is not null || Kind is EquivalencyNodeKind.Leaf;
 
-        return _allMembers?.FirstOrDefault(member => member.Name == name);
-    }
+    public override EquivalencyMemberShape? FindMember(string name) =>
+        _allMembers?.FirstOrDefault(member => member.Name == name);
 
     public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance)
     {
