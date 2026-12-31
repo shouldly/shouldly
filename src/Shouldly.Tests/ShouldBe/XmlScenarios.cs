@@ -81,6 +81,40 @@ public class XmlScenarios
     }
 
     [Fact]
+    public void WhitespaceCountsWhereTheXmlSaysToPreserveIt()
+    {
+        Xml("<r><a/> <b/></r>").ShouldBe(Xml("<r><a/><b/></r>"));
+        Xml("<r xml:space='preserve'><a/> <b/></r>").ShouldNotBe(Xml("<r xml:space='preserve'><a/><b/></r>"));
+    }
+
+    // Neither writes any XML, so by their XML any two entities would be equal.
+    [Fact]
+    public void EntitiesAndNotationsAreNotComparedWithoutARule()
+    {
+        static XmlDocumentType Declaring(string declaration) => Xml($"<!DOCTYPE r [{declaration}]><r/>").DocumentType!;
+        static XmlNode Entity(string value) => Declaring($"<!ENTITY e '{value}'>").Entities.GetNamedItem("e")!;
+        static XmlNode Notation(string id) => Declaring($"<!NOTATION n SYSTEM '{id}'>").Notations.GetNamedItem("n")!;
+
+        Should.Throw<NotSupportedException>(() => Entity("a").ShouldBe(Entity("<x>1</x>")))
+            .Message.ShouldContain("ShouldlyConfiguration.UseEquality<XmlEntity>(...);");
+        Should.Throw<NotSupportedException>(() => Entity("a").ShouldNotBe(Entity("a")));
+        Should.Throw<NotSupportedException>(() => Entity("a").ShouldBeEquivalentTo(Entity("b")));
+        Should.Throw<NotSupportedException>(() => Notation("a").ShouldBe(Notation("b")));
+
+        var entity = Entity("a");
+        entity.ShouldBe(entity);
+        entity.ShouldBeEquivalentTo(entity);
+
+        // Of two kinds, they differ whatever they hold. The message can't read the child nodes of this entity.
+        Should.Throw<ShouldAssertException>(() => Entity("<x>1</x>").ShouldBe(Element("<r/>")))
+            .Message.ShouldContain("Entity e");
+
+        Notation("a").ShouldBeEquivalentTo(Notation("a"),
+            new EquivalencyOptions().UseEquality<XmlNotation>((expected, actual) => expected.SystemId == actual.SystemId));
+        Declaring("<!ENTITY e 'a'>").ShouldNotBe(Declaring("<!ENTITY e 'b'>"));
+    }
+
+    [Fact]
     public void ANodeIsNotTheListOfItsChildNodes()
     {
         var element = Element("<r>a</r>");

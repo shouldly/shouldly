@@ -495,9 +495,9 @@ actual
 <user>Alice</user>
 ```
 
-The comparison is strict: the order of attributes counts, and so do comments, namespace prefixes, the XML declaration, and `<a />` against `<a></a>`. Whitespace between elements doesn't, unless the document was loaded with `PreserveWhitespace`. To compare XML in another way, [register a rule](../configuration.md#useequality) for `XmlNode`, which replaces this one.
+The comparison is strict: the order of attributes counts, and so do comments, namespace prefixes, the XML declaration, and `<a />` against `<a></a>`. Whitespace that only lays out elements doesn't, unless the document was loaded with `PreserveWhitespace` or `xml:space="preserve"` applies to it. To compare XML in another way, [register a rule](../configuration.md#useequality) for `XmlNode`, which replaces this one.
 
-A node is a single value, so it equals only another node of the same kind: an `XmlElement` never equals a list of its child nodes, nor the `XmlDocument` it is the root of.
+A node is a single value, so it equals only another node of the same kind: an `XmlElement` never equals a list of its child nodes, nor the `XmlDocument` it is the root of. Two `XmlEntity`s or `XmlNotation`s, which a document type declares, write no XML of their own, so comparing them without a rule throws a `NotSupportedException`.
 
 LINQ to XML's `XElement` and `XDocument` are compared by reference in `ShouldBe`, unless you register `XNode.DeepEquals`.
 
