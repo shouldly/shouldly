@@ -1,3 +1,5 @@
+using Shouldly.DifferenceHighlighting;
+using Shouldly.Internals;
 using Shouldly.Internals.Failures;
 
 namespace Shouldly.Equivalency;
@@ -6,6 +8,11 @@ internal enum EquivalencyDifferenceKind
 {
     /// <summary>The values at the path are not equal.</summary>
     ValueMismatch,
+
+    /// <summary>
+    /// Many items differ between two sequences of plain values, which are shown whole with those items marked.
+    /// </summary>
+    ItemsMismatch,
 
     /// <summary>A member present on the expectation does not exist on the actual object.</summary>
     MissingMember,
@@ -41,6 +48,7 @@ internal sealed class EquivalencyDifference
     private readonly string? _detail;
     private readonly bool _explainsValues;
     private readonly Func<object?, object?>? _show;
+    private readonly IReadOnlyList<int>? _differingItems;
 
     public EquivalencyDifference(
         EquivalencyDifferenceKind kind,
@@ -51,7 +59,8 @@ internal sealed class EquivalencyDifference
         Exception? expectedException = null,
         Exception? actualException = null,
         bool explainsValues = false,
-        Func<object?, object?>? show = null)
+        Func<object?, object?>? show = null,
+        IReadOnlyList<int>? differingItems = null)
     {
         Kind = kind;
         _path = path;
@@ -60,6 +69,7 @@ internal sealed class EquivalencyDifference
         _detail = detail;
         _explainsValues = explainsValues;
         _show = show;
+        _differingItems = differingItems;
         ExpectedException = expectedException;
         ActualException = actualException;
     }
@@ -72,7 +82,7 @@ internal sealed class EquivalencyDifference
     {
         var (expected, actual) = (show(Expected), show(Actual));
         var unchanged = ReferenceEquals(expected, Expected) && ReferenceEquals(actual, Actual);
-        return new(Kind, _path, expected, actual, _detail, ExpectedException, ActualException, _explainsValues && unchanged, show);
+        return new(Kind, _path, expected, actual, _detail, ExpectedException, ActualException, _explainsValues && unchanged, show, _differingItems);
     }
 
     public EquivalencyDifferenceKind Kind { get; }
@@ -86,6 +96,32 @@ internal sealed class EquivalencyDifference
 
     /// <summary>Kind-specific detail, e.g. the type name a member was missing on.</summary>
     public string? Detail => _explainsValues ? ExplanationWording.ExplainLeafOrNull(Actual, Expected) : _detail;
+
+    /// <summary>The actual items with those that differ marked, for <see cref="EquivalencyDifferenceKind.ItemsMismatch"/>.</summary>
+    public string? MarkedItems =>
+        _differingItems is not null && Actual is List<object?> items
+            ? DifferenceHighlighter.Mark(items, _differingItems)
+            : null;
+
+    /// <summary>
+    /// Whether this is only that one plain value isn't another: a number, a date or the like, whose text is short. The
+    /// two say everything there is to say, unless they read the same, as <see cref="Detail"/> then explains: .NET
+    /// Framework writes a double to 15 digits.
+    /// </summary>
+    public bool IsBetweenPlainValues =>
+        Kind == EquivalencyDifferenceKind.ValueMismatch &&
+        _detail is null &&
+        (Expected is null || Actual is null || Expected.GetType() == Actual.GetType()) &&
+        IsPlainOrNull(Expected) &&
+        IsPlainOrNull(Actual);
+
+    /// <summary>Whether a value is null or a plain one, as <see cref="IsBetweenPlainValues"/> means it.</summary>
+    public static bool IsPlainOrNull(object? value) =>
+        value is null or bool or char or Enum or Guid or DateTime or DateTimeOffset or TimeSpan
+#if NET8_0_OR_GREATER
+            or DateOnly or TimeOnly
+#endif
+        || Numbers.IsNumber(value);
 
     /// <summary>The exception thrown when reading the member on the expected object, if any.</summary>
     public Exception? ExpectedException { get; }

@@ -62,7 +62,7 @@ static class CustomAssertionMessage
                 wording = sentence => ThrowFailure.Word(sentence, slots.Expected, slots.HasActual ? slots.Actual : null, slots.ExceptionMessage, isTask: false, extensionForm: false, exactly: false);
                 break;
             case MessageShape.Equivalence:
-                wording = sentence => EquivalentFailure.Word(sentence, slots.Expected, null, slots.Path);
+                wording = sentence => EquivalentFailure.Word(sentence, slots.Expected, slots.Path);
                 break;
             default:
                 wording = sentence => PlainFailure.Word(sentence, slots.Expected);

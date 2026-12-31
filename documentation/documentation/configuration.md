@@ -135,6 +135,28 @@ their own value.
 **Default value:** 1000
 
 
+## MaxEquivalencyDifferencesInMessages
+
+How many differences a [`ShouldBeEquivalentTo`](equality/equivalentTo.md#every-difference-is-found) failure
+message shows. Every difference is still found and counted, and the message ends by saying how many it left out:
+
+```
+... and 22 more differences (see ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages)
+```
+
+When more items than this differ between two sequences of numbers, dates or other plain values, the message
+shows the two sequences with those items marked, and counts them as one difference.
+
+```csharp
+ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages = 50;
+```
+
+Scoped to the logical call context, so it flows through `async`/`await` and concurrent tests get
+their own value.
+
+**Default value:** 10
+
+
 ## DiffStyle
 
 Character set used for the markers that point at a difference. `Unicode` uses `▼`/`▲`, `Ascii`
