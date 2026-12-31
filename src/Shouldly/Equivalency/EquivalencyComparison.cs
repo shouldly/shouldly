@@ -206,13 +206,22 @@ internal sealed class EquivalencyComparison
         if (!TryGetShape(expected, declared.Expected, path, out var shape))
             return;
 
+        // Most nodes are leaves, and most leaves are equal, so a leaf's path gets its type only for a failure.
+        if (shape.Kind == EquivalencyNodeKind.Leaf)
+        {
+            if (!LeafEquals(actual, expected))
+                AddUnequal(AnnotateWithType(path, shape.Type, declared.Expected), expected, actual);
+            return;
+        }
+
         var annotatedPath = AnnotateWithType(path, shape.Type, declared.Expected);
 
         // Cycle guard for composite reference nodes. Leaves compare by value and cannot
-        // form cycles; value types are copied and cannot participate in reference-identity cycles.
+        // form cycles, so they never get here; value types are copied and cannot participate in
+        // reference-identity cycles.
         // Tracking every composite kind here means a cycle that closes through a
         // collection, dictionary or set terminates instead of recursing until StackOverflow.
-        var tracked = shape.Kind != EquivalencyNodeKind.Leaf && actual is not ValueType && expected is not ValueType;
+        var tracked = actual is not ValueType && expected is not ValueType;
         VisitedPair pair = default;
         if (tracked)
         {
@@ -227,7 +236,7 @@ internal sealed class EquivalencyComparison
             _activePairs.Add(pair);
         }
 
-        var isValue = shape.Kind != EquivalencyNodeKind.Leaf && actual is ValueType && expected is ValueType;
+        var isValue = actual is ValueType && expected is ValueType;
         if (isValue)
         {
             pair = new(actual, expected);
@@ -241,16 +250,11 @@ internal sealed class EquivalencyComparison
         {
             // Unwinding to Assert before the failure is put into words gives it the whole stack to do so. It also ends
             // the comparison: going on with the other members would run out of stack again in each, at every level.
-            if (shape.Kind != EquivalencyNodeKind.Leaf && !HasSufficientStack())
+            if (!HasSufficientStack())
                 throw new NestedTooDeeplyException(annotatedPath, TypeToName(shape.Type, declared.Expected));
 
             switch (shape.Kind)
             {
-                case EquivalencyNodeKind.Leaf:
-                    if (!LeafEquals(actual, expected))
-                        AddUnequal(annotatedPath, expected, actual);
-                    break;
-
                 case EquivalencyNodeKind.Dictionary:
                 case EquivalencyNodeKind.Set:
                 case EquivalencyNodeKind.Sequence:
@@ -426,8 +430,9 @@ internal sealed class EquivalencyComparison
             return true; // There are members to compare, even if they can't be.
 
         var comparedAny = false;
-        foreach (var member in shape.Members)
+        for (var i = 0; i < shape.Members.Count; i++)
         {
+            var member = shape.Members[i];
             if (_options.MembersToIgnore.Contains(member.Name))
                 continue;
 
@@ -1182,7 +1187,7 @@ internal sealed class EquivalencyComparison
     /// The type a path names a node by: the type it was compared as, unless that is one of .NET's own internal
     /// types (<c>RuntimeType</c>, a LINQ iterator), which the type it is declared as says more plainly.
     /// </summary>
-    private static Type TypeToName(Type comparedType, Type? declaredType) =>
+    internal static Type TypeToName(Type comparedType, Type? declaredType) =>
         declaredType is not null &&
         declaredType != typeof(object) &&
         !comparedType.IsVisible &&
@@ -1192,13 +1197,13 @@ internal sealed class EquivalencyComparison
             : comparedType;
 
     private EquivalencyPath AnnotateWithType(EquivalencyPath path, Type comparedType, Type? declaredType) =>
-        _tracksPaths ? path.AnnotateWith(TypeToName(comparedType, declaredType)) : path;
+        _tracksPaths ? path.AnnotateWith(comparedType, declaredType) : path;
 
     private EquivalencyPath Append(EquivalencyPath path, string segment) =>
         _tracksPaths ? path.Append(segment) : path;
 
     private EquivalencyPath AppendElement(EquivalencyPath path, int index) =>
-        _tracksPaths ? path.Append($"Element [{index}]") : path;
+        _tracksPaths ? path.AppendElement(index) : path;
 
     /// <summary>
     /// The types the members or collections holding the two values declare them as, when known. They don't decide
