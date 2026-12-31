@@ -29,7 +29,14 @@ if (person is not null)
     person.Name.ShouldBe("Homer");
 ```
 
-There is a code fix for each of these. The one for the `if` is offered when the assertion is a statement of its own, and what comes before the `?.` is made up of names and properties. The `if` repeats that part, and a call would run twice.
+When what you check isn't a variable, declare one in the `if`. The value is then read once, as it was before:
+
+```csharp
+if (exception.InnerException is { } innerException)
+    innerException.Message.ShouldBe("Not found");
+```
+
+There is a code fix for each of these. The one for the `if` is offered when the assertion is a statement of its own, and needs C# 8 for anything but a variable.
 
 If a collection can be missing or empty, use an empty one in place of null:
 

@@ -40,8 +40,11 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     {
         var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
         var model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
-        if (root is null || model is null || AssertionCall.Find(root, context.Span) is not { } assertion ||
-            GetFixes(assertion, model, context.CancellationToken) is not { } fixes)
+        if (root is null || model is null || AssertionCall.Find(root, context.Span) is not { } assertion)
+            return;
+
+        var lineEnding = LineEndingOf(root);
+        if (GetFixes(assertion, model, [], lineEnding, context.CancellationToken) is not { } fixes)
             return;
 
         Register(AssertNotNullTitle, fixes.Access, fixes.AssertNotNull);
@@ -55,13 +58,18 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
                 title,
                 cancellationToken => FormatAsync(
                     context.Document.WithSyntaxRoot(root.ReplaceNode(original, replacement.WithTriviaFrom(original))),
-                    LineEndingOf(root),
+                    lineEnding,
                     cancellationToken),
                 equivalenceKey: title),
             context.Diagnostics);
     }
 
-    private static Fixes? GetFixes(InvocationExpressionSyntax assertion, SemanticModel model, CancellationToken cancellationToken)
+    private static Fixes? GetFixes(
+        InvocationExpressionSyntax assertion,
+        SemanticModel model,
+        Dictionary<SyntaxNode, HashSet<string>> namesByMember,
+        string lineEnding,
+        CancellationToken cancellationToken)
     {
         var accesses = NullConditionalChain.Around(assertion);
         if (accesses.Count == 0)
@@ -71,7 +79,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             accesses[0],
             AssertNotNull(accesses, assertion, model, cancellationToken),
             AlwaysAssert(accesses, assertion, model),
-            AssertIfNotNull(accesses, assertion, model, cancellationToken));
+            AssertIfNotNull(accesses, assertion, model, namesByMember, lineEnding, cancellationToken));
     }
 
     /// <summary>
@@ -111,7 +119,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
 
         // Fix nested chains before their parents and process assertions in a shared chain from left to right.
         // Each step can change the following assertion's receiver, so bind it again before fixing it.
-        var batches = assertionsByChain.SelectMany(pair =>
+        var batches = assertionsByChain.OrderBy(pair => pair.Key.SpanStart).SelectMany(pair =>
         {
             var depth = pair.Key.Ancestors().OfType<ConditionalAccessExpressionSyntax>().Count(assertionsByChain.ContainsKey);
             return pair.Value.OrderBy(assertion => assertion.Span.End)
@@ -129,10 +137,11 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
                 return document;
 
             var replacements = new Dictionary<SyntaxNode, SyntaxNode>();
+            var namesByMember = new Dictionary<SyntaxNode, HashSet<string>>();
             foreach (var entry in batch)
             {
                 if (root.GetCurrentNode(entry.Assertion) is not { } assertion ||
-                    GetFixes(assertion, model, cancellationToken) is not { } fixes)
+                    GetFixes(assertion, model, namesByMember, lineEnding, cancellationToken) is not { } fixes)
                     continue;
 
                 var (original, replacement) = context.CodeActionEquivalenceKey switch
@@ -160,18 +169,20 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     /// </summary>
     private static async Task<Document> FormatAsync(Document document, string lineEnding, CancellationToken cancellationToken)
     {
-        OptionSet options = await document.GetOptionsAsync(cancellationToken).ConfigureAwait(false);
-        if (lineEnding.Length > 0)
-            options = options.WithChangedOption(FormattingOptions.NewLine, LanguageNames.CSharp, lineEnding);
-
-        return await Formatter.FormatAsync(document, NewIf, options, cancellationToken).ConfigureAwait(false);
+        var options = await document.GetOptionsAsync(cancellationToken).ConfigureAwait(false);
+        return await Formatter.FormatAsync(
+            document,
+            NewIf,
+            options.WithChangedOption(FormattingOptions.NewLine, LanguageNames.CSharp, lineEnding),
+            cancellationToken).ConfigureAwait(false);
     }
 
-    // Of the file as it was: a fix can add a line break before the first one. Empty when there is only one line.
+    // Of the file as it was: a fix can add a line break before the first one.
     private static string LineEndingOf(SyntaxNode root)
     {
         var text = root.SyntaxTree.GetText();
-        return text.ToString(TextSpan.FromBounds(text.Lines[0].End, text.Lines[0].EndIncludingLineBreak));
+        var lineEnding = text.ToString(TextSpan.FromBounds(text.Lines[0].End, text.Lines[0].EndIncludingLineBreak));
+        return lineEnding.Length > 0 ? lineEnding : "\n";
     }
 
     /// <summary>
@@ -250,58 +261,126 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
     }
 
     /// <summary>
-    /// <c>a?.B?.C.ShouldBe(1);</c> to <c>if (a?.B is not null) a.B.C.ShouldBe(1);</c>, which does what the original does,
-    /// but says so. Null when the chain isn't a statement of its own, or declares a variable, which could be used after it.
-    /// Null too when the value isn't only names and properties, because it is written twice: a call would run twice, and
-    /// the compiler wouldn't know that the second isn't null.
+    /// <c>a?.B?.C.ShouldBe(1);</c> to <c>if (a?.B is { } b) b.C.ShouldBe(1);</c>, and <c>a?.C.ShouldBe(1);</c> to
+    /// <c>if (a is not null) a.C.ShouldBe(1);</c> when <c>a</c> is a variable. Both do what the original does, but say so.
+    /// Null when the chain isn't a statement of its own, or declares a variable, which could be used after it. Null too
+    /// when the value can't be written twice, and the language version has no pattern to declare a variable with.
     /// </summary>
     private static StatementSyntax? AssertIfNotNull(
         List<ConditionalAccessExpressionSyntax> accesses,
         InvocationExpressionSyntax assertion,
         SemanticModel model,
+        Dictionary<SyntaxNode, HashSet<string>> namesByMember,
+        string lineEnding,
         CancellationToken cancellationToken)
     {
-        var last = accesses[accesses.Count - 1];
         if (accesses[0].Parent is not ExpressionStatementSyntax statement ||
             assertion.Expression is MemberBindingExpressionSyntax { Name.Identifier.ValueText: "ShouldNotBeNull" } ||
             DeclaresAVariable(statement))
             return null;
 
-        // Decided up front, because the model only knows the nodes of the original tree.
-        var unwraps = accesses.ConvertAll(access =>
-            model.GetTypeInfo(access.Expression, cancellationToken).Type is { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T });
-
-        ExpressionSyntax rewritten = accesses[0];
-        ExpressionSyntax value = rewritten;
-        foreach (var unwrap in unwraps)
+        var language = ((CSharpCompilation)model.Compilation).LanguageVersion;
+        var last = accesses[accesses.Count - 1];
+        ExpressionSyntax condition, value;
+        if (accesses.Count == 1 && IsVariable(last.Expression, model, cancellationToken))
         {
-            var access = (ConditionalAccessExpressionSyntax)rewritten;
-            value = access.Expression;
-            if (unwrap)
+            condition = IsNotNull(last.Expression.WithoutTrivia(), language);
+            value = last.Expression.WithoutTrivia();
+            if (model.GetTypeInfo(last.Expression, cancellationToken).Type is { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T })
             {
                 value = SyntaxFactory.MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        value.WithoutTrailingTrivia(),
-                        SyntaxFactory.IdentifierName("Value"))
-                    .WithTrailingTrivia(value.GetTrailingTrivia());
+                    SyntaxKind.SimpleMemberAccessExpression, value, SyntaxFactory.IdentifierName("Value"));
             }
-
-            rewritten = ApplyTo(value, access);
+        }
+        else if (language >= LanguageVersion.CSharp8)
+        {
+            var tested = accesses.Count == 1 ? last.Expression : accesses[0].ReplaceNode(last, last.Expression.WithoutTrailingTrivia());
+            var name = NewNameFor(last.Expression, statement, namesByMember);
+            condition = IsValueNamed(tested.WithoutTrivia(), name);
+            value = SyntaxFactory.IdentifierName(name);
+        }
+        else
+        {
+            return null;
         }
 
-        if (!CanBeRepeated(value))
-            return null;
-
-        var tested = accesses.Count == 1 ? last.Expression : accesses[0].ReplaceNode(last, last.Expression.WithoutTrailingTrivia());
+        var body = ApplyTo(value.WithTrailingTrivia(last.Expression.GetTrailingTrivia()), last);
         StatementSyntax result = SyntaxFactory.IfStatement(
-            IsNotNull(tested.WithoutTrivia(), model),
-            statement.WithExpression(rewritten).WithoutTrivia().WithLeadingTrivia(SyntaxFactory.ElasticCarriageReturnLineFeed, IndentationOf(statement)));
+            condition,
+            statement.WithExpression(body).WithoutTrivia().WithLeadingTrivia(SyntaxFactory.ElasticEndOfLine(lineEnding), IndentationOf(statement)));
 
         // Where a single statement is expected, an else that follows would become this if's.
         if (statement.Parent is not (BlockSyntax or SwitchSectionSyntax or GlobalStatementSyntax))
             result = SyntaxFactory.Block(result);
 
         return result.WithAdditionalAnnotations(NewIf);
+    }
+
+    // The formatter would put braces without spaces of their own on separate lines.
+    private static ExpressionSyntax IsValueNamed(ExpressionSyntax value, string name)
+    {
+        return SyntaxFactory.IsPatternExpression(
+            value.WithTrailingTrivia(SyntaxFactory.Space),
+            FollowedBySpace(SyntaxKind.IsKeyword),
+            SyntaxFactory.RecursivePattern()
+                .WithPropertyPatternClause(SyntaxFactory.PropertyPatternClause(
+                    FollowedBySpace(SyntaxKind.OpenBraceToken), default, FollowedBySpace(SyntaxKind.CloseBraceToken)))
+                .WithDesignation(SyntaxFactory.SingleVariableDesignation(SyntaxFactory.Identifier(name))));
+
+        static SyntaxToken FollowedBySpace(SyntaxKind kind) =>
+            SyntaxFactory.Token(default, kind, SyntaxFactory.TriviaList(SyntaxFactory.Space));
+    }
+
+    // Reading one of these twice gives the same value. A property or a call could give another the second time, and the
+    // assertion would then check a value that the original didn't.
+    private static bool IsVariable(ExpressionSyntax value, SemanticModel model, CancellationToken cancellationToken) =>
+        value is IdentifierNameSyntax &&
+        model.GetSymbolInfo(value, cancellationToken).Symbol is ILocalSymbol or IParameterSymbol or IFieldSymbol;
+
+    /// <summary>
+    /// A name for the variable that holds a value: <c>innerException</c> for <c>exception.InnerException</c>, and
+    /// <c>value</c> for a call. It is one that nothing in the member uses, as the variable of an <c>if</c> is in scope
+    /// after it too, and is added to the names of the member.
+    /// </summary>
+    private static string NewNameFor(ExpressionSyntax value, StatementSyntax statement, Dictionary<SyntaxNode, HashSet<string>> namesByMember)
+    {
+        var member = statement.Ancestors().FirstOrDefault(node => node is MemberDeclarationSyntax and not GlobalStatementSyntax or CompilationUnitSyntax) ?? statement;
+        if (!namesByMember.TryGetValue(member, out var names))
+        {
+            names = [.. member.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken)).Select(token => token.ValueText)];
+            namesByMember.Add(member, names);
+        }
+
+        var name = CamelCase(value switch
+        {
+            SimpleNameSyntax simple => simple.Identifier.ValueText,
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+            MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
+            _ => ""
+        });
+        if (!SyntaxFacts.IsValidIdentifier(name) || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None)
+            name = "value";
+
+        var unique = name;
+        for (var number = 2; !names.Add(unique); number++)
+            unique = name + number;
+
+        return unique;
+    }
+
+    // Lowers a leading abbreviation as a whole: urlPath for URLPath.
+    private static string CamelCase(string name)
+    {
+        var characters = name.TrimStart('_').ToCharArray();
+        for (var i = 0; i < characters.Length && char.IsUpper(characters[i]); i++)
+        {
+            if (i > 0 && i + 1 < characters.Length && !char.IsUpper(characters[i + 1]))
+                break;
+
+            characters[i] = char.ToLowerInvariant(characters[i]);
+        }
+
+        return new(characters);
     }
 
     // The formatter moves the lines that follow the first as far as it moves the first.
@@ -318,19 +397,12 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         statement.DescendantNodes(node => node is not AnonymousFunctionExpressionSyntax).Any(node => node is SingleVariableDesignationSyntax);
 
     // Before C# 9 it is "is object", not "!= null", which could be the type's own operator. A ?. doesn't ask that.
-    private static ExpressionSyntax IsNotNull(ExpressionSyntax value, SemanticModel model) =>
-        ((CSharpCompilation)model.Compilation).LanguageVersion >= LanguageVersion.CSharp9
+    private static ExpressionSyntax IsNotNull(ExpressionSyntax value, LanguageVersion language) =>
+        language >= LanguageVersion.CSharp9
             ? SyntaxFactory.IsPatternExpression(value, SyntaxFactory.UnaryPattern(
                 SyntaxFactory.ConstantPattern(SyntaxFactory.LiteralExpression(SyntaxKind.NullLiteralExpression))))
             : SyntaxFactory.BinaryExpression(
                 SyntaxKind.IsExpression, value, SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.ObjectKeyword)));
-
-    private static bool CanBeRepeated(ExpressionSyntax value) => value switch
-    {
-        SimpleNameSyntax or AliasQualifiedNameSyntax or PredefinedTypeSyntax or ThisExpressionSyntax or BaseExpressionSyntax => true,
-        MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access => CanBeRepeated(access.Expression),
-        _ => false
-    };
 
     private static ParenthesizedExpressionSyntax Parenthesize(ExpressionSyntax expression) =>
         SyntaxFactory.ParenthesizedExpression(expression.WithoutLeadingTrivia());

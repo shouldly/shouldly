@@ -45,9 +45,13 @@ internal static class Verify<TAnalyzer>
     /// <summary>
     /// Applies the last fix there is. Fails if there are more after it.
     /// </summary>
-    public static async Task LastFix<TCodeFix>(string statements, string fixedStatements, int codeActionIndex)
+    public static Task LastFix<TCodeFix>(string statements, string fixedStatements, int codeActionIndex)
         where TCodeFix : CodeFixProvider, new() =>
-        (await Run<TCodeFix>(Snippet.Around(statements), Snippet.Around(fixedStatements), codeActionIndex)).ShouldBe(codeActionIndex + 1);
+        LastFixCode<TCodeFix>(Snippet.Around(statements), Snippet.Around(fixedStatements), codeActionIndex);
+
+    public static async Task LastFixCode<TCodeFix>(string code, string fixedCode, int codeActionIndex, LanguageVersion language = LanguageVersion.CSharp13)
+        where TCodeFix : CodeFixProvider, new() =>
+        (await Run<TCodeFix>(code, fixedCode, codeActionIndex, language: language)).ShouldBe(codeActionIndex + 1);
 
     /// <summary>
     /// Returns the most fixes that were offered at once.
@@ -83,7 +87,8 @@ internal static class Verify<TAnalyzer>
         test.SolutionTransforms.Add((solution, project) => solution
             .WithProjectParseOptions(project, new CSharpParseOptions(language))
             .WithProjectCompilationOptions(project, new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable)));
+                OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true,
+                nullableContextOptions: language >= LanguageVersion.CSharp8 ? NullableContextOptions.Enable : NullableContextOptions.Disable)));
 
         await test.RunAsync(TestContext.Current.CancellationToken);
         return test.FixesOffered;
