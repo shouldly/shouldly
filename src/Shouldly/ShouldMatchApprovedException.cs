@@ -32,7 +32,7 @@ public class ShouldMatchApprovedException : ShouldAssertException
         {
             msg += $"""
 
-                    cp "{receivedFile}" "{approvedFile}"
+                    cp "{EscapeUnixPath(receivedFile)}" "{EscapeUnixPath(approvedFile)}"
                     """;
         }
 
@@ -56,4 +56,10 @@ public class ShouldMatchApprovedException : ShouldAssertException
 
         return msg.UsePlatformLineEndings();
     }
+
+    // Inside double quotes the shell still interprets these characters. Let printf supply
+    // the carriage return after the message's line endings have been normalized.
+    private static string? EscapeUnixPath(string? path) =>
+        path?.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("$", "\\$").Replace("`", "\\`")
+            .Replace("\r", @"$(printf '\r')");
 }
