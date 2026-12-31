@@ -218,13 +218,9 @@ class LineDiffFormatter
         return minLen;
     }
 
-    private static string DisplayLine(string line)
-    {
-        // Show trailing \r explicitly since it's invisible
-        if (line.Length > 0 && line[line.Length - 1] == '\r')
-            return line[..^1] + '\r'.ToSafeString();
-        return line;
-    }
+    // A carriage return is invisible at the end of a line, and would break the line anywhere else.
+    private static string DisplayLine(string line) =>
+        line.Replace("\r", '\r'.ToSafeString());
 
     private int FindFirstCharDifference(string a, string b)
     {

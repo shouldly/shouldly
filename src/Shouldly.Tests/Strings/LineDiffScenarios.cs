@@ -160,6 +160,33 @@ public class LineDiffScenarios
     }
 
     [Fact]
+    public void ACarriageReturnWithinALineIsShownWithoutBreakingTheLine()
+    {
+        const string expected = "same\rline\na\rb\nz";
+        const string actual = "same\rline\na\rc\nz";
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+
+        // The markers point at the changed character, past the escaped carriage return.
+        message.Replace(Environment.NewLine, "\n").ShouldEndWith(
+            "\n          same\\rline" +
+            "\n             ▼" +
+            "\nExpected: a\\rb" +
+            "\nActual:   a\\rc" +
+            "\n             ▲" +
+            "\n          z");
+    }
+
+    [Fact]
+    public void AnExtraCarriageReturnAtTheEndOfALineIsShown()
+    {
+        var diff = GetDiffLines("a\r\nb", "a\r\r\nb");
+
+        diff.ShouldContain("Expected: a\\r");
+        diff.ShouldContain("Actual:   a\\r\\r");
+    }
+
+    [Fact]
     public void ShorteningDoesNotSplitSurrogatePairs()
     {
         var emoji = string.Concat(Enumerable.Repeat("\U0001F600", 300));
