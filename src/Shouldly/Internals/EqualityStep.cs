@@ -52,17 +52,21 @@ readonly struct EqualityStep
             : null;
 
     /// <summary>
-    /// Whether only one of the two is a string, or only one is a <c>System.Text.Json</c> value. Each is a single
-    /// value, though it can be enumerated, so it is never walked against a collection of another kind: a string isn't
-    /// a <c>char[]</c> or an empty dictionary, and an empty <c>JsonArray</c> and an empty <c>JsonObject</c>, which
-    /// differ, don't both equal an empty list. <c>ShouldBeEquivalentTo</c> agrees.
+    /// Whether only one of the two is a string, only one is a <c>System.Text.Json</c> value, or only one is an
+    /// <c>XmlNode</c>. Each is a single value, though it can be enumerated, so it is never walked against a collection
+    /// of another kind: a string isn't a <c>char[]</c> or an empty dictionary, an empty <c>JsonArray</c> and an empty
+    /// <c>JsonObject</c>, which differ, don't both equal an empty list, and an XML element isn't the list of its child
+    /// nodes. <c>ShouldBeEquivalentTo</c> agrees.
     /// </summary>
     public static bool AreDifferentKindsOfValue(object expected, object actual)
     {
         if (expected is string != actual is string)
             return true;
 
-        return JsonValues.IsJson(CapturedSequence.Original(expected)) != JsonValues.IsJson(CapturedSequence.Original(actual));
+        expected = CapturedSequence.Original(expected);
+        actual = CapturedSequence.Original(actual);
+        return JsonValues.IsJson(expected) != JsonValues.IsJson(actual) ||
+               XmlValues.IsXml(expected) != XmlValues.IsXml(actual);
     }
 
     /// <summary>

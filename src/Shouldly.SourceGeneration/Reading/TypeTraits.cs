@@ -56,7 +56,8 @@ internal static class TypeTraits
             or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64
             or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_IntPtr or SpecialType.System_UIntPtr ||
         BasesOf(type).Any(current => current.MetadataFullName() is "System.Delegate" or "System.Reflection.MemberInfo"
-            or "System.Text.Json.JsonElement" or "System.Text.Json.JsonDocument" or "System.Text.Json.Nodes.JsonNode");
+            or "System.Text.Json.JsonElement" or "System.Text.Json.JsonDocument" or "System.Text.Json.Nodes.JsonNode"
+            or "System.Xml.XmlNode");
 
     public static NodeKind KindOf(ITypeSymbol type, bool definesEquality)
     {
