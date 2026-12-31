@@ -344,6 +344,32 @@ public class LineDiffScenarios
         diff.ShouldContain($"Actual:   a{shown}b");
     }
 
+    [Theory]
+    [InlineData(EscapeStyle.Descriptive, "\t", "<TAB>", "\\t")]
+    [InlineData(EscapeStyle.Descriptive, "\r", "<CR>", "\\r")]
+    [InlineData(EscapeStyle.Descriptive, "\u00A0", "<U+00A0>", "\\u00A0")]
+    [InlineData(EscapeStyle.ControlPictures, "\t", "␉", "\\t")]
+    [InlineData(EscapeStyle.ControlPictures, "\u00A0", "\\u00A0", "<U+00A0>")]
+    public void AnEscapedCharacterAndTheSameTextLookDifferentInEveryStyle(
+        EscapeStyle style, string character, string literal, string shown)
+    {
+        using var _ = EscapeStyleScope.For(style);
+
+        var diff = GetDiffLines($"a{literal}b\nz", $"a{character}b\nz");
+
+        diff.ShouldContain($"Expected: a{literal}b");
+        diff.ShouldContain($"Actual:   a{shown}b");
+    }
+
+    [Fact]
+    public void AMovedLineKeepsItsUsualEscapes()
+    {
+        var diff = GetDiffLines("\ta\n\tb\nz", "\tb\n\ta\nz");
+
+        diff.ShouldContain(line => line.Contains(@"\ta"));
+        diff.ShouldNotContain(line => line.Contains('␉'));
+    }
+
     [Fact]
     public void ControlCharactersInTheDiffFollowTheEscapeStyle()
     {

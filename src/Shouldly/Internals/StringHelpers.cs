@@ -393,9 +393,13 @@ static class StringHelpers
     private static EscapeStyle FallbackEscapeStyle =>
         ShouldlyConfiguration.DiffStyle == DiffStyle.Ascii ? EscapeStyle.Descriptive : EscapeStyle.ControlPictures;
 
-    // Some characters, such as U+00A0, have no control picture and would get the C# escape again.
+    // Shows a character differently from how the current style shows it.
     private static string ToFallbackString(char c)
     {
+        if (c.ToSafeString()[0] != '\\')
+            return c.ToSafeString(EscapeStyle.CStyle);
+
+        // Some characters, such as U+00A0, have no control picture and would get the C# escape again.
         var shown = c.ToSafeString(FallbackEscapeStyle);
         return shown[0] == '\\' ? c.ToSafeString(EscapeStyle.Descriptive) : shown;
     }
@@ -424,11 +428,13 @@ static class StringHelpers
     private static string QuoteAndEscapeControlCharacters(string value) =>
         "\"" + EscapeControlCharacters(value, keepCarriageReturnInLineBreaks: false) + "\"";
 
-    // The message of an exception isn't compared with anything, so a CRLF in it is only a line break.
-    internal static string? EscapeControlCharactersInExceptionMessage(this string? message) =>
-        message == null ? null : EscapeControlCharacters(message, keepCarriageReturnInLineBreaks: true);
+    // The message of an exception is rarely compared with anything, so a CRLF in it is only a line break. When two
+    // different messages would read the same, useFallback shows every control character, that one included, another way.
+    internal static string? EscapeControlCharactersInExceptionMessage(this string? message, bool useFallback = false) =>
+        message == null ? null : EscapeControlCharacters(message, keepCarriageReturnInLineBreaks: !useFallback, useFallback);
 
-    private static string EscapeControlCharacters(string value, bool keepCarriageReturnInLineBreaks)
+    private static string EscapeControlCharacters(
+        string value, bool keepCarriageReturnInLineBreaks, bool useFallback = false)
     {
         var sb = new StringBuilder(value.Length);
         for (var i = 0; i < value.Length; i++)
@@ -438,7 +444,7 @@ static class StringHelpers
                 || (keepCarriageReturnInLineBreaks && c == '\r' && i + 1 < value.Length && value[i + 1] == '\n');
 
             if (char.IsControl(c) && !isLineBreak)
-                sb.Append(c.ToSafeString());
+                sb.Append(useFallback ? ToFallbackString(c) : c.ToSafeString());
             else
                 sb.Append(c);
         }

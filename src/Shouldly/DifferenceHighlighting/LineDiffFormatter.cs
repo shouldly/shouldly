@@ -224,12 +224,14 @@ class LineDiffFormatter
     // Only change the lines that collide, after shortening and before placing markers.
     private void DistinguishEscapedCharacters(string[] expected, string[] actual)
     {
-        if (ShouldlyConfiguration.EscapeStyle != EscapeStyle.CStyle ||
-            (!expected.Any(line => line.Contains('\\')) && !actual.Any(line => line.Contains('\\'))))
-            return;
-
-        var collisions = new HashSet<string>(expected.Select(DisplayLine), _lineComparer);
-        collisions.IntersectWith(actual.Select(DisplayLine));
+        // The same line on both sides is no collision, so a moved line keeps its usual escapes.
+        var collisions = new HashSet<string>(
+            expected.Concat(actual)
+                .Distinct(_lineComparer)
+                .GroupBy(DisplayLine, _lineComparer)
+                .Where(lines => lines.Count() > 1)
+                .Select(lines => lines.Key),
+            _lineComparer);
         if (collisions.Count == 0)
             return;
 
