@@ -60,6 +60,8 @@ internal static class Verify<TAnalyzer>
 
         if (batchFixedCode is not null)
         {
+            // An individual code action can leave a diagnostic that the batch action fixes.
+            test.FixedState.MarkupHandling = MarkupMode.Allow;
             test.BatchFixedCode = batchFixedCode.ReplaceLineEndings("\n");
             test.NumberOfFixAllIterations = 1;
         }

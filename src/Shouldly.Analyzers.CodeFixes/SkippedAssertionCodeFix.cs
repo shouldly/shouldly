@@ -39,7 +39,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
             return;
 
         Register(AssertNotNullTitle, fixes.AssertNotNull);
-        if (fixes.AlwaysAssert is { } alwaysAssert)
+        if (fixes.AlwaysAssert is { } alwaysAssert && !alwaysAssert.IsEquivalentTo(fixes.AssertNotNull))
             Register(AlwaysAssertTitle, alwaysAssert);
 
         void Register(string title, ExpressionSyntax replacement) => context.RegisterCodeFix(
@@ -57,14 +57,7 @@ public sealed class SkippedAssertionCodeFix : CodeFixProvider
         if (accesses.Count == 0)
             return null;
 
-        var assertNotNull = AssertNotNull(accesses, assertion, model, cancellationToken);
-
-        // The two are the same for person?.ShouldNotBeNull().
-        var alwaysAssert = AlwaysAssert(accesses, assertion, model);
-        if (alwaysAssert is not null && alwaysAssert.IsEquivalentTo(assertNotNull))
-            alwaysAssert = null;
-
-        return (accesses[0], assertNotNull, alwaysAssert);
+        return (accesses[0], AssertNotNull(accesses, assertion, model, cancellationToken), AlwaysAssert(accesses, assertion, model));
     }
 
     private static async Task<Document?> FixDocumentAsync(FixAllContext context, Document document, ImmutableArray<Diagnostic> diagnostics)

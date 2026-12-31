@@ -193,4 +193,16 @@ public class SkippedAssertionTests
 
         return Verify.FixAllInOnePass<SkippedAssertionCodeFix>(Snippet.Around(statement), Snippet.Around(expected), codeActionIndex);
     }
+
+    [Fact]
+    public Task FixAllUsesTheAlwaysAssertReplacementWhenItBecomesEquivalent()
+    {
+        const string statement = """{|SHLDLY1001:{|SHLDLY1001:person?.Partner.ShouldNotBeNull|}().Partner?.ShouldNotBeNull|}();""";
+        const string expected = """(person?.Partner).ShouldNotBeNull().Partner.ShouldNotBeNull();""";
+
+        // After the first edit, the remaining assertion only offers the default fix individually.
+        const string iterative = """{|SHLDLY1001:(person?.Partner).ShouldNotBeNull().Partner?.ShouldNotBeNull|}();""";
+        return Verify.FixAllInOnePass<SkippedAssertionCodeFix>(
+            Snippet.Around(statement), Snippet.Around(iterative), codeActionIndex: 1, batchFixedCode: Snippet.Around(expected));
+    }
 }
