@@ -1,6 +1,6 @@
 new[] { a, b, c }
     should contain an element satisfying the condition
-o.GetType().FullName.Equals("")
+o.GetType().FullName!.Equals("")
     but does not
 
 Additional Info:

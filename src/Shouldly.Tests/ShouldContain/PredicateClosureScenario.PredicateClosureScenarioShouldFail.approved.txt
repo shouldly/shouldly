@@ -1,6 +1,6 @@
 arr
     should contain an element satisfying the condition
-(i > capturedOuterVar)
+i > capturedOuterVar
     but does not
 
 Additional Info:

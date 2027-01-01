@@ -121,64 +121,72 @@ public static partial class ShouldBeEnumerableTestExtensions
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldContain<T>(this ReadOnlySpan<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, int expectedCount, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanMatchCount(actual, elementPredicate, expectedCount, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanMatchCount(actual, elementPredicate, expectedCount, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that the <see cref="Span{T}"/> contains the expected number of elements matching the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldContain<T>(this Span<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, int expectedCount, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanMatchCount(actual, elementPredicate, expectedCount, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanMatchCount(actual, elementPredicate, expectedCount, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that the <see cref="ReadOnlySpan{T}"/> contains at least one element matching the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldContain<T>(this ReadOnlySpan<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanContainsMatch(actual, elementPredicate, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanContainsMatch(actual, elementPredicate, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that the <see cref="Span{T}"/> contains at least one element matching the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldContain<T>(this Span<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanContainsMatch(actual, elementPredicate, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanContainsMatch(actual, elementPredicate, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that the <see cref="ReadOnlySpan{T}"/> does not contain any elements matching the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldNotContain<T>(this ReadOnlySpan<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanContainsNoMatch(actual, elementPredicate, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanContainsNoMatch(actual, elementPredicate, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that the <see cref="Span{T}"/> does not contain any elements matching the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldNotContain<T>(this Span<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanContainsNoMatch(actual, elementPredicate, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanContainsNoMatch(actual, elementPredicate, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that all elements in the <see cref="ReadOnlySpan{T}"/> satisfy the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldAllBe<T>(this ReadOnlySpan<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanAllMatch(actual, elementPredicate, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanAllMatch(actual, elementPredicate, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that all elements in the <see cref="Span{T}"/> satisfy the predicate.
     /// </summary>
     [OverloadResolutionPriority(-1)]
     public static void ShouldAllBe<T>(this Span<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null) =>
-        AssertSpanAllMatch(actual, elementPredicate, customMessage, actualExpression);
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null) =>
+        AssertSpanAllMatch(actual, elementPredicate, customMessage, actualExpression, predicateExpression);
 
     /// <summary>
     /// Asserts that the <see cref="ReadOnlySpan{T}"/> is empty.
@@ -456,7 +464,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         actualItems.ShouldBeOfTypes(expected, customMessage, actualExpression);
     }
 
-    private static void AssertSpanMatchCount<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, int expectedCount, string? customMessage, string? actualExpression)
+    private static void AssertSpanMatchCount<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, int expectedCount, string? customMessage, string? actualExpression, string? predicateExpression)
     {
         var condition = elementPredicate.Compile();
         var actualCount = 0;
@@ -467,10 +475,10 @@ public static partial class ShouldBeEnumerableTestExtensions
         }
 
         if (actualCount != expectedCount)
-            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, expectedCount).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, predicateExpression, expectedCount).For(actual.ToArray(), customMessage, actualExpression);
     }
 
-    private static void AssertSpanContainsMatch<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, string? customMessage, string? actualExpression)
+    private static void AssertSpanContainsMatch<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, string? customMessage, string? actualExpression, string? predicateExpression)
     {
         var condition = elementPredicate.Compile();
         foreach (var item in actual)
@@ -479,21 +487,21 @@ public static partial class ShouldBeEnumerableTestExtensions
                 return;
         }
 
-        throw Fail.ShouldContain.WithCondition(elementPredicate.Body).For(actual.ToArray(), customMessage, actualExpression);
+        throw Fail.ShouldContain.WithCondition(elementPredicate.Body, predicateExpression).For(actual.ToArray(), customMessage, actualExpression);
     }
 
-    private static void AssertSpanContainsNoMatch<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, string? customMessage, string? actualExpression)
+    private static void AssertSpanContainsNoMatch<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, string? customMessage, string? actualExpression, string? predicateExpression)
     {
         var condition = elementPredicate.Compile();
         if (ElementsWhere(actual, condition, matches: true) is { } matchingElements)
-            throw Fail.ShouldNotContain.WithConditionMatched(elementPredicate.Body, matchingElements).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldNotContain.WithConditionMatched(elementPredicate.Body, predicateExpression, matchingElements).For(actual.ToArray(), customMessage, actualExpression);
     }
 
-    private static void AssertSpanAllMatch<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, string? customMessage, string? actualExpression)
+    private static void AssertSpanAllMatch<T>(ReadOnlySpan<T> actual, Expression<Func<T, bool>> elementPredicate, string? customMessage, string? actualExpression, string? predicateExpression)
     {
         var condition = elementPredicate.Compile();
         if (ElementsWhere(actual, condition, matches: false) is { } failingElements)
-            throw Fail.ShouldAllBe.With(elementPredicate.Body, failingElements).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldAllBe.With(elementPredicate.Body, predicateExpression, failingElements).For(actual.ToArray(), customMessage, actualExpression);
     }
 
     // The elements whose condition is <paramref name="matches"/>, in order; null when there are none, so a passing

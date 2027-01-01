@@ -60,8 +60,9 @@ public class NumbersInMessagesScenarios
     public void ANumberInAPredicateReadsAsInCSharp()
     {
         var numbers = new[] { 1d };
+        System.Linq.Expressions.Expression<Func<double, bool>> isLarge = x => x > 1.5;
 
-        MessageOf(() => numbers.ShouldContain(x => x > 1.5)).ShouldContain("(x > 1.5)");
+        MessageOf(() => numbers.ShouldContain(isLarge)).ShouldContain("(x > 1.5)");
     }
 
     [Fact]

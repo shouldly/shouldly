@@ -10,19 +10,21 @@ sealed class AllBeFailure([CallerMemberName] string name = "") : Failure(name, n
     /// <summary>
     /// The condition, and the elements that did not satisfy it.
     /// </summary>
-    public FailureMessage With(Expression condition, object? failingElements) =>
-        new(this, sentence => Word(sentence, failingElements, condition));
+    /// <param name="condition">The body of the predicate.</param>
+    /// <param name="source">The predicate's source text, if the assertion captured it.</param>
+    /// <param name="failingElements">The elements that did not satisfy it.</param>
+    public FailureMessage With(Expression condition, string? source, object? failingElements) =>
+        new(this, sentence => Word(sentence, failingElements, PredicateSource.Body(source) ?? ExpressionStringBuilder.ToString(condition)));
 
-    internal static string Word(Sentence sentence, object? expectedValue, Expression filter)
+    internal static string Word(Sentence sentence, object? expectedValue, string condition)
     {
         var subject = sentence.Subject;
-        var expression = ExpressionStringBuilder.ToString(filter);
         if (NullEquivalence.IsNull(sentence.Actual))
         {
             return $"""
                     {subject}
                         should satisfy the condition
-                    {expression}
+                    {condition}
                         but was
                     null
                     """;
@@ -32,7 +34,7 @@ sealed class AllBeFailure([CallerMemberName] string name = "") : Failure(name, n
         return $"""
                 {subject}
                     should satisfy the condition
-                {expression}
+                {condition}
                     but
                 {expected}
                     do not

@@ -49,6 +49,12 @@ public class ShouldlyConventions
     }
 
     [Fact]
+    public void ShouldlyMethodsShouldCapturePredicateSource()
+    {
+        Convention.Is(new ShouldlyMethodsShouldCapturePredicates(), _shouldlyMethodClasses);
+    }
+
+    [Fact]
     public void ExtensionClassesShouldNotBeBrowsable()
     {
         Convention.Is(new ExtensionMethodsShouldNotBeBrowsableConvention(), _shouldlyMethodClasses);

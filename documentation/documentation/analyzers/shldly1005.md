@@ -8,6 +8,8 @@ names.ShouldContain("Bart", "Lisa", "Maggie");
 
 This only looks for `"Bart"`. `ShouldContain` takes one expected value. `"Lisa"` becomes the custom message, and `"Maggie"` lands in `actualExpression`, the parameter that holds the text of the value under test for the failure message.
 
+After a predicate there is one more such parameter, `predicateExpression`, which holds the text of the predicate.
+
 It happens with format arguments too, which Shouldly's custom messages don't take: `total.ShouldBe(10, "wrong total for {0}", name)`.
 
 ## How to fix it
