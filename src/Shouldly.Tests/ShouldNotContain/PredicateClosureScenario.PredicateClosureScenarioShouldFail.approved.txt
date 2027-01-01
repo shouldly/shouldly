@@ -1,6 +1,6 @@
 arr
     should not contain an element satisfying the condition
-(i < capturedOuterVar)
+i < capturedOuterVar
     but
 [1, 2, 3]
     do

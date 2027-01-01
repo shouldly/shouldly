@@ -84,11 +84,12 @@ public static partial class ShouldBeEnumerableTestExtensions
     /// Asserts that the enumerable contains the expected number of elements matching the predicate.
     /// </summary>
     public static void ShouldContain<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, int expectedCount, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null)
     {
         actual = NullEquivalence.Normalize(actual)!;
         if (actual == null)
-            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, expectedCount).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, predicateExpression, expectedCount).For(actual, customMessage, actualExpression);
 
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
@@ -96,7 +97,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         var actualCount = actual.Count(condition);
         if (actualCount != expectedCount)
         {
-            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, expectedCount).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, predicateExpression, expectedCount).For(actual, customMessage, actualExpression);
         }
     }
 
@@ -104,24 +105,26 @@ public static partial class ShouldBeEnumerableTestExtensions
     /// Asserts that the enumerable contains at least one element matching the predicate.
     /// </summary>
     public static void ShouldContain<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null)
     {
         actual = NullEquivalence.Normalize(actual)!;
         if (actual == null)
-            throw Fail.ShouldContain.WithCondition(elementPredicate.Body).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, predicateExpression).For(actual, customMessage, actualExpression);
 
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var condition = elementPredicate.Compile();
         if (!actual.Any(condition))
-            throw Fail.ShouldContain.WithCondition(elementPredicate.Body).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldContain.WithCondition(elementPredicate.Body, predicateExpression).For(actual, customMessage, actualExpression);
     }
 
     /// <summary>
     /// Asserts that the enumerable does not contain any elements matching the predicate.
     /// </summary>
     public static void ShouldNotContain<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null)
     {
         actual = NullEquivalence.Normalize(actual)!;
         if (actual == null)
@@ -132,25 +135,26 @@ public static partial class ShouldBeEnumerableTestExtensions
         var condition = elementPredicate.Compile();
         var matchingElements = actual.Where(condition).ToList();
         if (matchingElements.Count > 0)
-            throw Fail.ShouldNotContain.WithConditionMatched(elementPredicate.Body, matchingElements).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldNotContain.WithConditionMatched(elementPredicate.Body, predicateExpression, matchingElements).For(actual, customMessage, actualExpression);
     }
 
     /// <summary>
     /// Asserts that all elements in the enumerable satisfy the predicate.
     /// </summary>
     public static void ShouldAllBe<T>(this IEnumerable<T> actual, [InstantHandle] Expression<Func<T, bool>> elementPredicate, string? customMessage = null,
-        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(elementPredicate))] string? predicateExpression = null)
     {
         actual = NullEquivalence.Normalize(actual)!;
         if (actual == null)
-            throw Fail.ShouldAllBe.With(elementPredicate.Body, actual).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldAllBe.With(elementPredicate.Body, predicateExpression, actual).For(actual, customMessage, actualExpression);
 
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         var condition = elementPredicate.Compile();
         var actualResults = actual.Where(part => !condition(part));
         if (actualResults.Any())
-            throw Fail.ShouldAllBe.With(elementPredicate.Body, actualResults).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldAllBe.With(elementPredicate.Body, predicateExpression, actualResults).For(actual, customMessage, actualExpression);
     }
 
     /// <summary>

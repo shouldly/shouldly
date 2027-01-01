@@ -108,6 +108,22 @@ public static void ShouldBeValidOrder(
 
 Without the forwarding, a failure inside `ShouldBeValidOrder(order)` would report the expression as `actual` — with it, the message says `order.Total`.
 
+`ShouldContain`, `ShouldNotContain` and `ShouldAllBe` also capture their predicate. If your assertion takes one and passes it on, capture it too, and the message shows the condition as the caller wrote it:
+
+```csharp
+public static void ShouldHaveLine(
+    this Order actual,
+    Expression<Func<OrderLine, bool>> predicate,
+    string? customMessage = null,
+    [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+    [CallerArgumentExpression(nameof(predicate))] string? predicateExpression = null)
+{
+    actual.Lines.ShouldContain(predicate, customMessage, $"{actualExpression}.Lines", predicateExpression);
+}
+```
+
+Without that, the message shows the condition rebuilt from the expression tree, such as `(l.Status == 1)` for `l => l.Status == Status.Shipped`.
+
 ## Predicate-style assertions with `AssertAwesomely`
 
 For assert-a-predicate cases, `ShouldlyCoreExtensions.AssertAwesomely` runs the check and reports an expected and an actual value in one call:

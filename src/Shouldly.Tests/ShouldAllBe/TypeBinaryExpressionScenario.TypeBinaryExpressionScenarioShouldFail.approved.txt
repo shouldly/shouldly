@@ -1,6 +1,6 @@
 objects
     should satisfy the condition
-(x Is String)
+x is string
     but
 [1]
     do not

@@ -9,6 +9,7 @@ public class StrayArgumentTests
     [InlineData("""names.ShouldNotContain("a", known.Name, {|SHLDLY1005:known.Name|});""")]
     [InlineData("""known.Name.ShouldBe("Homer", "expected {0}", {|SHLDLY1005:"Homer"|});""")]
     [InlineData("""Should.NotThrow(() => { }, "message", {|SHLDLY1005:"other"|});""")]
+    [InlineData("""names.ShouldContain(n => n == "a", "message", {|SHLDLY1005:"b"|}, {|SHLDLY1005:"c"|});""")]
     public Task ReportsAnArgumentTheCheckIgnores(string statement) => Verify.Statements(statement);
 
     [Theory]

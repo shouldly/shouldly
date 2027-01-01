@@ -1,5 +1,3 @@
-using ExpressionToString;
-
 namespace Shouldly.Internals.Failures;
 
 /// <summary>
@@ -7,46 +5,31 @@ namespace Shouldly.Internals.Failures;
 /// </summary>
 static class ContainConditionWording
 {
-    internal static string Word(Sentence sentence, object? expectedValue, Expression? condition, int? matchCount)
+    internal static string Word(Sentence sentence, string? condition, int? matchCount)
     {
-        var subject = sentence.Subject == "null" ? sentence.ActualText : sentence.Subject;
-
         var elementPhrase = matchCount.HasValue
             ? matchCount.Value + " element(s)"
             : "an element";
 
-        var should = sentence.Phrase;
-        if (sentence.Negated && condition is { } filter)
-        {
-            return
-                $"""
-                 {subject}
-                     {should} {elementPhrase} satisfying the condition
-                 {ExpressionStringBuilder.ToString(filter)}
-                     but
-                 {expectedValue.ToStringAwesomely()}
-                     do
-                 """;
-        }
-
-        var expected = expectedValue.ToStringAwesomely();
-        if (sentence.Negated)
-        {
-            return
-                $"""
-                 {subject}
-                     {should} {elementPhrase} satisfying the condition
-                 {expected}
-                     but does{""}
-                 """;
-        }
-
         return
             $"""
-             {subject}
-                 {should} {elementPhrase} satisfying the condition
-             {expected}
-                 but does not
+             {SubjectOf(sentence)}
+                 {sentence.Phrase} {elementPhrase} satisfying the condition
+             {condition}
+                 but {(sentence.Negated ? "does" : "does not")}
              """;
     }
+
+    internal static string WordMatched(Sentence sentence, string condition, object? matchingElements) =>
+        $"""
+         {SubjectOf(sentence)}
+             {sentence.Phrase} an element satisfying the condition
+         {condition}
+             but
+         {matchingElements.ToStringAwesomely()}
+             do
+         """;
+
+    private static string? SubjectOf(Sentence sentence) =>
+        sentence.Subject == "null" ? sentence.ActualText : sentence.Subject;
 }

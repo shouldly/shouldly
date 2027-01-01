@@ -18,7 +18,7 @@ millionaires.ShouldAllBe(m => m.Salary > 1000000);
 ```
 millionaires
     should satisfy the condition
-(m.Salary > 1000000)
+m.Salary > 1000000
     but
 [Homer]
     do not

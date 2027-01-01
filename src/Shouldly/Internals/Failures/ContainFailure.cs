@@ -1,3 +1,5 @@
+using ExpressionToString;
+
 namespace Shouldly.Internals.Failures;
 
 /// <summary>
@@ -13,7 +15,7 @@ sealed class ContainFailure(bool negated = false, [CallerMemberName] string name
     {
         MessageShape.Throw or MessageShape.Equivalence => null,
         MessageShape.Tolerance when s.Tolerance is { } tolerance => new(Within(s.Expected, tolerance), s.Actual),
-        _ when s.Expected is Expression condition => new(WithCondition(condition), s.Actual),
+        _ when s.Expected is Expression condition => new(WithCondition(condition, source: null), s.Actual),
         _ => new(With(s.Expected, s.CaseSensitivity), s.Actual)
     };
 
@@ -32,14 +34,20 @@ sealed class ContainFailure(bool negated = false, [CallerMemberName] string name
     /// <summary>
     /// A condition that some element, or <paramref name="matchCount"/> elements, should have satisfied.
     /// </summary>
-    public FailureMessage WithCondition(Expression condition, int? matchCount = null) =>
-        new(this, sentence => ContainConditionWording.Word(sentence, condition, condition: null, matchCount));
+    /// <param name="condition">The body of the predicate.</param>
+    /// <param name="source">The predicate's source text, if the assertion captured it.</param>
+    /// <param name="matchCount">How many elements should have satisfied it, or null for at least one.</param>
+    public FailureMessage WithCondition(Expression condition, string? source, int? matchCount = null) =>
+        new(this, sentence => ContainConditionWording.Word(sentence, PredicateSource.Body(source) ?? condition.ToStringAwesomely(), matchCount));
 
     /// <summary>
     /// A condition no element should have satisfied, and the elements that did.
     /// </summary>
-    public FailureMessage WithConditionMatched(Expression condition, object? matchingElements) =>
-        new(this, sentence => ContainConditionWording.Word(sentence, matchingElements, condition, matchCount: null));
+    /// <param name="condition">The body of the predicate.</param>
+    /// <param name="source">The predicate's source text, if the assertion captured it.</param>
+    /// <param name="matchingElements">The elements that satisfied it.</param>
+    public FailureMessage WithConditionMatched(Expression condition, string? source, object? matchingElements) =>
+        new(this, sentence => ContainConditionWording.WordMatched(sentence, PredicateSource.Body(source) ?? ExpressionStringBuilder.ToString(condition), matchingElements));
 
     internal static string Word(Sentence sentence, object? expectedValue, Case? caseOption)
     {

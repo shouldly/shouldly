@@ -39,7 +39,7 @@ internal static class Rules
     public static readonly DiagnosticDescriptor StrayArgument = Create(
         "SHLDLY1005",
         "The argument is not part of the check",
-        "'{0}' doesn't check {1}. It is used as the name of the value under test in the failure message.",
+        "'{0}' doesn't check {1}. It is used as {2} in the failure message.",
         DiagnosticSeverity.Warning);
 
     public static readonly DiagnosticDescriptor ConditionCannotFail = Create(

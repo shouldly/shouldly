@@ -1,6 +1,6 @@
 collection
     should contain 5 element(s) satisfying the condition
-(x == "c")
+x == "c"
     but does not
 
 Additional Info:
