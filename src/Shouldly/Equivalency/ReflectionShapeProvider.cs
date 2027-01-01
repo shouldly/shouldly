@@ -356,10 +356,11 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         public override EquivalencyMemberShape? FindMember(string name)
         {
-            foreach (var member in _allMembers)
+            // Called for every member of every node. A foreach over the interface would allocate an enumerator each time.
+            for (var i = 0; i < _allMembers.Count; i++)
             {
-                if (string.Equals(member.Name, name, StringComparison.Ordinal))
-                    return member;
+                if (string.Equals(_allMembers[i].Name, name, StringComparison.Ordinal))
+                    return _allMembers[i];
             }
 
             return null;
