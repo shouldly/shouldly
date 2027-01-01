@@ -382,7 +382,8 @@ actual.ShouldBeEquivalentTo(expected, new EquivalencyOptions
 ```
 
 - `MembersToIgnore` is the counterpart to FA's `.Excluding(...)`, matched by member name anywhere in
-  the graph.
+  the graph. To skip a member in one place only, give its path: `.Excluding(c => c.Profile.LastModified)`
+  becomes `MembersToIgnore = { "Profile.LastModified" }`.
 - `IgnoreOrder` makes sequences compare order-insensitively; sets and dictionaries are already
   compared unordered/by key.
 - `UseEquality<T>(...)` is the counterpart to FA's `.Using<T>(...).WhenTypeIs<T>()`,

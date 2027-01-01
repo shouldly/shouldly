@@ -143,10 +143,16 @@ var options = new EquivalencyOptions()
 ```csharp
 actual.ShouldBeEquivalentTo(expected, new EquivalencyOptions
 {
-    IgnoreOrder = true,                    // order-insensitive collection comparison
-    MembersToIgnore = { "Id", "Created" }, // skip these members wherever they appear
+    IgnoreOrder = true, // order-insensitive collection comparison
+    MembersToIgnore =
+    {
+        "Id",                   // skip this member wherever it appears
+        "Profile.LastModified", // skip it in this place only
+    },
 });
 ```
+
+A name with dots in `MembersToIgnore` is a path from the value under test. It goes through collections and dictionaries without naming an item or a key, so `Orders.Id` skips the `Id` of every order in `Orders`. When the value under test is a collection itself, the path starts at its items.
 
 Lists and arrays are compared in order unless `IgnoreOrder` is set. Dictionaries and sets are matched by key and in any order either way.
 

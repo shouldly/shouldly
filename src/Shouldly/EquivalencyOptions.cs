@@ -16,8 +16,13 @@ public class EquivalencyOptions
     public bool IgnoreOrder { get; set; }
 
     /// <summary>
-    /// Names of members to skip wherever they appear in the compared object graphs.
+    /// Members to skip: by name, wherever they appear in the compared object graphs, or by path, in one place only.
     /// </summary>
+    /// <remarks>
+    /// A path is the names of the members that lead there from the value under test, with dots between them:
+    /// <c>"Profile.LastModified"</c>. It goes through collections without naming an item, so <c>"Orders.Id"</c> is the
+    /// <c>Id</c> of every order, and through dictionaries without naming a key.
+    /// </remarks>
     public ICollection<string> MembersToIgnore { get; } = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>
