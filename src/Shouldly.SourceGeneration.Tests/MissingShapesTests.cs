@@ -44,6 +44,8 @@ public class MissingShapesTests
     [InlineData("new Dictionary<string, object> { [\"a\"] = new Opened(), [\"b\"] = (1, new Late()) }", 2)]
     [InlineData("new Closed { Reason = new[] { new Late { By = 1 } }.GroupBy(late => late.By) }", 2)]
     [InlineData("new Closed { Reason = new Names { new Late() } }", 3)]
+    [InlineData("new Table { [1] = new() { Item = new() { Item = new() { Item = new() { Item = new() } } } } }", 2)]
+    [InlineData("new Closed { Reason = new Keywords.@class.@event() }", 2)]
     [InlineData("new Closed { Reason = new First { Second = new() { Other = new Late() } } }", 3)]
     public void AsksForAllThatIsNeededAtOnce(string value, int attributes)
     {
@@ -54,6 +56,9 @@ public class MissingShapesTests
             public class Outer<T> { public class Inner<U> { public T Id { get; set; } public object Item { get; set; } } }
             public class Names : List<object> { public int Total { get; set; } }
             public class First { public Second Second { get; set; } }
+            public class Box<T> { public T Item { get; set; } }
+            public class Table : Dictionary<int, Box<Box<Box<Box<Box<Box<Box<Box<int>>>>>>>>>;
+            namespace Keywords { public class @class { public class @event { public int Id { get; set; } } } }
             public class Second { public First First { get; set; } public object Other { get; set; } }
             public class Tests { public static object Create() => {{value}}; }
             """;
@@ -89,6 +94,25 @@ public class MissingShapesTests
                 public static object Create() => new Hidden { Id = 1 };
             }
             """).ShouldBeNull();
+    }
+
+    [Fact]
+    public void SaysWhereToNameAPrivateGenericType()
+    {
+        const string code = """
+            MARK public class Tests
+            {
+                private class Hidden<T> { public T Id { get; set; } }
+                public static object Create() => new Hidden<int> { Id = 1 };
+            }
+            """;
+        const string attribute = "[GenerateEquivalencyShape(typeof(Tests.Hidden<System.Int32>))]";
+
+        var message = Compare(code.Replace("MARK", "")).ShouldNotBeNull();
+        message.ShouldContain($"Put on the class that the private type is in:{Environment.NewLine}{attribute}");
+        message.ShouldNotContain("[assembly:");
+
+        Compare(code.Replace("MARK", attribute)).ShouldBeNull();
     }
 
     [Fact]

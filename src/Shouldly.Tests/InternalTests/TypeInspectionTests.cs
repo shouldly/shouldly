@@ -97,6 +97,7 @@ public class TypeInspectionTests
             "Shouldly.Tests.InternalTests.TypeInspectionTests.OuterGeneric<System.Int32>.Inner");
         TypeDisplayName.CSharp(typeof(Dictionary<string, long>.KeyCollection)).ShouldBe(
             "System.Collections.Generic.Dictionary<System.String, System.Int64>.KeyCollection");
+        TypeDisplayName.CSharp(typeof(@event)).ShouldBe("Shouldly.Tests.InternalTests.TypeInspectionTests.@event");
     }
 
     [Theory]
@@ -189,6 +190,8 @@ public class TypeInspectionTests
 
         public override int GetHashCode() => A;
     }
+
+    private sealed class @event;
 
     private sealed class PlainClass
     {

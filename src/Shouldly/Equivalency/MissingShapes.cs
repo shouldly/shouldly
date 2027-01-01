@@ -26,8 +26,8 @@ internal sealed class MissingShapes
         var needed = WithoutCovered(_missing.Select(missing => TypeToAskFor(missing.Type)).Distinct().ToList());
         var unnameable = needed.Where(IsUnnameable).ToList();
         var anonymous = needed.Except(unnameable).Where(type => Contains(type, TypeInspection.IsAnonymous)).ToList();
-        var toMark = needed.Except(unnameable).Except(anonymous).Where(type => !type.IsGenericType && Contains(type, IsPrivate)).ToList();
-        var toName = needed.Except(unnameable).Except(anonymous).Except(toMark).ToList();
+        var hidden = needed.Except(unnameable).Except(anonymous).Where(type => Contains(type, IsPrivate)).ToList();
+        var toName = needed.Except(unnameable).Except(anonymous).Except(hidden);
 
         var first = _missing[0];
         var others = needed.Count(type => type != TypeToAskFor(first.Type));
@@ -41,7 +41,11 @@ internal sealed class MissingShapes
             message.Append(" Reference the Shouldly.SourceGeneration package, if the test project doesn't yet.");
 
         AppendList(message, "Add to the test project:", toName.Select(type => $"[assembly: GenerateEquivalencyShape(typeof({TypeDisplayName.CSharp(type)}))]"));
-        AppendList(message, "Put [GenerateEquivalencyShape] on the private:", toMark.Select(TypeDisplayName.Full));
+        AppendList(message, "Put [GenerateEquivalencyShape] on the private:", hidden.Where(type => !type.IsGenericType).Select(TypeDisplayName.Full));
+
+        // An attribute on a generic type can't say which type arguments, and one on the assembly can't name a private type.
+        AppendList(message, "Put on the class that the private type is in:",
+            hidden.Where(type => type.IsGenericType).Select(type => $"[GenerateEquivalencyShape(typeof({TypeDisplayName.CSharp(type)}))]"));
 
         if (anonymous.Count > 0)
         {
@@ -138,7 +142,7 @@ internal sealed class MissingShapes
         var toVisit = new Queue<Type>([root]);
         while (toVisit.Count > 0)
         {
-            foreach (var declared in DeclaredBy(toVisit.Dequeue(), shapes))
+            foreach (var declared in DeclaredBy(toVisit.Dequeue(), shapes, maxNesting))
             {
                 var type = declared.IsByRef ? declared.GetElementType()! : declared;
                 type = Nullable.GetUnderlyingType(type) ?? type;
@@ -150,12 +154,17 @@ internal sealed class MissingShapes
         return reached;
     }
 
-    private static IEnumerable<Type> DeclaredBy(Type type, IEquivalencyShapeProvider shapes)
+    private static IEnumerable<Type> DeclaredBy(Type type, IEquivalencyShapeProvider shapes, int maxNesting)
     {
         if (shapes.GetShape(type) is not { } shape)
             return [];
 
-        var items = new[] { shape.ElementType, shape.KeyType, shape.ValueType }.OfType<Type>();
+        // The generator gets to a dictionary's keys and values through the KeyValuePair they are in, which nests them deeper.
+        Type?[] entry = [shape.KeyType, shape.ValueType];
+        if (entry.OfType<Type>().Any(part => 1 + NestingOf(part) > maxNesting))
+            entry = [];
+
+        var items = entry.Append(shape.ElementType).OfType<Type>();
 
         // No value is of such a type itself, so the generator doesn't read its members.
         return type.IsInterface || type.IsAbstract
