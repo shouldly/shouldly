@@ -1,4 +1,4 @@
-﻿
+using Shouldly.Internals;
 
 // ReSharper disable CheckNamespace
 namespace ExpressionToString;
@@ -87,6 +87,10 @@ class ExpressionStringBuilder : ExpressionVisitor
             {
                 Out("." + node.Member.Name);
             }
+        }
+        else if (node.Expression is null && node.Member.DeclaringType is { } declaringType)
+        {
+            Out(TypeDisplayName.Short(declaringType) + "." + node.Member.Name);
         }
         else
         {
