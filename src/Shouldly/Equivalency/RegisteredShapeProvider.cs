@@ -39,6 +39,8 @@ internal sealed class RegisteredShapeProvider : IEquivalencyShapeProvider
         typeof(BigInteger),
         typeof(CultureInfo),
         typeof(IPAddress),
+        typeof(IPEndPoint),
+        typeof(DnsEndPoint),
 #if NET8_0_OR_GREATER
         typeof(DateOnly),
         typeof(TimeOnly),
@@ -239,8 +241,16 @@ internal sealed class RegisteredTypeShape : EquivalencyTypeShape
     // Saying that a List<T> has no Count would be wrong.
     public override bool KnowsMembers => _allMembers is not null || Kind is EquivalencyNodeKind.Leaf;
 
-    public override EquivalencyMemberShape? FindMember(string name) =>
-        _allMembers?.FirstOrDefault(member => member.Name == name);
+    public override EquivalencyMemberShape? FindMember(string name)
+    {
+        foreach (var member in _allMembers ?? [])
+        {
+            if (member.Name == name)
+                return member;
+        }
+
+        return null;
+    }
 
     public override IEnumerable<KeyValuePair<object?, object?>> GetEntries(object instance)
     {

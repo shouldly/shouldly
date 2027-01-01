@@ -114,7 +114,7 @@ internal sealed class EquivalencyComparison
         var comparison = new EquivalencyComparison(shapes, options);
         try
         {
-            comparison.CompareNodes(actual, expected, default, EquivalencyPath.Root);
+            comparison.CompareNodes(actual, expected, default, EquivalencyPath.Root.StepToItself());
         }
         catch (Exception) when (comparison._missing.Any)
         {
@@ -173,7 +173,7 @@ internal sealed class EquivalencyComparison
     }
 
     [MethodImpl(SmallFrames)]
-    private void CompareNodes(object? actual, object? expected, DeclaredTypes declared, EquivalencyPath path)
+    private void CompareNodes(object? actual, object? expected, in DeclaredTypes declared, in EquivalencyStep step)
     {
         actual = NullEquivalence.Normalize(actual);
         expected = NullEquivalence.Normalize(expected);
@@ -183,7 +183,7 @@ internal sealed class EquivalencyComparison
             // The path is deliberately left un-annotated with a type: with one side null there
             // is no single compared type to report.
             if (!(actual is null && expected is null))
-                AddUnequal(path, expected, actual);
+                AddUnequal(PathTo(step), expected, actual);
 
             return;
         }
@@ -200,7 +200,7 @@ internal sealed class EquivalencyComparison
             {
                 AddDifference(
                     EquivalencyDifferenceKind.ValueMismatch,
-                    AnnotateWithType(path, ProxiedType.Of(expected.GetType()), declared.Expected),
+                    PathTo(step, ProxiedType.Of(expected.GetType()), declared.Expected),
                     expected,
                     actual,
                     _isTrial || ruleType is null ? null : ExplanationWording.ByRule(ruleType));
@@ -214,35 +214,29 @@ internal sealed class EquivalencyComparison
         if (ReferenceEquals(actual, expected) && actual is not ValueType)
             return;
 
-        // The declared type is the union's, which says nothing of what it holds.
-        var actualIsUnion = Unions.TryGetContents(actual, out var actualContents);
-        var expectedIsUnion = Unions.TryGetContents(expected, out var expectedContents);
-        if (actualIsUnion || expectedIsUnion)
-        {
-            // A union that is a class can hold itself.
-            if (!HasSufficientStack())
-                throw new NestedTooDeeplyException(path, expected.GetType());
-
-            CompareNodes(
-                actualIsUnion ? actualContents : actual,
-                expectedIsUnion ? expectedContents : expected,
-                new(actualIsUnion ? null : declared.Actual, expectedIsUnion ? null : declared.Expected, declared.ByAValue),
-                path);
+        if (TryCompareContents(actual, expected, declared, step))
             return;
-        }
 
         // The expected value's own type decides how the node is compared and which members are selected, so a
         // member or element declared as a base type or an interface is compared by all that the value has.
-        if (!TryGetShape(expected, declared.Expected, path, out var shape))
+        if (!TryGetShape(expected, declared.Expected, step, out var shape))
             return;
 
-        var annotatedPath = AnnotateWithType(path, shape.Type, declared.Expected);
+        // Most nodes are leaves, and most leaves are equal, so a leaf has no path made for it until it differs.
+        if (shape.Kind == EquivalencyNodeKind.Leaf)
+        {
+            if (!LeafEquals(actual, expected))
+                AddUnequal(PathTo(step, shape.Type, declared.Expected), expected, actual);
 
-        // Cycle guard for composite reference nodes. Leaves compare by value and cannot
-        // form cycles; value types are copied and cannot participate in reference-identity cycles.
+            return;
+        }
+
+        var path = PathTo(step, shape.Type, declared.Expected);
+
+        // Cycle guard for reference nodes. Value types are copied and cannot participate in reference-identity cycles.
         // Tracking every composite kind here means a cycle that closes through a
         // collection, dictionary or set terminates instead of recursing until StackOverflow.
-        var tracked = shape.Kind != EquivalencyNodeKind.Leaf && actual is not ValueType && expected is not ValueType;
+        var tracked = actual is not ValueType && expected is not ValueType;
         VisitedPair pair = default;
         if (tracked)
         {
@@ -257,7 +251,7 @@ internal sealed class EquivalencyComparison
             _activePairs.Add(pair);
         }
 
-        var isValue = shape.Kind != EquivalencyNodeKind.Leaf && actual is ValueType && expected is ValueType;
+        var isValue = actual is ValueType && expected is ValueType;
         if (isValue)
         {
             pair = new(actual, expected);
@@ -271,30 +265,25 @@ internal sealed class EquivalencyComparison
         {
             // Unwinding to Assert before the failure is put into words gives it the whole stack to do so. It also ends
             // the comparison: going on with the other members would run out of stack again in each, at every level.
-            if (shape.Kind != EquivalencyNodeKind.Leaf && !HasSufficientStack())
-                throw new NestedTooDeeplyException(annotatedPath, TypeToName(shape.Type, declared.Expected));
+            if (!HasSufficientStack())
+                throw new NestedTooDeeplyException(path, TypeToName(shape.Type, declared.Expected));
 
             switch (shape.Kind)
             {
-                case EquivalencyNodeKind.Leaf:
-                    if (!LeafEquals(actual, expected))
-                        AddUnequal(annotatedPath, expected, actual);
-                    break;
-
                 case EquivalencyNodeKind.Dictionary:
                 case EquivalencyNodeKind.Set:
                 case EquivalencyNodeKind.Sequence:
-                    CompareCollections(actual, expected, shape, declared.Actual, annotatedPath);
+                    CompareCollections(actual, expected, shape, declared.Actual, path);
                     if (!_trialFailed)
-                        CompareMembers(actual, expected, shape, declared.Actual, annotatedPath);
+                        CompareMembers(actual, expected, shape, declared.Actual, path, out _);
                     break;
 
                 case EquivalencyNodeKind.Opaque:
-                    AddDifference(EquivalencyDifferenceKind.OpaqueType, annotatedPath, expected, actual, _isTrial ? null : TypeDisplayName.Full(TypeToName(shape.Type, declared.Expected)));
+                    AddDifference(EquivalencyDifferenceKind.OpaqueType, path, expected, actual, _isTrial ? null : TypeDisplayName.Full(TypeToName(shape.Type, declared.Expected)));
                     break;
 
                 default:
-                    CompareComplex(actual, expected, shape, declared.Actual, annotatedPath);
+                    CompareComplex(actual, expected, shape, declared.Actual, path);
                     break;
             }
         }
@@ -310,6 +299,28 @@ internal sealed class EquivalencyComparison
             if (isValue)
                 _activeValues.RemoveAt(_activeValues.Count - 1);
         }
+    }
+
+    /// <summary>Compares what two values hold, when either is a union.</summary>
+    [MethodImpl(SmallFrames)]
+    private bool TryCompareContents(object actual, object expected, in DeclaredTypes declared, in EquivalencyStep step)
+    {
+        var actualIsUnion = Unions.TryGetContents(actual, out var actualContents);
+        var expectedIsUnion = Unions.TryGetContents(expected, out var expectedContents);
+        if (!actualIsUnion && !expectedIsUnion)
+            return false;
+
+        // A union that is a class can hold itself.
+        if (!HasSufficientStack())
+            throw new NestedTooDeeplyException(PathTo(step), expected.GetType());
+
+        // The declared type is the union's, which says nothing of what it holds.
+        CompareNodes(
+            actualIsUnion ? actualContents : actual,
+            expectedIsUnion ? expectedContents : expected,
+            new(actualIsUnion ? null : declared.Actual, expectedIsUnion ? null : declared.Expected, declared.ByAValue),
+            step);
+        return true;
     }
 
     /// <summary>
@@ -434,22 +445,22 @@ internal sealed class EquivalencyComparison
     {
         var before = new Mark(_differences.Count, _equalByOwnEquality.Count);
 
-        // The type's own equality only changes what a failure says, so a trial doesn't ask it.
-        var differingMembers = _isTrial ? null : new List<string>();
-        if (!CompareMembers(actual, expected, shape, actualDeclaredType, path, differingMembers))
+        if (!CompareMembers(actual, expected, shape, actualDeclaredType, path, out var differingMembers))
             AddDifference(EquivalencyDifferenceKind.VacuousComparison, path, expected, actual, _isTrial ? null : TypeDisplayName.Full(shape.Type));
-        else if (differingMembers is { Count: > 0 })
+        else if (differingMembers is not null)
             ConsultOwnEquality(actual, expected, shape, path, before, differingMembers);
     }
 
     /// <summary>
     /// Compares the members of <paramref name="shape"/>: every member of a complex type, or the members a
     /// collection type declares beyond its items. Returns whether any member was compared, rather than left out, and
-    /// adds the name of each member that differed to <paramref name="differingMembers"/> when given.
+    /// gives the name of each member that differed, or null when none did. A trial gives none: the names only change what a
+    /// failure says.
     /// </summary>
     [MethodImpl(SmallFrames)]
-    private bool CompareMembers(object actual, object expected, EquivalencyTypeShape shape, Type? actualDeclaredType, EquivalencyPath path, List<string>? differingMembers = null)
+    private bool CompareMembers(object actual, object expected, EquivalencyTypeShape shape, Type? actualDeclaredType, EquivalencyPath path, out List<string>? differingMembers)
     {
+        differingMembers = null;
         if (shape.Members.Count == 0)
             return false;
 
@@ -459,47 +470,33 @@ internal sealed class EquivalencyComparison
             return true; // There are members to compare, even if they can't be.
 
         var comparedAny = false;
-        foreach (var member in shape.Members)
+        for (var i = 0; i < shape.Members.Count; i++)
         {
+            var member = shape.Members[i];
             if (_options.MembersToIgnore.Contains(member.Name))
                 continue;
 
             comparedAny = true;
 
             var differencesBefore = _differences.Count;
-            var memberPath = Append(path, member.Name);
-            if (!TryFindMember(actual, actualType, actualShape, member.Name, actualDeclaredType, memberPath, out var actualMember))
+            var memberStep = path.StepToMember(member.Name);
+            if (!TryFindMember(actual, actualType, actualShape, member.Name, actualDeclaredType, memberStep, out var actualMember))
                 continue;
 
             if (actualMember is null)
             {
-                AddDifference(EquivalencyDifferenceKind.MissingMember, memberPath, member.Name, actual, _isTrial ? null : TypeDisplayName.Full(actualType));
+                AddDifference(EquivalencyDifferenceKind.MissingMember, PathTo(memberStep), member.Name, actual, _isTrial ? null : TypeDisplayName.Full(actualType));
             }
-            else
+            else if (TryReadMembers(actualMember, actual, member, expected, memberStep, out var actualValue, out var expectedValue))
             {
-                var actualRead = TryReadMember(actualMember, actual, out var actualValue, out var actualException);
-                var expectedRead = TryReadMember(member, expected, out var expectedValue, out var expectedException);
-                if (!actualRead || !expectedRead)
-                {
-                    AddDifference(
-                        EquivalencyDifferenceKind.MemberAccessFailed,
-                        memberPath,
-                        expectedValue,
-                        actualValue,
-                        expectedException: expectedException,
-                        actualException: actualException);
-                }
-                else
-                {
-                    CompareNodes(actualValue, expectedValue, new(actualMember.DeclaredType, member.DeclaredType, byAValue: actual is ValueType && expected is ValueType), memberPath);
-                }
+                CompareNodes(actualValue, expectedValue, new(actualMember.DeclaredType, member.DeclaredType, byAValue: actual is ValueType && expected is ValueType), memberStep);
             }
 
             if (_trialFailed)
                 break;
 
             if (_differences.Count > differencesBefore)
-                differingMembers?.Add(member.Name);
+                (differingMembers ??= []).Add(member.Name);
         }
 
         return comparedAny;
@@ -510,20 +507,20 @@ internal sealed class EquivalencyComparison
     /// stands in for lacks, so the proxy's own shape is asked too. When there is no shape for it, whether it has the
     /// member isn't known, and this returns false, or finds it as <see cref="StandInForMissing"/> says.
     /// </summary>
-    private bool TryFindMember(object actual, Type actualType, EquivalencyTypeShape actualShape, string name, Type? declaredType, EquivalencyPath path, out EquivalencyMemberShape? member)
+    private bool TryFindMember(object actual, Type actualType, EquivalencyTypeShape actualShape, string name, Type? declaredType, in EquivalencyStep step, out EquivalencyMemberShape? member)
     {
-        if (!TryFindMember(actualShape, name, path, out member))
+        if (!TryFindMember(actualShape, name, step, out member))
             return false;
 
         var ownType = actual.GetType();
         return member is not null ||
                ownType == actualType ||
-               TryGetShape(ownType, declaredType, path, out var ownShape) && TryFindMember(ownShape, name, path, out member);
+               TryGetShape(ownType, declaredType, step, out var ownShape) && TryFindMember(ownShape, name, step, out member);
     }
 
-    private bool TryFindMember(EquivalencyTypeShape shape, string name, EquivalencyPath path, out EquivalencyMemberShape? member)
+    private bool TryFindMember(EquivalencyTypeShape shape, string name, in EquivalencyStep step, out EquivalencyMemberShape? member)
     {
-        var known = shape.KnowsMembers ? shape : StandInForMissing(shape.Type, path, $" to read '{name}' from");
+        var known = shape.KnowsMembers ? shape : StandInForMissing(shape.Type, step, $" to read '{name}' from");
         member = known?.FindMember(name);
         return known is not null;
     }
@@ -583,29 +580,17 @@ internal sealed class EquivalencyComparison
         shape.Kind is EquivalencyNodeKind.Dictionary or EquivalencyNodeKind.Set && !shape.KeepsAnOrder;
 
     [MethodImpl(SmallFrames)]
-    private void CompareSequences(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape? actualShape, DeclaredTypes elementType, EquivalencyPath path)
+    private void CompareSequences(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape? actualShape, in DeclaredTypes elementType, EquivalencyPath path)
     {
-        if (!TryGetActualElements(actual, actualShape, out var actualElements))
-        {
-            AddUnequal(path, expected, actual);
+        if (!TryGetItems(actual, expected, shape, actualShape, path, out var actualList, out var expectedList))
             return;
-        }
-
-        var expectedList = shape.GetElements(expected).Cast<object?>().ToList();
-        var actualList = actualElements.Cast<object?>().ToList();
-
-        if (actualList.Count != expectedList.Count)
-        {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path.Append("Count"), expectedList.Count, actualList.Count);
-            return;
-        }
 
         var before = _differences.Count;
         var differingItems = _isTrial ? null : new List<int>();
         for (var i = 0; i < actualList.Count && !_trialFailed; i++)
         {
             var beforeItem = _differences.Count;
-            CompareNodes(actualList[i], expectedList[i], elementType, AppendElement(path, i));
+            CompareNodes(actualList[i], expectedList[i], elementType, path.StepToElement(i));
 
             // An item that isn't a plain value counts even when it is equal, as showing the sequences writes it out.
             if (!EquivalencyDifference.IsPlainOrNull(actualList[i]) || !EquivalencyDifference.IsPlainOrNull(expectedList[i]))
@@ -643,7 +628,7 @@ internal sealed class EquivalencyComparison
         _differences.Add(new(EquivalencyDifferenceKind.ItemsMismatch, path, expected, actual, differingItems: differingItems));
     }
 
-    private void CompareMultidimensionalArrays(object actual, object expected, DeclaredTypes elementType, EquivalencyPath path)
+    private void CompareMultidimensionalArrays(object actual, object expected, in DeclaredTypes elementType, EquivalencyPath path)
     {
         if (expected is not Array expectedArray || actual is not Array actualArray || actualArray.Rank != expectedArray.Rank)
         {
@@ -657,46 +642,25 @@ internal sealed class EquivalencyComparison
             {
                 AddDifference(
                     EquivalencyDifferenceKind.ValueMismatch,
-                    path.Append($"GetLength({dimension})"),
+                    PathTo(path.StepToMember($"GetLength({dimension})")),
                     expectedArray.GetLength(dimension),
                     actualArray.GetLength(dimension));
                 return;
             }
         }
 
-        var indices = new int[expectedArray.Rank];
         var expectedFlat = expectedArray.Cast<object?>().ToList();
         var actualFlat = actualArray.Cast<object?>().ToList();
         for (var i = 0; i < expectedFlat.Count && !_trialFailed; i++)
         {
-            CompareNodes(actualFlat[i], expectedFlat[i], elementType, _tracksPaths ? Append(path, $"Element [{string.Join(",", indices)}]") : path);
-
-            for (var dimension = expectedArray.Rank - 1; dimension >= 0; dimension--)
-            {
-                if (++indices[dimension] < expectedArray.GetLength(dimension))
-                    break;
-
-                indices[dimension] = 0;
-            }
+            CompareNodes(actualFlat[i], expectedFlat[i], elementType, path.StepToElement(expectedArray, i));
         }
     }
 
     private void CompareUnordered(object actual, object expected, EquivalencyTypeShape shape, EquivalencyTypeShape? actualShape, DeclaredTypes elementType, EquivalencyPath path)
     {
-        if (!TryGetActualElements(actual, actualShape, out var actualElements))
-        {
-            AddUnequal(path, expected, actual);
+        if (!TryGetItems(actual, expected, shape, actualShape, path, out var actualList, out var expectedList))
             return;
-        }
-
-        var expectedList = shape.GetElements(expected).Cast<object?>().ToList();
-        var actualList = actualElements.Cast<object?>().ToList();
-
-        if (actualList.Count != expectedList.Count)
-        {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path.Append("Count"), expectedList.Count, actualList.Count);
-            return;
-        }
 
         // Pair expected elements to distinct equivalent actual elements with maximum bipartite
         // matching, so a complete pairing is found whenever one exists. A greedy first-match can
@@ -704,7 +668,7 @@ internal sealed class EquivalencyComparison
         var matchOfExpected = MatchByEquivalence(
             expectedList.Count,
             actualList.Count,
-            (e, a) => IsEquivalent(actualList[a], expectedList[e], elementType, path));
+            (e, a) => IsEquivalent(actualList[a], expectedList[e], elementType, path.StepToItself()));
         if (matchOfExpected is null)
             return;
 
@@ -713,6 +677,34 @@ internal sealed class EquivalencyComparison
             if (matchOfExpected[i] < 0)
                 AddDifference(EquivalencyDifferenceKind.MissingElement, path, expectedList[i], actual);
         }
+    }
+
+    /// <summary>Lists the items of two collections. When they can't be paired up, that is a difference.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryGetItems(
+        object actual,
+        object expected,
+        EquivalencyTypeShape shape,
+        EquivalencyTypeShape? actualShape,
+        EquivalencyPath path,
+        [NotNullWhen(true)] out List<object?>? actualList,
+        [NotNullWhen(true)] out List<object?>? expectedList)
+    {
+        actualList = null;
+        expectedList = null;
+        if (!TryGetActualElements(actual, actualShape, out var actualElements))
+        {
+            AddUnequal(path, expected, actual);
+            return false;
+        }
+
+        expectedList = shape.GetElements(expected).Cast<object?>().ToList();
+        actualList = actualElements.Cast<object?>().ToList();
+        if (actualList.Count == expectedList.Count)
+            return true;
+
+        AddDifference(EquivalencyDifferenceKind.ValueMismatch, PathToCount(path), expectedList.Count, actualList.Count);
+        return false;
     }
 
     private static bool TryGetActualElements(object actual, EquivalencyTypeShape? actualShape, [NotNullWhen(true)] out IEnumerable? elements)
@@ -738,7 +730,7 @@ internal sealed class EquivalencyComparison
 
         if (actualEntries.Count != expectedEntries.Count)
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, path.Append("Count"), expectedEntries.Count, actualEntries.Count);
+            AddDifference(EquivalencyDifferenceKind.ValueMismatch, PathToCount(path), expectedEntries.Count, actualEntries.Count);
             return;
         }
 
@@ -746,10 +738,10 @@ internal sealed class EquivalencyComparison
         var valueTypes = new DeclaredTypes(actualShape.ValueType, shape.ValueType);
         for (var i = 0; i < expectedEntries.Count && !_trialFailed; i++)
         {
-            var entryPath = AppendElement(path, i);
-            CompareNodes(actualEntries[i].Key, expectedEntries[i].Key, keyTypes, Append(entryPath, "Key"));
+            var entryPath = PathTo(path.StepToElement(i));
+            CompareNodes(actualEntries[i].Key, expectedEntries[i].Key, keyTypes, entryPath.StepToMember("Key"));
             if (!_trialFailed)
-                CompareNodes(actualEntries[i].Value, expectedEntries[i].Value, valueTypes, Append(entryPath, "Value"));
+                CompareNodes(actualEntries[i].Value, expectedEntries[i].Value, valueTypes, entryPath.StepToMember("Value"));
         }
     }
 
@@ -772,7 +764,7 @@ internal sealed class EquivalencyComparison
         // then paired by key alone, so a genuine value mismatch is still reported against its key.
         var keyTypes = new DeclaredTypes(actualShape.KeyType, shape.KeyType);
         var valueTypes = new DeclaredTypes(actualShape.ValueType, shape.ValueType);
-        bool? KeysMatch(int e, int a) => IsEquivalent(actualEntries[a].Key, expectedEntries[e].Key, keyTypes, path);
+        bool? KeysMatch(int e, int a) => IsEquivalent(actualEntries[a].Key, expectedEntries[e].Key, keyTypes, path.StepToItself());
 
         // Values that differ rule out a pair even when its keys can't be compared: null & false is false.
         bool? EntriesMatch(int e, int a)
@@ -780,7 +772,7 @@ internal sealed class EquivalencyComparison
             var keysMatch = KeysMatch(e, a);
             return keysMatch == false
                 ? false
-                : keysMatch & IsEquivalent(actualEntries[a].Value, expectedEntries[e].Value, valueTypes, path.AppendKey(expectedEntries[e].Key));
+                : keysMatch & IsEquivalent(actualEntries[a].Value, expectedEntries[e].Value, valueTypes, path.StepToKey(expectedEntries[e].Key));
         }
 
         var matchOfExpected = MatchByEquivalence(
@@ -835,15 +827,15 @@ internal sealed class EquivalencyComparison
 
             matchedActual[matchIndex] = true;
 
-            var keyPath = path.AppendKey(expectedEntries[i].Key);
+            var keyStep = path.StepToKey(expectedEntries[i].Key);
             var (actualValue, expectedValue) = (actualEntries[matchIndex].Value, expectedEntries[i].Value);
 
             // The values under a key are shown together. Compared as any two arrays are, one value too many would be
             // reported as a difference of counts, without the values.
-            if (actual is NameValueCollection && expected is NameValueCollection && IsEquivalent(actualValue, expectedValue, valueTypes, keyPath) == false)
-                AddDifference(EquivalencyDifferenceKind.ValueMismatch, keyPath, expectedValue, actualValue);
+            if (actual is NameValueCollection && expected is NameValueCollection && IsEquivalent(actualValue, expectedValue, valueTypes, keyStep) == false)
+                AddDifference(EquivalencyDifferenceKind.ValueMismatch, PathTo(keyStep), expectedValue, actualValue);
             else
-                CompareNodes(actualValue, expectedValue, valueTypes, keyPath);
+                CompareNodes(actualValue, expectedValue, valueTypes, keyStep);
         }
 
         var unexpectedKeys = new List<object?>();
@@ -861,20 +853,20 @@ internal sealed class EquivalencyComparison
     /// Whether two items could be a pair, for order-insensitive matching. Null when no difference was found but a
     /// shape was missing, so there may be one.
     /// </summary>
-    private bool? IsEquivalent(object? actual, object? expected, DeclaredTypes declared, EquivalencyPath path)
+    private bool? IsEquivalent(object? actual, object? expected, in DeclaredTypes declared, in EquivalencyStep step)
     {
         // A trial that runs out of stack ends the comparison, and the failure says where, so the two are compared again to
         // find that out. That isn't done in the catch block, which can run with the stack it caught the exception from.
         EquivalencyComparison? trial = null;
         try
         {
-            trial = Try(actual, expected, declared, path, _isTrial && _tracksPaths);
+            trial = Try(actual, expected, declared, step, _isTrial && _tracksPaths);
         }
         catch (NestedTooDeeplyException) when (!_isTrial)
         {
         }
 
-        trial ??= Try(actual, expected, declared, path, tracksPaths: true);
+        trial ??= Try(actual, expected, declared, step, tracksPaths: true);
         if (trial._trialFailed)
             return false;
 
@@ -887,20 +879,20 @@ internal sealed class EquivalencyComparison
 
             // The assertion may have to throw this, so it compares the two again, to say where the shape was missing.
             if (!_isTrial)
-                _missingShapeOfTrial = Try(actual, expected, declared, path, tracksPaths: true)._missingShape ?? _missingShapeOfTrial;
+                _missingShapeOfTrial = Try(actual, expected, declared, step, tracksPaths: true)._missingShape ?? _missingShapeOfTrial;
         }
 
         return null;
     }
 
-    private EquivalencyComparison Try(object? actual, object? expected, DeclaredTypes declared, EquivalencyPath path, bool tracksPaths)
+    private EquivalencyComparison Try(object? actual, object? expected, in DeclaredTypes declared, in EquivalencyStep step, bool tracksPaths)
     {
         // Share the live ancestors. Entries are pushed and popped in CompareNodes, so they are restored
         // when this returns and sibling trials never observe each other's entries. The sub-comparison
         // still gets a fresh _visitedPairs, keeping each trial's shared-subgraph dedup independent - a
         // pair fully compared in one trial must be re-derived in another rather than assumed equal.
         var trial = new EquivalencyComparison(this, tracksPaths);
-        trial.CompareNodes(actual, expected, declared, tracksPaths ? path : EquivalencyPath.Root);
+        trial.CompareNodes(actual, expected, declared, tracksPaths ? step : EquivalencyPath.Root.StepToItself());
         return trial;
     }
 
@@ -1079,6 +1071,32 @@ internal sealed class EquivalencyComparison
     /// <summary>How much had been recorded before a node's members were compared.</summary>
     private readonly record struct Mark(int Differences, int Notes);
 
+    /// <summary>Reads a member of both values. When either can't be read, that is a difference.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryReadMembers(
+        EquivalencyMemberShape actualMember,
+        object actual,
+        EquivalencyMemberShape expectedMember,
+        object expected,
+        in EquivalencyStep step,
+        out object? actualValue,
+        out object? expectedValue)
+    {
+        var actualRead = TryReadMember(actualMember, actual, out actualValue, out var actualException);
+        var expectedRead = TryReadMember(expectedMember, expected, out expectedValue, out var expectedException);
+        if (actualRead && expectedRead)
+            return true;
+
+        AddDifference(
+            EquivalencyDifferenceKind.MemberAccessFailed,
+            PathTo(step),
+            expectedValue,
+            actualValue,
+            expectedException: expectedException,
+            actualException: actualException);
+        return false;
+    }
+
     private static bool TryReadMember(EquivalencyMemberShape member, object instance, out object? value, out Exception? exception)
     {
         try
@@ -1165,16 +1183,20 @@ internal sealed class EquivalencyComparison
     /// closed set of types can't always give one, and then the assertion throws: comparing by the shape of the declared
     /// type instead would compare fewer members than the value has, and pass when they differ.
     /// </summary>
-    private bool TryGetShape(object value, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape) =>
-        TryGetShape(ProxiedType.Of(value.GetType()), declaredType, path, out shape);
+    private bool TryGetShape(object value, Type? declaredType, in EquivalencyStep step, [NotNullWhen(true)] out EquivalencyTypeShape? shape) =>
+        TryGetShape(ProxiedType.Of(value.GetType()), declaredType, step, out shape);
 
-    private bool TryGetShape(Type type, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryGetShape(object value, Type? declaredType, EquivalencyPath path, [NotNullWhen(true)] out EquivalencyTypeShape? shape) =>
+        TryGetShape(value, declaredType, path.StepToItself(), out shape);
+
+    private bool TryGetShape(Type type, Type? declaredType, in EquivalencyStep step, [NotNullWhen(true)] out EquivalencyTypeShape? shape)
     {
         shape = _shapes.GetShape(type, declaredType);
         if (shape is not null)
             return true;
 
-        shape = StandInForMissing(type, path);
+        shape = StandInForMissing(type, step);
         return shape is not null;
     }
 
@@ -1182,24 +1204,28 @@ internal sealed class EquivalencyComparison
     /// Records that a type has no shape, and gives one to go on with where that can be found, as the assertion will throw
     /// whatever the outcome. In a trial it may not, until another shape is known to be missing.
     /// </summary>
-    private EquivalencyTypeShape? StandInForMissing(Type type, EquivalencyPath path, string? purpose = null)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private EquivalencyTypeShape? StandInForMissing(Type type, in EquivalencyStep step, string? purpose = null)
     {
         EquivalencyTypeShape? standIn = null;
         if (!_isTrial || _missing.Any)
         {
             if (!_missing.Contains(type))
-                _missing.Add(Missing());
+                _missing.Add(new(type, purpose ?? PlaceOf(step)));
 
             standIn = EquivalencyShapes.ToFindMissing?.GetShape(type);
         }
 
         if (_isTrial && standIn is null)
-            _missingShape ??= Missing();
+            _missingShape ??= new(type, purpose ?? PlaceOf(step));
 
         return standIn;
+    }
 
-        MissingShape Missing() =>
-            new(type, purpose ?? (path.Length == 0 ? "" : $" (at {string.Join(" > ", path.ToSegments(SafeToWrite)).Trim()})"));
+    private string PlaceOf(in EquivalencyStep step)
+    {
+        var segments = PathTo(step).ToSegments(SafeToWrite);
+        return segments.Count == 0 ? "" : $" (at {string.Join(" > ", segments).Trim()})";
     }
 
     private void AddDifference(
@@ -1232,6 +1258,7 @@ internal sealed class EquivalencyComparison
     /// </summary>
     private static Type TypeToName(Type comparedType, Type? declaredType) =>
         declaredType is not null &&
+        declaredType != comparedType &&
         declaredType != typeof(object) &&
         !comparedType.IsVisible &&
         comparedType.Namespace is { } @namespace &&
@@ -1239,14 +1266,18 @@ internal sealed class EquivalencyComparison
             ? declaredType
             : comparedType;
 
-    private EquivalencyPath AnnotateWithType(EquivalencyPath path, Type comparedType, Type? declaredType) =>
-        _tracksPaths ? path.AnnotateWith(TypeToName(comparedType, declaredType)) : path;
+    // These aren't inlined, as a step takes room in the frame of a method that recurses (see SmallFrames).
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private EquivalencyPath PathToCount(EquivalencyPath path) =>
+        PathTo(path.StepToMember("Count"));
 
-    private EquivalencyPath Append(EquivalencyPath path, string segment) =>
-        _tracksPaths ? path.Append(segment) : path;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private EquivalencyPath PathTo(in EquivalencyStep step) =>
+        !_tracksPaths ? EquivalencyPath.Root : step.Kind == EquivalencyStepKind.None ? step.From! : new(step, null);
 
-    private EquivalencyPath AppendElement(EquivalencyPath path, int index) =>
-        _tracksPaths ? path.Append($"Element [{index}]") : path;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private EquivalencyPath PathTo(in EquivalencyStep step, Type comparedType, Type? declaredType) =>
+        _tracksPaths ? new(step, TypeToName(comparedType, declaredType)) : EquivalencyPath.Root;
 
     /// <summary>
     /// The types the members or collections holding the two values declare them as, when known. They don't decide
