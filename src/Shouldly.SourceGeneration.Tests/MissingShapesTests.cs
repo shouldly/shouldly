@@ -195,16 +195,22 @@ public class MissingShapesTests
 
     // Going on after the first missing shape must read each value once, as a sequence may only be readable once.
     [Fact]
-    public void ReadsEachMemberOnce() =>
-        Compare("""
+    public void ReadsEachMemberOnce()
+    {
+        var message = Compare("""
             public class Order
             {
                 private int _reads;
-                public object Line => ++_reads == 1 ? new Line() : throw new InvalidOperationException("read again");
+                public object Line => ++_reads == 1 ? new Line() : new ReadAgain();
             }
             public class Line { public int Id { get; set; } }
+            public class ReadAgain { public int Id { get; set; } }
             public class Tests { public static object Create() => new Order(); }
-            """).ShouldNotBeNull().ShouldContain("typeof(Line)");
+            """).ShouldNotBeNull();
+
+        message.ShouldContain("typeof(Line)");
+        message.ShouldNotContain("ReadAgain");
+    }
 
     private static List<string> AttributesIn(string? message) =>
         [.. Regex.Matches(message.ShouldNotBeNull(), @"^\[assembly: .*\]", RegexOptions.Multiline).Select(match => match.Value)];
