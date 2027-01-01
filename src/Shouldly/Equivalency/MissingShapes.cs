@@ -163,7 +163,7 @@ internal sealed class MissingShapes
 
         // No value is of such a type itself, so the generator doesn't read its members.
         return type.IsInterface || type.IsAbstract
-            ? items.Concat(type.GetGenericArguments())
+            ? items.Concat(type.GetGenericArguments().Skip(type.DeclaringType?.GetGenericArguments().Length ?? 0))
             : items.Concat(shape.Members.Select(member => member.DeclaredType));
     }
 

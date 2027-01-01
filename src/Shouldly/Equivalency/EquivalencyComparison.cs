@@ -961,8 +961,20 @@ internal sealed class EquivalencyComparison
             if (!compared.TryGetValue((e, a), out var result))
             {
                 List<MissingShape> missing = _missing.OfPair = [];
-                result = (equivalent(e, a) == true, missing);
-                _missing.OfPair = null;
+                try
+                {
+                    result = (equivalent(e, a) == true, missing);
+                }
+                catch (Exception exception) when (missing.Count > 0 && !(_isTrial && exception is NestedTooDeeplyException))
+                {
+                    // It had only gone on to find other missing shapes.
+                    result = (false, missing);
+                }
+                finally
+                {
+                    _missing.OfPair = null;
+                }
+
                 compared[(e, a)] = result;
             }
 

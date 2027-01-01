@@ -146,6 +146,24 @@ public class MissingShapesTests
         Compare(code, asked).ShouldBeNull();
     }
 
+    // The generator reads the type arguments of a nested interface, and not those of the type it is in.
+    [Fact]
+    public void DoesNotTakeATypeToBeCoveredByTheTypeThatANestedInterfaceIsIn()
+    {
+        const string code = """
+            public class Order { public Outer<Late>.INested<Own> Nested { get; set; } public object Late { get; set; } public object Own { get; set; } }
+            public class Outer<T> { public interface INested<U>; }
+            public class Late { public int Id { get; set; } }
+            public class Own { public int Id { get; set; } }
+            public class Tests { public static object Create() => new Order { Late = new Late(), Own = new Own() }; }
+            """;
+
+        var asked = AttributesIn(Compare(code));
+        asked.Count.ShouldBe(2);
+        asked.ShouldContain("[assembly: GenerateEquivalencyShape(typeof(Late))]");
+        Compare(code, asked).ShouldBeNull();
+    }
+
     // Each of the two is its own partner, which needs no shape to know, though they are tried with each other first.
     [Theory]
     [InlineData("first, second", "second, first", 1)]
@@ -192,6 +210,15 @@ public class MissingShapesTests
             public class Order { public IEnumerable<int> Lines { get { yield return 1; throw new InvalidOperationException("no more"); } } }
             public class Tests { public static object Create() => new Order(); }
             """).ShouldNotBeNull().ShouldContain("typeof(Order)");
+
+    [Theory]
+    [InlineData("new Order()")]
+    [InlineData("new object[] { new Order() }")]
+    public void IsNotHiddenByWhatGoesWrongLaterInAMatchInAnyOrder(string item) =>
+        Compare($$"""
+            public class Order { public IEnumerable<int> Lines { get { yield return 1; throw new InvalidOperationException("no more"); } } }
+            public class Tests { public static object Create() => new object[] { {{item}} }; }
+            """, options: new EquivalencyOptions { IgnoreOrder = true }).ShouldNotBeNull().ShouldContain("typeof(Order)");
 
     // Going on after the first missing shape must read each value once, as a sequence may only be readable once.
     [Fact]
