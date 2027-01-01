@@ -65,7 +65,9 @@ Fails("ShouldSatisfyAllConditions, given the value, with a message", "context", 
 PrivateTypes.Test(Passes, Fails);
 
 var unknown = Unknown.Create();
-Throws<NotSupportedException>("a type no call mentions", "[GenerateEquivalencyShape]", () => unknown.ShouldBeEquivalentTo(Unknown.Create()));
+Throws<NotSupportedException>("a type no call mentions", "[assembly: GenerateEquivalencyShape(typeof(Unknown))]", () => unknown.ShouldBeEquivalentTo(Unknown.Create()));
+Throws<NotSupportedException>("two types no call mentions", "typeof(AlsoUnknown)", () => new[] { unknown, AlsoUnknown.Create() }.ShouldBeEquivalentTo(new[] { Unknown.Create(), AlsoUnknown.Create() }));
+Throws<NotSupportedException>("types that can't be listed once trimmed", "can't be listed in a trimmed app", () => unknown.ShouldBeEquivalentTo(Unknown.Create()));
 
 Console.WriteLine(failures == 0 ? "Every check passed." : $"{failures} failed.");
 return failures;
@@ -211,6 +213,13 @@ internal class Unknown
     public int Id { get; set; }
 
     public static object Create() => new Unknown { Id = 1 };
+}
+
+internal class AlsoUnknown
+{
+    public int Id { get; set; }
+
+    public static object Create() => new AlsoUnknown { Id = 1 };
 }
 
 /// <summary>What generated code can't name, and looks up instead. Trimming has to have kept it.</summary>

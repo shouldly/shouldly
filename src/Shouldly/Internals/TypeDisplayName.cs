@@ -32,6 +32,61 @@ internal static class TypeDisplayName
         return string.Join(".", parts);
     }
 
+    /// <summary>
+    /// A type as C# code outside any namespace names it, e.g. <c>Outer&lt;System.Int32&gt;.Inner[]</c>.
+    /// </summary>
+    public static string CSharp(Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } underlying)
+            return CSharp(underlying) + "?";
+
+        // C# writes the ranks of an array of arrays from the outside in.
+        var ranks = "";
+        for (; type.IsArray; type = type.GetElementType()!)
+            ranks += $"[{new string(',', type.GetArrayRank() - 1)}]";
+        if (ranks.Length > 0)
+            return CSharp(type) + ranks;
+
+        // A nested type's arguments start with those of the types it is in.
+        var arguments = type.GetGenericArguments();
+        var name = "";
+        for (var current = type; current is not null; current = current.DeclaringType)
+        {
+            var inherited = current.DeclaringType?.GetGenericArguments().Length ?? 0;
+            var own = arguments.Take(current.GetGenericArguments().Length).Skip(inherited).Select(CSharp).ToList();
+            var segment = Identifier(WithoutFile(WithoutArity(current.Name))) + (own.Count > 0 ? $"<{string.Join(", ", own)}>" : "");
+            name = name.Length > 0 ? $"{segment}.{name}" : segment;
+        }
+
+        return string.IsNullOrEmpty(type.Namespace) ? name : $"{string.Join(".", type.Namespace!.Split('.').Select(Identifier))}.{name}";
+    }
+
+    public static bool IsFileLocal(Type type) =>
+        WithoutFile(type.Name) != type.Name;
+
+    // The compiler names a type that is local to its file <File>F, a hash of 64 digits, two underscores and the type's name.
+    private static string WithoutFile(string name)
+    {
+        var hash = name.IndexOf(">F", StringComparison.Ordinal) + 2;
+        return name.StartsWith("<", StringComparison.Ordinal) && hash >= 2 && name.IndexOf("__", hash, StringComparison.Ordinal) == hash + 64
+            ? name[(hash + 66)..]
+            : name;
+    }
+
+    private static string Identifier(string name) =>
+        Keywords.Contains(name) ? "@" + name : name;
+
+    private static readonly HashSet<string> Keywords =
+    [
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
+        "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
+        "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+        "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
+        "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+        "using", "virtual", "void", "volatile", "while"
+    ];
+
     private static string FormatOpenSegment(string name)
     {
         var tick = name.IndexOf('`');

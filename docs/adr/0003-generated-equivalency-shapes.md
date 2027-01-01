@@ -44,6 +44,8 @@ A generated provider can't know every type. It throws for one it doesn't know, a
 
 A proxy made at run time, such as EF Core's for lazy loading, can't have a generated shape, and with either provider is compared as the class it derives from. That can compare less than the value has, which `ProxiedType` limits: the class must be a compiled one that isn't abstract, so that types made at run time to hold data are still compared as what they are.
 
+The error names every type the comparison got to that needs an attribute, not only the first, as each would otherwise take another run to find. So once a shape is missing, and the app isn't trimmed, the comparison goes on by reflection. That only finds the other types: the assertion throws whatever the outcome. A type that another of the attributes covers is left out.
+
 With reflection on, a type without a generated shape falls back to it. The package turns reflection off for a project with `PublishAot` or `PublishTrimmed`, in ordinary runs too, so that a missing shape is found before publishing.
 
 ## A package of its own
