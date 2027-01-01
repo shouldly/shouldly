@@ -53,4 +53,21 @@ public class EnumerableMessageTruncationScenarios
             message.ShouldContain("[[1, 2], [3, ...], ...]");
         }
     }
+
+    [Fact]
+    public void NestedCollectionsReportFirstDifferenceIndexWhenBudgetRunsOutBeforeIndexTen()
+    {
+        var actual = Enumerable.Range(0, 5)
+            .Select(r => Enumerable.Range(0, 500).Select(c => r * 500 + c).ToList())
+            .ToList();
+        var expected = Enumerable.Range(0, 5)
+            .Select(r => Enumerable.Range(0, 500).Select(c => r * 500 + c).ToList())
+            .ToList();
+        expected[4][0] = -1;
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+
+        message.ShouldContain("first difference at index 4");
+        message.Length.ShouldBeLessThan(20_000);
+    }
 }

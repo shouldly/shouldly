@@ -94,7 +94,7 @@ static class JsonValues
         {
             return library.DescribeDifferences(library.Unwrap(expected), library.Unwrap(actual));
         }
-        catch (ObjectDisposedException)
+        catch (Exception ex) when (ex is ObjectDisposedException or NotSupportedException)
         {
             return null;
         }
@@ -198,10 +198,8 @@ static class JsonValues
                         case "Number":
                             if (!SameJson(expVal!, actVal!))
                             {
-                                if (path == "$")
-                                    return null;
-
-                                if (!AddLine(lines, $"{path} should be {FormatValue(expVal)} but was {FormatValue(actVal)}", ref truncated))
+                                if (FormatScalarMismatch(path, expVal!, actVal!) is { } line &&
+                                    !AddLine(lines, line, ref truncated))
                                     work.Clear();
                             }
                             break;
@@ -362,6 +360,34 @@ static class JsonValues
 
         private string FormatValue(object? value) =>
             value is null ? "null" : StringHelpers.ShortenText(TextOf(value) ?? "null");
+
+        private string? FormatScalarMismatch(string path, object expected, object actual)
+        {
+            var expText = TextOf(expected) ?? "null";
+            var actText = TextOf(actual) ?? "null";
+            var limit = ShouldlyConfiguration.MaxStringLengthInMessages;
+
+            if (expText.Length <= limit && actText.Length <= limit)
+                return path == "$" ? null : $"{path} should be {expText} but was {actText}";
+
+            var diffIndex = 0;
+            var minLen = Math.Min(expText.Length, actText.Length);
+            while (diffIndex < minLen && expText[diffIndex] == actText[diffIndex])
+                diffIndex++;
+
+            return $"{path} differs at character {diffIndex}: expected {ExcerptAround(expText, diffIndex)} but was {ExcerptAround(actText, diffIndex)}";
+        }
+
+        private static string ExcerptAround(string text, int index)
+        {
+            const int contextBefore = 20;
+            const int contextAfter = 40;
+            var start = Math.Max(0, index - contextBefore);
+            var end = Math.Min(text.Length, index + contextAfter);
+            var prefix = start > 0 ? "..." : "";
+            var suffix = end < text.Length ? "..." : "";
+            return prefix + text.Substring(start, end - start) + suffix;
+        }
 
         private static string AppendProperty(string path, string name) =>
             IsSimpleIdentifier(name)

@@ -422,4 +422,27 @@ public class JsonScenarios
         manyDiffsMsg.ShouldNotContain("$[10]");
         manyDiffsMsg.ShouldContain("...");
     }
+
+    [Fact]
+    public void LongRootAndNestedJsonScalarsReportOffsetAndExcerpt()
+    {
+        var shared = new string('a', 1500);
+        var rootActual = Node($"\"{shared}XXXX\"");
+        var rootExpected = Node($"\"{shared}YYYY\"");
+
+        var rootMsg = Should.Throw<ShouldAssertException>(() => rootActual.ShouldBe(rootExpected)).Message;
+        rootMsg.ShouldContain("$ differs at character 1501:");
+        rootMsg.ShouldContain("YYYY");
+        rootMsg.ShouldContain("XXXX");
+        rootMsg.Length.ShouldBeLessThan(5000);
+
+        var nestedActual = Node($"{{\"text\":\"{shared}XXXX\"}}");
+        var nestedExpected = Node($"{{\"text\":\"{shared}YYYY\"}}");
+
+        var nestedMsg = Should.Throw<ShouldAssertException>(() => nestedActual.ShouldBe(nestedExpected)).Message;
+        nestedMsg.ShouldContain("$.text differs at character 1501:");
+        nestedMsg.ShouldContain("YYYY");
+        nestedMsg.ShouldContain("XXXX");
+        nestedMsg.Length.ShouldBeLessThan(5000);
+    }
 }

@@ -143,7 +143,8 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
                         """;
         }
 
-        if (DifferenceHighlighter.Between(differences) is { } highlighted)
+        var highlighted = DifferenceHighlighter.Between(differences);
+        if (highlighted is not null)
         {
             closing += $"""
 
@@ -152,11 +153,18 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
                         """;
         }
 
-        if (equality is not null && ExplanationWording.Explain(differences) is { } reason)
+        if (equality is not null && ExplanationWording.Explain(differences, differenceHighlighted: highlighted is not null) is { } reason)
         {
             closing += $"""
 
                             {reason}
+                        """;
+        }
+        else if (equality is null && highlighted is null && DifferenceHighlighter.Find(differences) is { FirstIndex: { } firstIndex })
+        {
+            closing += $"""
+
+                            first difference at index {firstIndex}
                         """;
         }
 

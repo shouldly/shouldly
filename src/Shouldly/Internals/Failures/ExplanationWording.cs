@@ -26,11 +26,17 @@ static class ExplanationWording
     /// <summary>
     /// The line that explains a failed comparison, or null when the message already shows why it failed.
     /// </summary>
-    public static string? Explain(Differences differences)
+    /// <param name="differences">What tells the two values apart.</param>
+    /// <param name="differenceHighlighted">
+    /// Whether the failure message already highlighted a differing item in its <c>difference</c> section.
+    /// When false for a sequence whose first difference was past the shared item budget, the index is
+    /// still reported even if it is smaller than <see cref="FirstIndexWorthStating"/>.
+    /// </param>
+    public static string? Explain(Differences differences, bool differenceHighlighted = true)
     {
         try
         {
-            return ExplainTopLevel(differences);
+            return ExplainTopLevel(differences, differenceHighlighted);
         }
         catch (Exception)
         {
@@ -63,7 +69,7 @@ static class ExplanationWording
         }
     }
 
-    private static string? ExplainTopLevel(Differences differences)
+    private static string? ExplainTopLevel(Differences differences, bool differenceHighlighted)
     {
         var (actual, expected) = (differences.Actual, differences.Expected);
         if (NullEquivalence.IsNull(actual) || NullEquivalence.IsNull(expected))
@@ -96,7 +102,7 @@ static class ExplanationWording
                     : null;
 
             case EqualityStepKind.Sequence:
-                return differences.InOrder is { } inOrder ? InSequences(inOrder, differences.Equality) : null;
+                return differences.InOrder is { } inOrder ? InSequences(inOrder, differences.Equality, differenceHighlighted) : null;
 
             case EqualityStepKind.ArrayShapeMismatch:
                 return (actual is Array && expected is Array || ReadTheSame(actual, expected)) &&
@@ -111,7 +117,7 @@ static class ExplanationWording
         }
     }
 
-    private static string? InSequences(SequenceDifference found, Equality comparison)
+    private static string? InSequences(SequenceDifference found, Equality comparison, bool differenceHighlighted)
     {
         if (found.FirstIndex is not { } index)
         {
@@ -129,7 +135,7 @@ static class ExplanationWording
             return finding is null ? where : $"{where}: {finding.Render()}";
         }
 
-        return index >= FirstIndexWorthStating ? where : null;
+        return !differenceHighlighted || index >= FirstIndexWorthStating ? where : null;
     }
 
     /// <summary>
