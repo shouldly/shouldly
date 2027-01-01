@@ -82,7 +82,7 @@ sealed class Differences
         if (actual.Count != expected.Count)
             return false;
 
-        var (onlyInActual, onlyInExpected) = UnorderedCollection.Unpaired(actual, expected, ItemsEqual);
+        var (onlyInActual, onlyInExpected) = UnorderedCollection.Unpaired(actual, expected, WholeItemsEqual);
         return onlyInActual.Count == 0 && onlyInExpected.Count == 0;
     }
 
@@ -171,8 +171,15 @@ sealed class Differences
     // the top level is. A caller-supplied comparer is left to decide for itself. A default ImmutableArray<T> can't be
     // read, so the comparison treats it as null (#1406). Dictionaries and sets aren't compared in order, so a part of
     // each can't stand for the whole.
-    private bool ItemsEqual(object? actual, object? expected)
+    private bool ItemsEqual(object? actual, object? expected) => ItemsEqual(actual, expected, out _);
+
+    // Two nested sequences that are the same as far as a message shows aren't known to be equal.
+    private bool WholeItemsEqual(object? actual, object? expected) =>
+        ItemsEqual(actual, expected, out var cutShort) && !cutShort;
+
+    private bool ItemsEqual(object? actual, object? expected, out bool cutShort)
     {
+        cutShort = false;
         if (!Equality.ComparesElementsItself
             && actual is not null
             && expected is not null
@@ -185,7 +192,8 @@ sealed class Differences
         {
             var actualRead = EqualityStep.ItemsOf(actual, expected)!.ReadForMessage(out var actualTruncated);
             var expectedRead = EqualityStep.ItemsOf(expected, actual)!.ReadForMessage(out var expectedTruncated);
-            if (actualTruncated || expectedTruncated)
+            cutShort = actualTruncated || expectedTruncated;
+            if (cutShort)
                 return Equality<List<object?>>.Default.Equal(actualRead, expectedRead);
         }
 

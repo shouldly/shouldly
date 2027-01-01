@@ -277,8 +277,22 @@ public class ExplanationWordingTests
     {
         using (MaxEnumerableItemsScope.Of(2))
         {
-            Explain(new[] { A, B, A }, new[] { B, A, B })
+            Explain(new[] { A, B, A }, new[] { B, A, A })
                 .ShouldBe("first difference at index 0: they are different instances, and Plain compares by reference");
+        }
+    }
+
+    [Fact]
+    public void DoesNotSayThatOnlyTheOrderDiffersWhenANestedItemIsNotShownWhole()
+    {
+        Named a = new("Ann"), b = new("Ann");
+
+        using (MaxEnumerableItemsScope.Of(2))
+        {
+            Explain(
+                    new[] { new object[] { a, a, a, 0 }, new object[] { b, b, b, 0 } },
+                    new[] { new object[] { b, b, b, 1 }, new object[] { a, a, a, 1 } })
+                .ShouldBe("first difference at index 0: at [0], they are different instances, and Named compares by reference; use ShouldBeEquivalentTo to compare members");
         }
     }
 
