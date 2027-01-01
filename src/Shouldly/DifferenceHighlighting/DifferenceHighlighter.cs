@@ -15,8 +15,10 @@ static class DifferenceHighlighter
     /// item the message shows differs: a list with nothing marked in it would only repeat the actual value.
     /// </summary>
     public static string? Between(Differences differences) =>
-        Find(differences) is { FirstIndex: not null } found
-            ? Text(found.Positions, found.CutShort)
+        Find(differences) is { FirstIndex: not null } found &&
+        Text(found.Positions, found.CutShort, out var markedAny) is var text &&
+        markedAny
+            ? text
             : null;
 
     /// <summary>
@@ -51,13 +53,31 @@ static class DifferenceHighlighter
             positions.Add(new(HasActual: true, actual[i], differs));
         }
 
-        return Text(positions, cutShort: shown < actual.Count);
+        return Text(positions, cutShort: shown < actual.Count, out _);
     }
 
-    private static string Text(IEnumerable<WalkedPosition> positions, bool cutShort)
+    private static string Text(IEnumerable<WalkedPosition> positions, bool cutShort, out bool markedAny)
     {
-        var items = positions.Select(Format).ToList();
-        if (cutShort)
+        using var _ = StringHelpers.BeginItemBudget();
+        var items = new List<string?>();
+        var truncated = false;
+        markedAny = false;
+
+        foreach (var position in positions)
+        {
+            if (!StringHelpers.TryConsumeItem())
+            {
+                truncated = true;
+                break;
+            }
+
+            if (position.Differs)
+                markedAny = true;
+
+            items.Add(Format(position));
+        }
+
+        if (truncated || cutShort)
             items.Add(StringHelpers.EnumerableTruncationMarker);
 
         return "[" + string.Join(", ", items) + "]";

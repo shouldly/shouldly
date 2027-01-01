@@ -10,6 +10,13 @@ static class StringHelpers
     [ThreadStatic]
     private static List<object>? _collectionsBeingFormatted;
 
+    // Shared item budget across nested collections within a single formatted value.
+    [ThreadStatic]
+    private static bool _hasItemBudget;
+
+    [ThreadStatic]
+    private static int _remainingItems;
+
     private static bool IsBeingFormatted(object collection)
     {
         if (_collectionsBeingFormatted is null)
@@ -45,7 +52,11 @@ static class StringHelpers
 
         // A JsonObject would otherwise read as a dictionary and a JsonArray as a list, and lose their JSON.
         if (JsonValues.TextOf(CapturedSequence.Original(value)) is { } json)
-            return json;
+            return ShortenText(json);
+
+        // A Newtonsoft JToken enumerates its children and would otherwise read as nested empty brackets.
+        if (NewtonsoftJson.TextOf(CapturedSequence.Original(value)) is { } newtonsoftJson)
+            return ShortenText(newtonsoftJson);
 
         // An XmlNode would otherwise read as a list of its child nodes, without a name or a value.
         if (XmlValues.TextOf(CapturedSequence.Original(value)) is { } xml)
@@ -118,7 +129,8 @@ static class StringHelpers
             return value.ToStringAwesomely();
 
         // JSON and XML read as their text, not as the items they hold.
-        if (JsonValues.IsJson(CapturedSequence.Original(value)) || XmlValues.IsXml(CapturedSequence.Original(value)))
+        var original = CapturedSequence.Original(value);
+        if (JsonValues.IsJson(original) || NewtonsoftJson.IsToken(original) || XmlValues.IsXml(original))
             return value.ToStringAwesomely();
 
         return (equality ?? Equality<object?>.Default).ItemsOf(value, other) is { } items
@@ -503,17 +515,62 @@ static class StringHelpers
     internal static string ToStringAwesomely(this IEnumerable items, bool moreMayFollow) =>
         "[" + string.Join(", ", FormatItemsCapped(items, moreMayFollow)) + "]";
 
-    // Formats at most MaxEnumerableItemsInMessages items, reading only one more to learn whether
-    // to append the "..." marker, so infinite or huge lazy sequences can't hang the message.
+    /// <summary>
+    /// Shortens long text (such as JSON) to <see cref="ShouldlyConfiguration.MaxStringLengthInMessages"/> characters,
+    /// matching how long strings are shortened in failure messages.
+    /// </summary>
+    internal static string ShortenText(string text)
+    {
+        var limit = ShouldlyConfiguration.MaxStringLengthInMessages;
+        return text.Length <= limit
+            ? text
+            : $"{text[..limit]} (truncated to {limit} of {text.Length} characters, see {nameof(ShouldlyConfiguration)}.{nameof(ShouldlyConfiguration.MaxStringLengthInMessages)})";
+    }
+
+    internal static ItemBudgetScope BeginItemBudget() => new();
+
+    internal static bool TryConsumeItem()
+    {
+        if (_remainingItems == 0)
+            return false;
+
+        _remainingItems--;
+        return true;
+    }
+
+    internal readonly struct ItemBudgetScope : IDisposable
+    {
+        private readonly bool _ownsBudget;
+
+        public ItemBudgetScope()
+        {
+            _ownsBudget = !_hasItemBudget;
+            if (_ownsBudget)
+            {
+                _hasItemBudget = true;
+                _remainingItems = ShouldlyConfiguration.MaxEnumerableItemsInMessages;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_ownsBudget)
+                _hasItemBudget = false;
+        }
+    }
+
+    // Formats at most MaxEnumerableItemsInMessages items across the whole value (all nesting levels combined),
+    // reading only one more to learn whether to append the "..." marker, so infinite, huge, or deeply nested
+    // sequences can't hang or blow up the message.
     private static List<string?> FormatItemsCapped(IEnumerable enumerable, bool moreMayFollow = false)
     {
-        var limit = ShouldlyConfiguration.MaxEnumerableItemsInMessages;
+        using var _ = BeginItemBudget();
         var items = new List<string?>();
         var truncated = false;
 
         foreach (var item in enumerable)
         {
-            if (items.Count == limit)
+            if (!TryConsumeItem())
             {
                 truncated = true;
                 break;

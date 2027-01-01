@@ -346,4 +346,80 @@ public class JsonScenarios
         Verify.ShouldFail(() =>
             new List<JsonNode> { Node("""{"a":1}"""), Node("""{"b":2}""") }
                 .ShouldBe([Node("""{"a":1}"""), Node("""{"b":3}""")], "Some additional context"));
+
+    [Fact]
+    public void LargeJsonArraysReportDifferenceByPathAndTruncateText()
+    {
+        JsonArray MakeArray(int lastValue)
+        {
+            var array = new JsonArray();
+            for (var i = 0; i < 3000; i++)
+                array.Add(new JsonObject { ["id"] = i, ["v"] = i == 2999 ? lastValue : i });
+            return array;
+        }
+
+        var actual = MakeArray(1);
+        var expected = MakeArray(2);
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+
+        message.ShouldContain("(truncated to 1000 of ");
+        message.ShouldContain("see ShouldlyConfiguration.MaxStringLengthInMessages)");
+        message.ShouldContain("$[2999].v should be 2 but was 1");
+        message.ShouldNotContain("the first difference is after the 1000 items shown");
+        message.Length.ShouldBeLessThan(5000);
+    }
+
+    [Fact]
+    public void LargeNestedJsonObjectReportsDifferenceByJsonPath()
+    {
+        JsonObject MakeDoc(int lastValue)
+        {
+            var items = new JsonArray();
+            for (var i = 0; i < 3000; i++)
+                items.Add(new JsonObject { ["v"] = i == 2999 ? lastValue : i });
+            return new JsonObject { ["items"] = items };
+        }
+
+        var actual = MakeDoc(1);
+        var expected = MakeDoc(2);
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+
+        message.ShouldContain("$.items[2999].v should be 2 but was 1");
+        message.ShouldContain("see ShouldlyConfiguration.MaxStringLengthInMessages)");
+        message.Length.ShouldBeLessThan(5000);
+    }
+
+    [Fact]
+    public void JsonPathReportsMissingUnexpectedAndElementDifferences()
+    {
+        var missingMsg = Should.Throw<ShouldAssertException>(() =>
+            Element("""{"a":1}""").ShouldBe(Element("""{"a":1,"b":2}"""))).Message;
+        missingMsg.ShouldContain("$.b is missing");
+
+        var unexpectedMsg = Should.Throw<ShouldAssertException>(() =>
+            Element("""{"a":1,"c":3}""").ShouldBe(Element("""{"a":1}"""))).Message;
+        unexpectedMsg.ShouldContain("$.c is not expected");
+
+        var specialKeyMsg = Should.Throw<ShouldAssertException>(() =>
+            Node("""{"first name":"Alice"}""").ShouldBe(Node("""{"first name":"Bob"}"""))).Message;
+        specialKeyMsg.ShouldContain("""$["first name"] should be "Bob" but was "Alice""");
+
+        var arrayExtraMsg = Should.Throw<ShouldAssertException>(() =>
+            Node("[1,2,3]").ShouldBe(Node("[1,2]"))).Message;
+        arrayExtraMsg.ShouldContain("$[2] is not expected");
+
+        var arrayMissingMsg = Should.Throw<ShouldAssertException>(() =>
+            Node("[1,2]").ShouldBe(Node("[1,2,3]"))).Message;
+        arrayMissingMsg.ShouldContain("$[2] is missing");
+
+        var manyDiffsActual = new JsonArray(Enumerable.Range(0, 20).Select(i => (JsonNode)i).ToArray());
+        var manyDiffsExpected = new JsonArray(Enumerable.Range(100, 20).Select(i => (JsonNode)i).ToArray());
+        var manyDiffsMsg = Should.Throw<ShouldAssertException>(() => manyDiffsActual.ShouldBe(manyDiffsExpected)).Message;
+        manyDiffsMsg.ShouldContain("$[0] should be 100 but was 0");
+        manyDiffsMsg.ShouldContain("$[9] should be 109 but was 9");
+        manyDiffsMsg.ShouldNotContain("$[10]");
+        manyDiffsMsg.ShouldContain("...");
+    }
 }

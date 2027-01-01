@@ -86,6 +86,10 @@ static class ExplanationWording
             case EqualityStepKind.Rule:
                 return ReadTheSame(actual, expected) ? $"but {ByRule(differences.Step.Value.RuleType!)}" : null;
 
+            // Two JSON values are explained by their JSONPath differences, not by reference equality.
+            case EqualityStepKind.Json:
+                return null;
+
             case EqualityStepKind.UnorderedCollection:
                 return differences.Unordered is { } unordered && InUnordered(unordered, depth: 0) is { } unorderedFinding
                     ? $"but {unorderedFinding.Render()}"

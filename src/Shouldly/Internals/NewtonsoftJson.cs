@@ -17,9 +17,24 @@ static class NewtonsoftJson
 {
     private const string TokenTypeName = "Newtonsoft.Json.Linq.JToken";
     private const string DeepEqualsName = "DeepEquals";
+    private const string FormattingTypeName = "Newtonsoft.Json.Formatting";
+    private const string ConverterTypeName = "Newtonsoft.Json.JsonConverter";
 
     private static readonly ConcurrentDictionary<Type, Type?> TokenTypeByType = new();
     private static readonly ConcurrentDictionary<Type, MethodInfo?> DeepEqualsByTokenType = new();
+    private static readonly ConcurrentDictionary<Type, Func<object, string?>?> FormatterByTokenType = new();
+
+    public static bool IsToken(object value) => TokenTypeOf(value) is not null;
+
+    /// <summary>The compact JSON text of a <c>JToken</c>, or null when <paramref name="value"/> isn't one.</summary>
+    public static string? TextOf(object value)
+    {
+        if (TokenTypeOf(value) is not { } tokenType)
+            return null;
+
+        var formatter = FormatterByTokenType.GetOrAdd(tokenType, static type => FindFormatter(type));
+        return formatter?.Invoke(value);
+    }
 
     /// <summary>
     /// When both values are tokens, sets <paramref name="tokenType"/> to <c>JToken</c> and <paramref name="result"/> to
@@ -75,6 +90,41 @@ static class NewtonsoftJson
         return known == tokenType
             ? known.GetMethod(DeepEqualsName, BindingFlags.Public | BindingFlags.Static)
             : tokenType.GetMethod(DeepEqualsName, BindingFlags.Public | BindingFlags.Static);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2070",
+        Justification = "Formats a JToken as compact JSON when ToString(Formatting, JsonConverter[]) is available; returns null otherwise.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Newtonsoft.Json is optional and discovered by reflection only when already loaded by the caller.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "Creating an empty JsonConverter[] for JToken.ToString is only invoked when Newtonsoft.Json is loaded.")]
+    private static Func<object, string?>? FindFormatter(Type tokenType)
+    {
+        var assembly = tokenType.Assembly;
+        var formattingType = assembly.GetType(FormattingTypeName);
+        var converterType = assembly.GetType(ConverterTypeName);
+        if (formattingType is null || converterType is null)
+            return null;
+
+        var toString = tokenType.GetMethod("ToString", BindingFlags.Public | BindingFlags.Instance, null, [formattingType, converterType.MakeArrayType()], null);
+        if (toString is null)
+            return null;
+
+        var formattingNone = Enum.ToObject(formattingType, 0);
+        var emptyConverters = Array.CreateInstance(converterType, 0);
+        return token => InvokeToString(toString, token, formattingNone, emptyConverters);
+    }
+
+    private static string? InvokeToString(MethodInfo toString, object token, object formattingNone, Array emptyConverters)
+    {
+        try
+        {
+            return (string?)toString.Invoke(token, [formattingNone, emptyConverters]);
+        }
+        catch (TargetInvocationException)
+        {
+            return null;
+        }
     }
 
     private static bool Invoke(MethodInfo deepEquals, object expected, object actual)

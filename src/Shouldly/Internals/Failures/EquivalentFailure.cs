@@ -136,6 +136,13 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
                  and {decidedBy}
              """,
 
+        _ when JsonValues.DescribeDifferences(difference.Expected, difference.Actual) is { } jsonDifferences =>
+            $"""
+             {GenerateValueMismatchBody(difference.Expected, difference.Actual)}
+                 difference
+             {jsonDifferences}
+             """,
+
         _ => GenerateValueMismatchBody(difference.Expected, difference.Actual),
     };
 

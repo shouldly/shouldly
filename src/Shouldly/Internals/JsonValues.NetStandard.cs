@@ -54,6 +54,8 @@ static class JsonValues
         return true;
     }
 
+    private const int MaxDifferences = 10;
+
     /// <summary>The JSON text of a JSON value, or null when <paramref name="value"/> isn't one.</summary>
     public static string? TextOf(object value)
     {
@@ -66,6 +68,33 @@ static class JsonValues
             return library.TextOf(library.Unwrap(value));
         }
         catch (ObjectDisposedException) when (KindOf(value.GetType()) == Kind.Document)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Where two JSON values differ, reported by JSONPath, showing only the differing values at each path.
+    /// </summary>
+    public static string? DescribeDifferences(object? expected, object? actual)
+    {
+        if (expected is null || actual is null)
+            return null;
+
+        expected = CapturedSequence.Original(expected);
+        actual = CapturedSequence.Original(actual);
+        if (!IsJson(expected) || !IsJson(actual))
+            return null;
+
+        var library = LibraryOf(expected);
+        if (library != LibraryOf(actual))
+            return null;
+
+        try
+        {
+            return library.DescribeDifferences(library.Unwrap(expected), library.Unwrap(actual));
+        }
+        catch (ObjectDisposedException)
         {
             return null;
         }
@@ -120,6 +149,265 @@ static class JsonValues
             !IsElement(json) ? (string?)Call(_node!, "ToJsonString", json, [null]) :
             HasValue(json) ? (string?)Call(_element, "GetRawText", json, []) :
             "undefined";
+
+        public string? DescribeDifferences(object expected, object actual)
+        {
+            if (!HasValue(expected) || !HasValue(actual))
+                return null;
+
+            var lines = new List<string>();
+            var truncated = false;
+            var disposables = new List<IDisposable>();
+            var work = new Stack<(string Path, object? Expected, object? Actual)>();
+            work.Push(("$", expected, actual));
+
+            try
+            {
+                while (work.Count > 0)
+                {
+                    var (path, exp, act) = work.Pop();
+                    var expKind = KindOfValue(exp, disposables, out var expVal);
+                    var actKind = KindOfValue(act, disposables, out var actVal);
+
+                    if (expKind != actKind)
+                    {
+                        if (path == "$")
+                            return null;
+
+                        if (!AddLine(lines, $"{path} should be {FormatValue(expVal)} but was {FormatValue(actVal)}", ref truncated))
+                            break;
+
+                        continue;
+                    }
+
+                    switch (expKind)
+                    {
+                        case "Object":
+                            PushObjectChildren(path, expVal!, actVal!, work, lines, ref truncated);
+                            if (truncated)
+                                work.Clear();
+                            break;
+
+                        case "Array":
+                            PushArrayChildren(path, expVal!, actVal!, work, lines, ref truncated);
+                            if (truncated)
+                                work.Clear();
+                            break;
+
+                        case "String":
+                        case "Number":
+                            if (!SameJson(expVal!, actVal!))
+                            {
+                                if (path == "$")
+                                    return null;
+
+                                if (!AddLine(lines, $"{path} should be {FormatValue(expVal)} but was {FormatValue(actVal)}", ref truncated))
+                                    work.Clear();
+                            }
+                            break;
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var disposable in disposables)
+                    disposable.Dispose();
+            }
+
+            if (lines.Count == 0)
+                return null;
+
+            if (truncated)
+                lines.Add(StringHelpers.EnumerableTruncationMarker);
+
+            return string.Join("\n", lines);
+        }
+
+        private static bool AddLine(List<string> lines, string line, ref bool truncated)
+        {
+            if (lines.Count == MaxDifferences)
+            {
+                truncated = true;
+                return false;
+            }
+
+            lines.Add(line);
+            return true;
+        }
+
+        private string KindOfValue(object? value, List<IDisposable> disposables, out object? normalized)
+        {
+            normalized = value;
+            if (value is null)
+                return "Null";
+
+            if (IsElement(value))
+                return KindOfElement(value);
+
+            switch (value.GetType().FullName)
+            {
+                case ObjectName:
+                    return "Object";
+                case ArrayName:
+                    return "Array";
+                default:
+                {
+                    var document = _parse.Value(TextOf(value)!);
+                    disposables.Add((IDisposable)document);
+                    var root = Unwrap(document);
+                    var kind = KindOfElement(root);
+                    if (kind is "Object" or "Array")
+                        normalized = root;
+                    return kind;
+                }
+            }
+        }
+
+        private void PushObjectChildren(
+            string path,
+            object expected,
+            object actual,
+            Stack<(string Path, object? Expected, object? Actual)> work,
+            List<string> lines,
+            ref bool truncated)
+        {
+            var actualMap = new Dictionary<string, Queue<object?>>(StringComparer.Ordinal);
+            var actualOrder = new List<string>();
+            foreach (var (name, value) in EnumerateObject(actual))
+            {
+                if (!actualMap.TryGetValue(name, out var queue))
+                {
+                    actualMap[name] = queue = new();
+                    actualOrder.Add(name);
+                }
+
+                queue.Enqueue(value);
+            }
+
+            var children = new List<(string Path, object? Expected, object? Actual)>();
+            foreach (var (name, expectedValue) in EnumerateObject(expected))
+            {
+                var childPath = AppendProperty(path, name);
+                if (actualMap.TryGetValue(name, out var queue) && queue.Count > 0)
+                {
+                    children.Add((childPath, expectedValue, queue.Dequeue()));
+                }
+                else if (!AddLine(lines, $"{childPath} is missing", ref truncated))
+                {
+                    return;
+                }
+            }
+
+            foreach (var name in actualOrder)
+            {
+                var queue = actualMap[name];
+                while (queue.Count > 0)
+                {
+                    queue.Dequeue();
+                    if (!AddLine(lines, $"{AppendProperty(path, name)} is not expected", ref truncated))
+                        return;
+                }
+            }
+
+            for (var i = children.Count - 1; i >= 0; i--)
+                work.Push(children[i]);
+        }
+
+        private void PushArrayChildren(
+            string path,
+            object expected,
+            object actual,
+            Stack<(string Path, object? Expected, object? Actual)> work,
+            List<string> lines,
+            ref bool truncated)
+        {
+            var expectedItems = EnumerateArray(expected);
+            var actualItems = EnumerateArray(actual);
+            var common = Math.Min(expectedItems.Count, actualItems.Count);
+
+            for (var i = common; i < expectedItems.Count; i++)
+            {
+                if (!AddLine(lines, $"{path}[{i}] is missing", ref truncated))
+                    return;
+            }
+
+            for (var i = common; i < actualItems.Count; i++)
+            {
+                if (!AddLine(lines, $"{path}[{i}] is not expected", ref truncated))
+                    return;
+            }
+
+            for (var i = common - 1; i >= 0; i--)
+                work.Push(($"{path}[{i}]", expectedItems[i], actualItems[i]));
+        }
+
+        private IEnumerable<(string Name, object? Value)> EnumerateObject(object jsonObject)
+        {
+            if (IsElement(jsonObject))
+            {
+                foreach (var property in ItemsOf(jsonObject, "EnumerateObject"))
+                    yield return ((string)Get(property, property.GetType(), "Name")!, Get(property, property.GetType(), "Value"));
+            }
+            else
+            {
+                foreach (var property in (IEnumerable)jsonObject)
+                    yield return ((string)Get(property, property.GetType(), "Key")!, Get(property, property.GetType(), "Value"));
+            }
+        }
+
+        private List<object?> EnumerateArray(object jsonArray) =>
+            IsElement(jsonArray)
+                ? ItemsOf(jsonArray, "EnumerateArray").Cast<object?>().ToList()
+                : ((IEnumerable)jsonArray).Cast<object?>().ToList();
+
+        private string FormatValue(object? value) =>
+            value is null ? "null" : StringHelpers.ShortenText(TextOf(value) ?? "null");
+
+        private static string AppendProperty(string path, string name) =>
+            IsSimpleIdentifier(name)
+                ? $"{path}.{name}"
+                : $"{path}[\"{EscapeJsonString(name)}\"]";
+
+        private static bool IsSimpleIdentifier(string name)
+        {
+            if (name.Length == 0 || !(char.IsLetter(name[0]) || name[0] == '_'))
+                return false;
+
+            for (var i = 1; i < name.Length; i++)
+            {
+                var c = name[i];
+                if (!(char.IsLetterOrDigit(c) || c == '_'))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static string EscapeJsonString(string value)
+        {
+            var sb = new StringBuilder(value.Length);
+            foreach (var c in value)
+            {
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\b': sb.Append("\\b"); break;
+                    case '\f': sb.Append("\\f"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (char.IsControl(c))
+                            sb.Append($"\\u{(int)c:X4}");
+                        else
+                            sb.Append(c);
+                        break;
+                }
+            }
+
+            return sb.ToString();
+        }
 
         public bool SameJson(object expected, object actual)
         {

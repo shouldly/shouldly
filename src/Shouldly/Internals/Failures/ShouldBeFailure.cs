@@ -133,6 +133,16 @@ sealed class ShouldBeFailure(bool negated = false, [CallerMemberName] string nam
         var differences = (equality ?? Equality<object?>.Default).DifferencesBetween(actual, expected);
         var closing = UnorderedWording.Difference(differences) ?? string.Empty;
 
+        if (differences.Step?.Kind == EqualityStepKind.Json &&
+            JsonValues.DescribeDifferences(expected, actual) is { } jsonDifferences)
+        {
+            closing += $"""
+
+                            difference
+                        {jsonDifferences}
+                        """;
+        }
+
         if (DifferenceHighlighter.Between(differences) is { } highlighted)
         {
             closing += $"""
