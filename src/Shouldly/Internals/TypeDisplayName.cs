@@ -54,11 +54,23 @@ internal static class TypeDisplayName
         {
             var inherited = current.DeclaringType?.GetGenericArguments().Length ?? 0;
             var own = arguments.Take(current.GetGenericArguments().Length).Skip(inherited).Select(CSharp).ToList();
-            var segment = Identifier(WithoutArity(current.Name)) + (own.Count > 0 ? $"<{string.Join(", ", own)}>" : "");
+            var segment = Identifier(WithoutFile(WithoutArity(current.Name))) + (own.Count > 0 ? $"<{string.Join(", ", own)}>" : "");
             name = name.Length > 0 ? $"{segment}.{name}" : segment;
         }
 
         return string.IsNullOrEmpty(type.Namespace) ? name : $"{string.Join(".", type.Namespace!.Split('.').Select(Identifier))}.{name}";
+    }
+
+    public static bool IsFileLocal(Type type) =>
+        WithoutFile(type.Name) != type.Name;
+
+    // The compiler names a type that is local to its file <File>F, a hash of 64 digits, two underscores and the type's name.
+    private static string WithoutFile(string name)
+    {
+        var hash = name.IndexOf(">F", StringComparison.Ordinal) + 2;
+        return name.StartsWith("<", StringComparison.Ordinal) && hash >= 2 && name.IndexOf("__", hash, StringComparison.Ordinal) == hash + 64
+            ? name[(hash + 66)..]
+            : name;
     }
 
     private static string Identifier(string name) =>

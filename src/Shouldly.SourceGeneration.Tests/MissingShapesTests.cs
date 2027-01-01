@@ -82,7 +82,7 @@ public class MissingShapesTests
             }
             """).ShouldNotBeNull();
 
-        message.ShouldContain($"Put [GenerateEquivalencyShape] on the private:{Environment.NewLine}Tests+Hidden");
+        message.ShouldContain($"Put [GenerateEquivalencyShape] on the private:{Environment.NewLine}Tests.Hidden");
         message.ShouldContain("Create the anonymous type in the call");
         message.ShouldNotContain("[assembly:");
 
@@ -109,10 +109,68 @@ public class MissingShapesTests
         const string attribute = "[GenerateEquivalencyShape(typeof(Tests.Hidden<System.Int32>))]";
 
         var message = Compare(code.Replace("MARK", "")).ShouldNotBeNull();
-        message.ShouldContain($"Put on the class that the private type is in:{Environment.NewLine}{attribute}");
+        message.ShouldContain($"Put on a type where the private one can be named, such as the class it is in:{Environment.NewLine}{attribute}");
         message.ShouldNotContain("[assembly:");
 
         Compare(code.Replace("MARK", attribute)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void NamesAFileLocalTypeAsItsFileDoes()
+    {
+        const string code = "MARK public class Tests { public static object Create() => new Hidden<int> { Id = 1, Other = new Other() }; } " +
+                            "file class Hidden<T> { public T Id { get; set; } public object Other { get; set; } } MARKOTHER file class Other { public int Id { get; set; } }";
+        const string attribute = "[GenerateEquivalencyShape(typeof(Hidden<System.Int32>))]";
+
+        var message = Compare(code.Replace("MARKOTHER", "").Replace("MARK", "")).ShouldNotBeNull();
+        message.ShouldContain(Environment.NewLine + attribute);
+        message.ShouldContain($"Put [GenerateEquivalencyShape] on the private:{Environment.NewLine}Other{Environment.NewLine}");
+
+        Compare(code.Replace("MARKOTHER", "[GenerateEquivalencyShape]").Replace("MARK", attribute)).ShouldBeNull();
+    }
+
+    // The generator reads what a union can hold, and not its other members.
+    [Fact]
+    public void DoesNotTakeATypeToBeCoveredByAUnionThatHasAMemberOfIt()
+    {
+        const string code = """
+            public class Order { public Pet Pet { get; set; } public object Other { get; set; } }
+            [System.Runtime.CompilerServices.Union]
+            public class Pet(string name) { public object Value => name; public Extra Extra => null; }
+            public class Extra { public int Id { get; set; } }
+            public class Tests { public static object Create() => new Order { Pet = new("Rex"), Other = new Extra() }; }
+            """;
+
+        var asked = AttributesIn(Compare(code));
+        asked.Count.ShouldBe(2);
+        Compare(code, asked).ShouldBeNull();
+    }
+
+    // Each of the two is its own partner, which needs no shape to know, though they are tried with each other first.
+    [Theory]
+    [InlineData("first, second", "second, first", 1)]
+    [InlineData("first, second, new Late { By = 1 }", "second, new Late { By = 1 }, first", 2)]
+    [InlineData("new Order { Items = first }, new Order { Items = second }", "new Order { Items = second }, new Order { Items = first }", 1)]
+    [InlineData("new Order { Items = new object[] { first, second } }, 1", "1, new Order { Items = new object[] { second, first } }", 1)]
+    public void DoesNotAskForATypeThatOnlyAnUnsuccessfulPairNeeded(string actual, string expected, int attributes)
+    {
+        var code = $$"""
+            public class Order { public object Items { get; set; } }
+            public class Late { public int By { get; set; } }
+            public class Mock { public int Id { get; set; } }
+            public class Tests
+            {
+                private static readonly Mock first = new() { Id = 1 }, second = new() { Id = 2 };
+                private static int calls;
+                public static object Create() => new Order { Items = calls++ == 0 ? new object[] { {{actual}} } : new object[] { {{expected}} } };
+            }
+            """;
+        var options = new EquivalencyOptions { IgnoreOrder = true };
+
+        var asked = AttributesIn(Compare(code, options: options));
+        asked.Count.ShouldBe(attributes);
+        asked.ShouldNotContain("[assembly: GenerateEquivalencyShape(typeof(Mock))]");
+        Compare(code, asked, options).ShouldBeNull();
     }
 
     [Fact]

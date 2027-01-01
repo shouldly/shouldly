@@ -61,17 +61,19 @@ internal sealed class EquivalencyComparison
     // Whether paths are kept. A trial has no difference to report, and matching n items can take n * n trials, so
     // it does without, unless it is there to say where a shape was missing or the stack ran out (see IsEquivalent).
     private readonly bool _tracksPaths;
-    private MissingShape? _missingShape;
 
-    // The shapes known to be missing, for this and its trials. Once there is one, the comparison only goes on to find the
-    // others, so that the assertion can name them all.
+    // Whether two values couldn't be compared for want of a shape.
+    private bool _lacksShape;
+
+    // The shapes found to be missing, for this and its trials. Once one is needed, the comparison only goes on to find
+    // the others, so that the assertion can name them all.
     private readonly MissingShapes _missing;
 
     // Whether the stack ran out before the end (see AddStop).
     private bool _wasStopped;
 
-    // The first shape missing from the trials of the matching in progress.
-    private MissingShape? _missingShapeOfTrial;
+    // Whether that was so in any trial of the matching in progress.
+    private bool _trialLackedShape;
 
     private EquivalencyComparison(IEquivalencyShapeProvider shapes, EquivalencyOptions options)
     {
@@ -116,7 +118,7 @@ internal sealed class EquivalencyComparison
         {
             comparison.CompareNodes(actual, expected, default, EquivalencyPath.Root.StepToItself());
         }
-        catch (Exception) when (comparison._missing.Any)
+        catch (Exception) when (comparison._missing.Needed.Count > 0)
         {
             // It had only gone on to find other missing shapes.
         }
@@ -128,7 +130,7 @@ internal sealed class EquivalencyComparison
             actual = actual?.GetType();
         }
 
-        if (comparison._missing.Any)
+        if (comparison._missing.Needed.Count > 0)
             throw comparison._missing.ToException();
 
         if (comparison._differences.Count == 0)
@@ -860,7 +862,7 @@ internal sealed class EquivalencyComparison
         EquivalencyComparison? trial = null;
         try
         {
-            trial = Try(actual, expected, declared, step, _isTrial && _tracksPaths);
+            trial = Try(actual, expected, declared, step, _isTrial && _tracksPaths || _missing.OfPair is not null);
         }
         catch (NestedTooDeeplyException) when (!_isTrial)
         {
@@ -870,18 +872,10 @@ internal sealed class EquivalencyComparison
         if (trial._trialFailed)
             return false;
 
-        if (trial._missingShape is null)
+        if (!trial._lacksShape)
             return true;
 
-        if (_missingShapeOfTrial is null)
-        {
-            _missingShapeOfTrial = trial._missingShape;
-
-            // The assertion may have to throw this, so it compares the two again, to say where the shape was missing.
-            if (!_isTrial)
-                _missingShapeOfTrial = Try(actual, expected, declared, step, tracksPaths: true)._missingShape ?? _missingShapeOfTrial;
-        }
-
+        _trialLackedShape = true;
         return null;
     }
 
@@ -900,7 +894,7 @@ internal sealed class EquivalencyComparison
     /// Matches expected with actual elements by <paramref name="equivalent"/>, which gives null for two that can't be
     /// compared for want of a shape. Those are left unpaired. That is right when every element finds a partner without
     /// them, and also when some element, on either side, would have none even if they were all equivalent. Otherwise the result depends
-    /// on the missing shape, so the assertion throws, or, in a trial, this returns null.
+    /// on the missing shapes, so the assertion throws, or, in a trial, this returns null.
     /// </summary>
     private int[]? MatchByEquivalence(int expectedCount, int actualCount, Func<int, int, bool?> equivalent)
     {
@@ -918,33 +912,80 @@ internal sealed class EquivalencyComparison
             return result;
         }
 
-        _missingShapeOfTrial = null;
-        var matchOfExpected = MaximumMatching(expectedCount, actualCount, (e, a) => Compare(e, a) == true);
-        if (_missingShapeOfTrial is null ||
-            !matchOfExpected.Contains(-1) ||
-            expectedCount != actualCount ||
-            MaximumMatching(expectedCount, actualCount, (e, a) => Compare(e, a) != false).Contains(-1))
+        var ofOuterPair = _missing.OfPair;
+        _missing.OfPair = null;
+        try
         {
-            return matchOfExpected;
-        }
+            _trialLackedShape = false;
+            var matchOfExpected = MaximumMatching(expectedCount, actualCount, (e, a) => Compare(e, a) == true);
+            if (!_trialLackedShape ||
+                !matchOfExpected.Contains(-1) ||
+                expectedCount != actualCount ||
+                MaximumMatching(expectedCount, actualCount, (e, a) => Compare(e, a) != false).Contains(-1))
+            {
+                return matchOfExpected;
+            }
 
-        if (_isTrial)
-        {
-            _missingShape ??= _missingShapeOfTrial;
+            if ((_isTrial ? ofOuterPair : _missing.Needed) is { } needed)
+            {
+                matchOfExpected = MatchWithMissingShapes(matchOfExpected, actualCount, Compare, equivalent, needed);
+
+                // Stopping without a missing shape to report would let the assertion pass. A getter that gives another
+                // value the second time can lead here.
+                if (EquivalencyShapes.ToFindMissing is not null || needed.Count == 0)
+                    return matchOfExpected;
+            }
+
+            _lacksShape = true;
             return null;
         }
+        finally
+        {
+            _missing.OfPair = ofOuterPair;
+        }
+    }
 
-        // Matching them again finds what other shapes are missing.
-        var isKnown = _missing.Any;
-        _missing.Add(_missingShapeOfTrial);
-        return isKnown ? null : MatchByEquivalence(expectedCount, actualCount, equivalent);
+    /// <summary>
+    /// Goes on from a matching that depends on missing shapes, to find which. Only those of the pairs it makes count, and
+    /// of the elements left without a partner: two mocks may have been tried with each other before each was found to be
+    /// its own partner.
+    /// </summary>
+    private int[] MatchWithMissingShapes(int[] start, int actualCount, Func<int, int, bool?> compare, Func<int, int, bool?> equivalent, List<MissingShape> needed)
+    {
+        var compared = new Dictionary<(int Expected, int Actual), (bool AreEquivalent, List<MissingShape> Missing)>();
+        var matchOfExpected = MaximumMatching(start.Length, actualCount, (e, a) =>
+        {
+            if (compare(e, a) is { } known)
+                return known;
+
+            if (!compared.TryGetValue((e, a), out var result))
+            {
+                List<MissingShape> missing = _missing.OfPair = [];
+                result = (equivalent(e, a) == true, missing);
+                _missing.OfPair = null;
+                compared[(e, a)] = result;
+            }
+
+            return result.AreEquivalent;
+        }, start);
+
+        var deciding = compared
+            .Where(pair => matchOfExpected[pair.Key.Expected] is var match && (match == pair.Key.Actual || match < 0 && !matchOfExpected.Contains(pair.Key.Actual)))
+            .ToList();
+        foreach (var missing in (deciding.Count > 0 ? deciding : compared.ToList()).SelectMany(pair => pair.Value.Missing))
+        {
+            if (needed.All(known => known.Type != missing.Type))
+                needed.Add(missing);
+        }
+
+        return matchOfExpected;
     }
 
     /// <summary>
     /// Maximum bipartite matching between expected and actual elements, where
     /// <paramref name="canMatch"/>(e, a) reports whether expected element e can be paired with
     /// actual element a. Returns an array indexed by expected element giving its matched actual
-    /// index, or -1 when it cannot be matched.
+    /// index, or -1 when it cannot be matched. It adds to the matching in <paramref name="start"/>, if given.
     ///
     /// A greedy first pass resolves the common case (everything matches, or a genuine mismatch)
     /// without a full N*N equivalence matrix; only the expected elements it leaves unmatched fall
@@ -952,24 +993,29 @@ internal sealed class EquivalencyComparison
     /// This keeps the order-insensitive path close to greedy cost on normal inputs while still finding
     /// a complete matching whenever one exists.
     /// </summary>
-    private static int[] MaximumMatching(int expectedCount, int actualCount, Func<int, int, bool> canMatch)
+    private static int[] MaximumMatching(int expectedCount, int actualCount, Func<int, int, bool> canMatch, int[]? start = null)
     {
         var matchOfActual = new int[actualCount];
         for (var actualIndex = 0; actualIndex < actualCount; actualIndex++)
             matchOfActual[actualIndex] = -1;
 
+        for (var expectedIndex = 0; expectedIndex < start?.Length; expectedIndex++)
+        {
+            if (start[expectedIndex] >= 0)
+                matchOfActual[start[expectedIndex]] = expectedIndex;
+        }
+
         // Greedy warm-start: each expected element claims the first still-free equivalent actual.
         List<int>? unmatchedGreedily = null;
         for (var expectedIndex = 0; expectedIndex < expectedCount; expectedIndex++)
         {
-            var matched = false;
-            for (var actualIndex = 0; actualIndex < actualCount; actualIndex++)
+            var matched = start?[expectedIndex] >= 0;
+            for (var actualIndex = 0; actualIndex < actualCount && !matched; actualIndex++)
             {
                 if (matchOfActual[actualIndex] < 0 && canMatch(expectedIndex, actualIndex))
                 {
                     matchOfActual[actualIndex] = expectedIndex;
                     matched = true;
-                    break;
                 }
             }
 
@@ -1202,23 +1248,21 @@ internal sealed class EquivalencyComparison
 
     /// <summary>
     /// Records that a type has no shape, and gives one to go on with where that can be found, as the assertion will throw
-    /// whatever the outcome. In a trial it may not, until another shape is known to be missing.
+    /// whatever the outcome. In a trial it may not, unless this pair is known to matter (see <see cref="MatchByEquivalence"/>).
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private EquivalencyTypeShape? StandInForMissing(Type type, in EquivalencyStep step, string? purpose = null)
     {
         EquivalencyTypeShape? standIn = null;
-        if (!_isTrial || _missing.Any)
+        if ((_isTrial ? _missing.OfPair : _missing.Needed) is { } found)
         {
-            if (!_missing.Contains(type))
-                _missing.Add(new(type, purpose ?? PlaceOf(step)));
+            if (found.All(missing => missing.Type != type))
+                found.Add(new(type, purpose ?? PlaceOf(step)));
 
             standIn = EquivalencyShapes.ToFindMissing?.GetShape(type);
         }
 
-        if (_isTrial && standIn is null)
-            _missingShape ??= new(type, purpose ?? PlaceOf(step));
-
+        _lacksShape |= standIn is null;
         return standIn;
     }
 

@@ -8,28 +8,23 @@ internal sealed class MissingShapes
     // As deep as the generator follows generic types from one it is asked for.
     private const int MaxNesting = 8;
 
-    private readonly List<MissingShape> _missing = [];
+    /// <summary>Those the outcome depends on. When there are any, the assertion throws.</summary>
+    public List<MissingShape> Needed { get; } = [];
 
-    /// <summary>Whether the assertion is going to throw, whatever else the comparison finds.</summary>
-    public bool Any => _missing.Count > 0;
-
-    public bool Contains(Type type) => _missing.Any(missing => missing.Type == type);
-
-    public void Add(MissingShape missing)
-    {
-        if (!Contains(missing.Type))
-            _missing.Add(missing);
-    }
+    /// <summary>
+    /// Those of the pair that is being tried, or null while it isn't known whether the outcome depends on any.
+    /// </summary>
+    public List<MissingShape>? OfPair { get; set; }
 
     public NotSupportedException ToException()
     {
-        var needed = WithoutCovered(_missing.Select(missing => TypeToAskFor(missing.Type)).Distinct().ToList());
+        var needed = WithoutCovered(Needed.Select(missing => TypeToAskFor(missing.Type)).Distinct().ToList());
         var unnameable = needed.Where(IsUnnameable).ToList();
         var anonymous = needed.Except(unnameable).Where(type => Contains(type, TypeInspection.IsAnonymous)).ToList();
         var hidden = needed.Except(unnameable).Except(anonymous).Where(type => Contains(type, IsPrivate)).ToList();
         var toName = needed.Except(unnameable).Except(anonymous).Except(hidden);
 
-        var first = _missing[0];
+        var first = Needed[0];
         var others = needed.Count(type => type != TypeToAskFor(first.Type));
         var message = new StringBuilder()
             .Append($"ShouldBeEquivalentTo has no generated shape for {TypeDisplayName.Full(first.Type)}{first.Purpose}")
@@ -41,10 +36,10 @@ internal sealed class MissingShapes
             message.Append(" Reference the Shouldly.SourceGeneration package, if the test project doesn't yet.");
 
         AppendList(message, "Add to the test project:", toName.Select(type => $"[assembly: GenerateEquivalencyShape(typeof({TypeDisplayName.CSharp(type)}))]"));
-        AppendList(message, "Put [GenerateEquivalencyShape] on the private:", hidden.Where(type => !type.IsGenericType).Select(TypeDisplayName.Full));
+        AppendList(message, "Put [GenerateEquivalencyShape] on the private:", hidden.Where(type => !type.IsGenericType).Select(TypeDisplayName.CSharp));
 
         // An attribute on a generic type can't say which type arguments, and one on the assembly can't name a private type.
-        AppendList(message, "Put on the class that the private type is in:",
+        AppendList(message, "Put on a type where the private one can be named, such as the class it is in:",
             hidden.Where(type => type.IsGenericType).Select(type => $"[GenerateEquivalencyShape(typeof({TypeDisplayName.CSharp(type)}))]"));
 
         if (anonymous.Count > 0)
@@ -100,12 +95,11 @@ internal sealed class MissingShapes
     private static bool IsUnnameable(Type type) =>
         Contains(type, part =>
             part.Assembly.IsDynamic ||
-            part.Name.StartsWith("<>", StringComparison.Ordinal) && !TypeInspection.IsAnonymous(part) ||
+            part.Name.StartsWith("<", StringComparison.Ordinal) && !TypeInspection.IsAnonymous(part) && !TypeDisplayName.IsFileLocal(part) ||
             FrameworkTypes.ShipsWithDotNet(part) && !(part.IsGenericType ? part.GetGenericTypeDefinition() : part).IsVisible);
 
-    // The compiler starts the name of a type that is local to its file with the file's, in angle brackets.
     private static bool IsPrivate(Type type) =>
-        type.IsNestedPrivate || type.IsNestedFamily || type.IsNestedFamANDAssem || type.Name.StartsWith("<", StringComparison.Ordinal);
+        type.IsNestedPrivate || type.IsNestedFamily || type.IsNestedFamANDAssem || TypeDisplayName.IsFileLocal(type);
 
     /// <summary>Whether this is so of a type, or of one that its name includes.</summary>
     private static bool Contains(Type type, Func<Type, bool> predicate) =>
@@ -156,7 +150,8 @@ internal sealed class MissingShapes
 
     private static IEnumerable<Type> DeclaredBy(Type type, IEquivalencyShapeProvider shapes, int maxNesting)
     {
-        if (shapes.GetShape(type) is not { } shape)
+        // The generator gets to what a union can hold, rather than to its members.
+        if (Unions.IsUnionType(type) || shapes.GetShape(type) is not { } shape)
             return [];
 
         // The generator gets to a dictionary's keys and values through the KeyValuePair they are in, which nests them deeper.
