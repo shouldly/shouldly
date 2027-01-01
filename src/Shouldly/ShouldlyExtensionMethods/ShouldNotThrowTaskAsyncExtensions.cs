@@ -14,7 +14,7 @@ public static partial class ShouldNotThrowTaskAsyncExtensions
     /// <summary>
     /// Asynchronously verifies that the Task completes without throwing any exceptions.
     /// </summary>
-    [Obsolete(TaskOverloadObsolescence.Message, error: true)]
+    [Obsolete(TaskOverloadObsolescence.NotThrowAsync, error: true)]
     public static Task ShouldNotThrowAsync(this Task task, string? customMessage = null,
         [CallerArgumentExpression(nameof(task))] string? actualExpression = null) =>
         Should.NotThrowAsync(() => task, customMessage, actualExpression);
