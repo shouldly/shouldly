@@ -39,6 +39,21 @@ public class FrameworkValueScenario
     }
 
     [Fact]
+    public void ShouldCompareEndPointsHeldAsTheirBaseType()
+    {
+        new Server(Ip(80)).ShouldBeEquivalentTo(new Server(Ip(80)));
+        Should.Throw<ShouldAssertException>(() => new Server(Ip(80)).ShouldBeEquivalentTo(new Server(Ip(81))));
+        new Server(Dns(80)).ShouldBeEquivalentTo(new Server(Dns(80)));
+        Should.Throw<ShouldAssertException>(() => new Server(Dns(80)).ShouldBeEquivalentTo(new Server(Dns(81))));
+
+        // Declared as EndPoint, so that no call says which type of end point it is given.
+        static EndPoint Ip(int port) => new IPEndPoint(IPAddress.Loopback, port);
+        static EndPoint Dns(int port) => new DnsEndPoint("localhost", port);
+    }
+
+    internal sealed record Server(EndPoint Address);
+
+    [Fact]
     public void ShouldCompareAUsersOwnTypeOfReflectionValueAsOneValue()
     {
         // Some of Type's members throw unless it is a type parameter, so a Type can't be walked, whoever wrote it.
