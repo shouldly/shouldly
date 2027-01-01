@@ -68,6 +68,24 @@ sealed class Differences
     /// </summary>
     public UnpairedItems? Unpaired => _unpaired.Get(this, static d => d.FindUnpaired());
 
+    /// <summary>
+    /// Whether two sequences compared in order hold the same items, only in another order. False when either is
+    /// longer than a message shows, since not all of its items are known.
+    /// </summary>
+    public bool OnlyOrderDiffers()
+    {
+        if (InOrder is not { FirstIsPair: true, CutShort: false })
+            return false;
+
+        var actual = Equality.ItemsOf(Actual!, Expected!)!.ReadForMessage(out _);
+        var expected = Equality.ItemsOf(Expected!, Actual!)!.ReadForMessage(out _);
+        if (actual.Count != expected.Count)
+            return false;
+
+        var (onlyInActual, onlyInExpected) = UnorderedCollection.Unpaired(actual, expected, ItemsEqual);
+        return onlyInActual.Count == 0 && onlyInExpected.Count == 0;
+    }
+
     private EqualityStep? FindStep()
     {
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) || Equality.ComparesValuesItself)

@@ -23,6 +23,9 @@ static class ExplanationWording
 
     private const string ByCustomComparer = "the custom comparer says they are not equal";
 
+    // Why the two items at the first difference are unequal says nothing when each is found elsewhere in the other.
+    private const string ByOrder = "the items are the same, in another order";
+
     /// <summary>
     /// The line that explains a failed comparison, or null when the message already shows why it failed.
     /// </summary>
@@ -92,7 +95,7 @@ static class ExplanationWording
                     : null;
 
             case EqualityStepKind.Sequence:
-                return differences.InOrder is { } inOrder ? InSequences(inOrder, differences.Equality) : null;
+                return differences.InOrder is { } inOrder ? InSequences(inOrder, differences) : null;
 
             case EqualityStepKind.ArrayShapeMismatch:
                 return (actual is Array && expected is Array || ReadTheSame(actual, expected)) &&
@@ -107,7 +110,7 @@ static class ExplanationWording
         }
     }
 
-    private static string? InSequences(SequenceDifference found, Equality comparison)
+    private static string? InSequences(SequenceDifference found, Differences differences)
     {
         if (found.FirstIndex is not { } index)
         {
@@ -119,7 +122,10 @@ static class ExplanationWording
         var where = $"first difference at index {index}";
         if (found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected))
         {
-            var finding = comparison.ComparesElementsItself
+            if (differences.OnlyOrderDiffers())
+                return $"{where}: {ByOrder}";
+
+            var finding = differences.Equality.ComparesElementsItself
                 ? new(ByCustomComparer)
                 : ByShouldlyEquality(found.FirstActual, found.FirstExpected, depth: 1);
             return finding is null ? where : $"{where}: {finding.Render()}";
@@ -167,7 +173,11 @@ static class ExplanationWording
                 if (differences.InOrder is not { FirstIndex: { } index } found)
                     return null;
 
-                var finding = found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected)
+                var readTheSame = found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected);
+                if (readTheSame && differences.OnlyOrderDiffers())
+                    return new(ByOrder);
+
+                var finding = readTheSame
                     ? ByShouldlyEquality(found.FirstActual, found.FirstExpected, depth + 1)
                     : null;
                 return (finding ?? new("they differ")).Under($"[{index}]");

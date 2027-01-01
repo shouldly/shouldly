@@ -15,6 +15,9 @@ public class ExplanationWordingTests
 {
     private const string UseEquivalentTo = "use ShouldBeEquivalentTo to compare members";
 
+    private static readonly Plain A = new(), B = new();
+    private static readonly Named OneAnn = new("Ann"), OtherAnn = new("Ann");
+
     // Each case is a failed comparison and the line that explains it, or null when the message needs none. Keyed by
     // name so that each row is discovered, and reported, as its own test.
     private static readonly Dictionary<string, (Func<string?> Explain, string? Line)> Cases = new()
@@ -211,6 +214,23 @@ public class ExplanationWordingTests
             () => Explain(new[] { new Named("a") }, new[] { new Named("a") }, Equality.OfSequences(Equality.Using(new NeverEqual<Named>()))),
             "first difference at index 0: the custom comparer says they are not equal"),
 
+        // Items in another order are all there, so why two that met are unequal is beside the point
+        ["the same items in another order"] = (
+            () => Explain(new[] { A, B }, new[] { B, A }),
+            "first difference at index 0: the items are the same, in another order"),
+        ["the same items in another order, within items"] = (
+            () => Explain(new object[] { 1, new[] { OneAnn, OtherAnn } }, new object[] { 1, new[] { OtherAnn, OneAnn } }),
+            "first difference at index 1: the items are the same, in another order"),
+        ["the same items in another order, one of them replaced"] = (
+            () => Explain(new[] { A, B, B }, new[] { B, A, new Plain() }),
+            "first difference at index 0: they are different instances, and Plain compares by reference"),
+        ["the same items in another order, a different number of times"] = (
+            () => Explain(new[] { A, B, B }, new[] { B, A, A }),
+            "first difference at index 0: they are different instances, and Plain compares by reference"),
+        ["the same items in another order, with one left out"] = (
+            () => Explain(new[] { A, B }, new[] { B, A, A }),
+            "first difference at index 0: they are different instances, and Plain compares by reference"),
+
         // Multidimensional array shape mismatches
         ["multidimensional arrays with different dimensions"] = (
             () => Explain(new int[2, 3] { { 1, 2, 3 }, { 4, 5, 6 } }, new int[3, 2] { { 1, 2 }, { 3, 4 }, { 5, 6 } }),
@@ -249,6 +269,16 @@ public class ExplanationWordingTests
         using (MaxEnumerableItemsScope.Of(3))
         {
             Explain(Forever(1), Forever(1)).ShouldBe("the first difference is after the 3 items shown");
+        }
+    }
+
+    [Fact]
+    public void DoesNotSayThatOnlyTheOrderDiffersWhenNotAllItemsAreShown()
+    {
+        using (MaxEnumerableItemsScope.Of(2))
+        {
+            Explain(new[] { A, B, A }, new[] { B, A, B })
+                .ShouldBe("first difference at index 0: they are different instances, and Plain compares by reference");
         }
     }
 
