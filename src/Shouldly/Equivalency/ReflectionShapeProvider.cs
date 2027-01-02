@@ -421,24 +421,274 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
     private sealed class ReflectionMemberShape : EquivalencyMemberShape
     {
         private readonly MemberInfo _member;
+        private readonly Type _declaredType;
+        private readonly bool _canTryFastCompare;
+        private Func<object, object?>? _compiledGetter;
+        private ITypedMemberComparer? _typedComparer;
+        private bool _getterCompiled;
+        private bool _comparerCompiled;
+        private int _accessCount;
 
-        public ReflectionMemberShape(MemberInfo member) =>
+        public ReflectionMemberShape(MemberInfo member)
+        {
             _member = member;
+            _declaredType = member switch
+            {
+                PropertyInfo property => property.PropertyType,
+                _ => ((FieldInfo)member).FieldType,
+            };
+            _canTryFastCompare = IsDirectLeafType(_declaredType);
+        }
 
         public override string Name => _member.Name;
 
         public bool IsDeclaredByFrameworkType => _member.DeclaringType is { } declaringType && FrameworkTypes.ShipsWithDotNet(declaringType);
 
-        public override Type DeclaredType => _member switch
-        {
-            PropertyInfo property => property.PropertyType,
-            _ => ((FieldInfo)_member).FieldType,
-        };
+        public override Type DeclaredType => _declaredType;
 
-        public override object? GetValue(object instance) => _member switch
+        public override object? GetValue(object instance)
         {
-            PropertyInfo property => property.GetValue(instance),
-            _ => ((FieldInfo)_member).GetValue(instance),
-        };
+            if (_compiledGetter is { } getter)
+                return InvokeCompiled(getter, instance);
+
+            if (!_getterCompiled && ++_accessCount >= 2)
+            {
+                _getterCompiled = true;
+                _compiledGetter = TryCompileGetter(_member);
+                if (_compiledGetter is { } compiled)
+                    return InvokeCompiled(compiled, instance);
+            }
+
+            return _member switch
+            {
+                PropertyInfo property => property.GetValue(instance),
+                _ => ((FieldInfo)_member).GetValue(instance),
+            };
+        }
+
+        private static object? InvokeCompiled(Func<object, object?> getter, object instance)
+        {
+            try
+            {
+                return getter(instance);
+            }
+            catch (TargetInvocationException ex)
+            {
+                // Match PropertyInfo.GetValue's one-layer wrapper so TryReadMember unwraps back to the getter's own exception.
+                throw new TargetInvocationException(ex);
+            }
+        }
+
+        public override bool TryCompareSameType(
+            object actual,
+            object expected,
+            bool boxOnMismatch,
+            out bool areEqual,
+            out object? actualValue,
+            out object? expectedValue,
+            out Exception? actualException,
+            out Exception? expectedException)
+        {
+            if (_canTryFastCompare)
+            {
+                var comparer = _typedComparer;
+                if (comparer is null && !_comparerCompiled && ++_accessCount >= 2)
+                {
+                    _comparerCompiled = true;
+                    comparer = _typedComparer = TryCompileTypedComparer(_member, _declaredType);
+                }
+
+                if (comparer is not null)
+                {
+                    return comparer.TryCompare(
+                        actual,
+                        expected,
+                        boxOnMismatch,
+                        out areEqual,
+                        out actualValue,
+                        out expectedValue,
+                        out actualException,
+                        out expectedException);
+                }
+            }
+
+            areEqual = false;
+            actualValue = null;
+            expectedValue = null;
+            actualException = null;
+            expectedException = null;
+            return false;
+        }
+
+        private static bool IsDirectLeafType(Type type) =>
+            type == typeof(int)
+            || type == typeof(string)
+            || type == typeof(bool)
+            || type == typeof(long)
+            || type == typeof(double)
+            || type == typeof(float)
+            || type == typeof(decimal)
+            || type == typeof(byte)
+            || type == typeof(sbyte)
+            || type == typeof(short)
+            || type == typeof(ushort)
+            || type == typeof(uint)
+            || type == typeof(ulong)
+            || type == typeof(nint)
+            || type == typeof(nuint)
+            || type == typeof(char)
+            || type == typeof(Guid)
+            || type == typeof(DateTime)
+            || type == typeof(DateTimeOffset)
+            || type == typeof(TimeSpan)
+#if NET8_0_OR_GREATER
+            || type == typeof(DateOnly)
+            || type == typeof(TimeOnly)
+            || type == typeof(Int128)
+            || type == typeof(UInt128)
+#endif
+            || type.IsEnum;
+
+        private static Func<object, object?>? TryCompileGetter(MemberInfo member)
+        {
+            if (member.DeclaringType is not { } declaringType)
+                return null;
+
+            if (member is PropertyInfo property && property.GetGetMethod(nonPublic: false) is null)
+                return null;
+
+            try
+            {
+                var param = Expression.Parameter(typeof(object), "instance");
+                var typed = declaringType.IsValueType
+                    ? Expression.Unbox(param, declaringType)
+                    : Expression.Convert(param, declaringType);
+                Expression access = member is PropertyInfo prop
+                    ? Expression.Property(typed, prop)
+                    : Expression.Field(typed, (FieldInfo)member);
+                var body = access.Type.IsValueType ? Expression.Convert(access, typeof(object)) : access;
+                return Expression.Lambda<Func<object, object?>>(body, param).Compile();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        [UnconditionalSuppressMessage("AOT", "IL3050",
+            Justification = "ReflectionShapeProvider is only used when reflection is enabled; trimmed/AOT apps use RegisteredShapeProvider.")]
+        private static ITypedMemberComparer? TryCompileTypedComparer(MemberInfo member, Type memberType)
+        {
+            if (member.DeclaringType is not { } declaringType)
+                return null;
+
+            if (member is PropertyInfo property && property.GetGetMethod(nonPublic: false) is null)
+                return null;
+
+            try
+            {
+                var param = Expression.Parameter(typeof(object), "instance");
+                var typed = declaringType.IsValueType
+                    ? Expression.Unbox(param, declaringType)
+                    : Expression.Convert(param, declaringType);
+                Expression access = member is PropertyInfo prop
+                    ? Expression.Property(typed, prop)
+                    : Expression.Field(typed, (FieldInfo)member);
+                var delegateType = typeof(Func<,>).MakeGenericType(typeof(object), memberType);
+                var getter = Expression.Lambda(delegateType, access, param).Compile();
+                var honoursFloatTolerance = Internals.Numbers.HonoursDefaultTolerance(memberType);
+                var comparerType = typeof(TypedMemberComparer<>).MakeGenericType(memberType);
+                return (ITypedMemberComparer)Activator.CreateInstance(comparerType, getter, honoursFloatTolerance)!;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private interface ITypedMemberComparer
+        {
+            bool TryCompare(
+                object actual,
+                object expected,
+                bool boxOnMismatch,
+                out bool areEqual,
+                out object? actualValue,
+                out object? expectedValue,
+                out Exception? actualException,
+                out Exception? expectedException);
+        }
+
+        private sealed class TypedMemberComparer<TMember>(Func<object, TMember> getter, bool honoursFloatTolerance) : ITypedMemberComparer
+        {
+            public bool TryCompare(
+                object actual,
+                object expected,
+                bool boxOnMismatch,
+                out bool areEqual,
+                out object? actualValue,
+                out object? expectedValue,
+                out Exception? actualException,
+                out Exception? expectedException)
+            {
+                if (honoursFloatTolerance && ShouldlyConfiguration.DefaultFloatingPointTolerance > 0.0d)
+                {
+                    areEqual = false;
+                    actualValue = null;
+                    expectedValue = null;
+                    actualException = null;
+                    expectedException = null;
+                    return false;
+                }
+
+                TMember actualVal = default!;
+                TMember expectedVal = default!;
+                actualException = null;
+                expectedException = null;
+
+                var actualRead = true;
+                try
+                {
+                    actualVal = getter(actual);
+                }
+                catch (Exception ex)
+                {
+                    actualException = ex;
+                    actualRead = false;
+                }
+
+                var expectedRead = true;
+                try
+                {
+                    expectedVal = getter(expected);
+                }
+                catch (Exception ex)
+                {
+                    expectedException = ex;
+                    expectedRead = false;
+                }
+
+                if (!actualRead || !expectedRead)
+                {
+                    areEqual = false;
+                    actualValue = boxOnMismatch && actualRead ? actualVal : null;
+                    expectedValue = boxOnMismatch && expectedRead ? expectedVal : null;
+                    return true;
+                }
+
+                if (EqualityComparer<TMember>.Default.Equals(actualVal, expectedVal))
+                {
+                    areEqual = true;
+                    actualValue = null;
+                    expectedValue = null;
+                    return true;
+                }
+
+                areEqual = false;
+                actualValue = boxOnMismatch ? actualVal : null;
+                expectedValue = boxOnMismatch ? expectedVal : null;
+                return true;
+            }
+        }
     }
 }

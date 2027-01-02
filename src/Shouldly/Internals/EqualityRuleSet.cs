@@ -78,7 +78,9 @@ sealed class EqualityRuleSet
             return false;
 
         type = Nullable.GetUnderlyingType(type) ?? type;
-        return _couldApplyByType.GetOrAdd(type, EvaluateCouldApplyTo);
+        return _couldApplyByType.TryGetValue(type, out var couldApply)
+            ? couldApply
+            : _couldApplyByType.GetOrAdd(type, EvaluateCouldApplyTo);
     }
 
     private bool EvaluateCouldApplyTo(Type type)
@@ -107,7 +109,10 @@ sealed class EqualityRuleSet
             actual = CapturedSequence.Original(actual);
 
             var expectedType = expected.GetType();
-            if (_ruleByTypes.GetOrAdd((expectedType, actual.GetType()), FindRule) is { } rule)
+            var key = (expectedType, actual.GetType());
+            if (!_ruleByTypes.TryGetValue(key, out var rule))
+                rule = _ruleByTypes.GetOrAdd(key, FindRule);
+            if (rule is not null)
             {
                 ruleType = rule.Type ?? expectedType;
                 result = rule.Equal(expected, actual);
