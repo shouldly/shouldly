@@ -17,6 +17,9 @@ internal static class ProxiedType
     /// </remarks>
     public static Type Of(Type type)
     {
+        if (type.IsValueType)
+            return type;
+
         var compiled = type;
         while (compiled.Assembly.IsDynamic)
         {

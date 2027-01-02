@@ -58,4 +58,89 @@ public class EnumerableScenario
 
         (allocated / count).ShouldBeLessThan(250);
     }
+
+    // Comparing equal arrays of nested structs should not allocate path nodes, copied lists, or boxed leaf members (#1563).
+    [Fact]
+    public void ShouldAvoidPerElementPathAndLeafBoxingAllocationsForNestedStructArrays()
+    {
+        const int count = 10_000;
+        var subject = Enumerable.Range(0, count).Select(i => new OuterRecordStruct(i, new InnerRecordStruct(i * 2, $"item-{i}", i % 2 == 0))).ToArray();
+        var expected = Enumerable.Range(0, count).Select(i => new OuterRecordStruct(i, new InnerRecordStruct(i * 2, $"item-{i}", i % 2 == 0))).ToArray();
+        subject.ShouldBeEquivalentTo(expected);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        subject.ShouldBeEquivalentTo(expected);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        (allocated / count).ShouldBeLessThan(200);
+    }
+
+    [Fact]
+    public void ShouldReportFullNestedPathWhenNestedStructArrayDiffers()
+    {
+        var subject = Enumerable.Range(0, 10).Select(i => new OuterRecordStruct(i, new InnerRecordStruct(i * 2, $"item-{i}", i % 2 == 0))).ToArray();
+        var expected = Enumerable.Range(0, 10).Select(i => new OuterRecordStruct(i, new InnerRecordStruct(i * 2, $"item-{i}", i % 2 == 0))).ToArray();
+        subject[5] = new OuterRecordStruct(5, new InnerRecordStruct(999, "different", true));
+
+        var message = Should.Throw<ShouldAssertException>(() => subject.ShouldBeEquivalentTo(expected)).Message;
+
+        message.ShouldContain("Element [5]");
+        message.ShouldContain("Inner");
+        message.ShouldContain("A [System.Int32]");
+        message.ShouldContain("B [System.String]");
+        message.ShouldContain("C [System.Boolean]");
+    }
+
+    [Fact]
+    public void ShouldReadFastComparedLeafMemberOnlyOnceOnMismatchOrThrow()
+    {
+        // Warm up so the compiled typed comparer is active.
+        new CountingLeaf(1).ShouldBeEquivalentTo(new CountingLeaf(1));
+        new CountingLeaf(2).ShouldBeEquivalentTo(new CountingLeaf(2));
+
+        var actual = new CountingLeaf(10);
+        var expected = new CountingLeaf(20);
+        Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(expected));
+        actual.Reads.ShouldBe(1);
+        expected.Reads.ShouldBe(1);
+
+        var throwingActual = new CountingLeaf(10, throwOnRead: true);
+        var throwingExpected = new CountingLeaf(10);
+        Should.Throw<ShouldAssertException>(() => throwingActual.ShouldBeEquivalentTo(throwingExpected));
+        throwingActual.Reads.ShouldBe(1);
+        throwingExpected.Reads.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ShouldHandleUnorderedNestedStructArrays()
+    {
+        var subject = Enumerable.Range(0, 20).Select(i => new OuterRecordStruct(i, new InnerRecordStruct(i * 2, $"item-{i}", i % 2 == 0))).ToArray();
+        var expected = subject.Reverse().ToArray();
+
+        subject.ShouldBeEquivalentTo(expected, new EquivalencyOptions { IgnoreOrder = true });
+
+        expected[0] = new OuterRecordStruct(999, new InnerRecordStruct(0, "missing", true));
+        Should.Throw<ShouldAssertException>(() =>
+            subject.ShouldBeEquivalentTo(expected, new EquivalencyOptions { IgnoreOrder = true }));
+    }
+
+    private readonly record struct InnerRecordStruct(int A, string B, bool C);
+
+    private readonly record struct OuterRecordStruct(int Id, InnerRecordStruct Inner);
+
+    private sealed class CountingLeaf(int value, bool throwOnRead = false)
+    {
+        public int Reads { get; private set; }
+
+        public int Value
+        {
+            get
+            {
+                Reads++;
+                if (throwOnRead)
+                    throw new InvalidOperationException("boom");
+                return value;
+            }
+        }
+    }
 }

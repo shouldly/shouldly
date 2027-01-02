@@ -90,4 +90,29 @@ internal abstract class EquivalencyMemberShape
     public abstract Type DeclaredType { get; }
 
     public abstract object? GetValue(object instance);
+
+    /// <summary>
+    /// Compares this member on two instances of the same runtime type without boxing when supported.
+    /// Returns <c>true</c> if the member was read and compared; when <paramref name="areEqual"/> is
+    /// <c>false</c>, <paramref name="actualValue"/> and <paramref name="expectedValue"/> hold the
+    /// already-read values (or <paramref name="actualException"/> / <paramref name="expectedException"/>
+    /// hold any exception thrown while reading), so each member is read at most once.
+    /// </summary>
+    public virtual bool TryCompareSameType(
+        object actual,
+        object expected,
+        bool boxOnMismatch,
+        out bool areEqual,
+        out object? actualValue,
+        out object? expectedValue,
+        out Exception? actualException,
+        out Exception? expectedException)
+    {
+        areEqual = false;
+        actualValue = null;
+        expectedValue = null;
+        actualException = null;
+        expectedException = null;
+        return false;
+    }
 }

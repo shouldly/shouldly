@@ -42,7 +42,13 @@ static class Unions
         }
 #endif
 
-        if (value is not null && Readers.GetOrAdd(value.GetType(), FindReader) is { } read)
+        if (value is null or string or int or bool or long or double or float or decimal or byte or char or Guid or DateTime)
+        {
+            contents = null;
+            return false;
+        }
+
+        if (Readers.GetOrAdd(value.GetType(), FindReader) is { } read)
         {
             contents = read(value);
             return true;
