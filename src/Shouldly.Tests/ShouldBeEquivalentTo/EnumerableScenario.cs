@@ -124,6 +124,46 @@ public class EnumerableScenario
             subject.ShouldBeEquivalentTo(expected, new EquivalencyOptions { IgnoreOrder = true }));
     }
 
+    [Fact]
+    public void ShouldDetectListMutationDuringEquivalencyComparison()
+    {
+        var actual = new List<int> { 1, 2 };
+        var expected = new List<int> { 1, 9 };
+        var calls = 0;
+        var options = new EquivalencyOptions().UseEquality<int>((e, a) =>
+        {
+            if (++calls == 1)
+            {
+                actual.RemoveAt(1);
+                expected.RemoveAt(1);
+            }
+
+            return e == a;
+        });
+
+        Should.Throw<InvalidOperationException>(() => actual.ShouldBeEquivalentTo(expected, options));
+    }
+
+    [Fact]
+    public void ShouldKeepConsistentResultsForMutatingStructGetterOnColdAndWarmShapes()
+    {
+        // Both cold (reflection) and warm (compiled) accesses must read/mutate the same boxed struct instance.
+        for (var i = 0; i < 4; i++)
+        {
+            new StatefulStruct().ShouldBeEquivalentTo(new StatefulStruct());
+            new StatefulStruct().ShouldBeEquivalentTo(new { Next = (int?)1, Current = 1 });
+        }
+    }
+
+    private struct StatefulStruct
+    {
+        private int _reads;
+
+        public int? Next => ++_reads;
+
+        public int Current => _reads;
+    }
+
     private readonly record struct InnerRecordStruct(int A, string B, bool C);
 
     private readonly record struct OuterRecordStruct(int Id, InnerRecordStruct Inner);

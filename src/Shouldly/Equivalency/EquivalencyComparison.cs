@@ -659,28 +659,35 @@ internal sealed class EquivalencyComparison
         var expectedElements = shape.GetElements(expected);
         IList actualList;
         IList expectedList;
+        bool ownedLists;
         if (IsZeroBasedList(actualElements, out var directActual) && IsZeroBasedList(expectedElements, out var directExpected))
         {
             actualList = directActual;
             expectedList = directExpected;
+            ownedLists = false;
         }
         else
         {
             expectedList = expectedElements.Cast<object?>().ToList();
             actualList = actualElements.Cast<object?>().ToList();
+            ownedLists = true;
         }
 
-        if (actualList.Count != expectedList.Count)
+        var count = actualList.Count;
+        if (count != expectedList.Count)
         {
-            AddDifference(EquivalencyDifferenceKind.ValueMismatch, SnapshotPathCount(), expectedList.Count, actualList.Count);
+            AddDifference(EquivalencyDifferenceKind.ValueMismatch, SnapshotPathCount(), expectedList.Count, count);
             return;
         }
 
         var before = _differences.Count;
         var allPlain = !_isTrial;
         List<int>? differingItems = null;
-        for (var i = 0; i < actualList.Count && !_trialFailed; i++)
+        for (var i = 0; i < count && !_trialFailed; i++)
         {
+            if (!ownedLists && (actualList.Count != count || expectedList.Count != count))
+                throw new InvalidOperationException("Collection was modified during equivalency comparison.");
+
             var actualItem = actualList[i];
             var expectedItem = expectedList[i];
             var beforeItem = _differences.Count;
@@ -701,8 +708,11 @@ internal sealed class EquivalencyComparison
             }
         }
 
+        if (!_trialFailed && !ownedLists && (actualList.Count != count || expectedList.Count != count))
+            throw new InvalidOperationException("Collection was modified during equivalency comparison.");
+
         if (allPlain && differingItems is not null)
-            FoldItems(actualList, expectedList, differingItems, before);
+            FoldItems(actualList, expectedList, ownedLists, differingItems, before);
     }
 
     private static bool IsZeroBasedList(IEnumerable elements, [NotNullWhen(true)] out IList? list)
@@ -723,7 +733,7 @@ internal sealed class EquivalencyComparison
     /// each. They are still listed when none of them is among the items a message shows of a sequence, or when the two
     /// sides of one that is read the same: only a listed item says how they differ.
     /// </summary>
-    private void FoldItems(IList actual, IList expected, List<int> differingItems, int before)
+    private void FoldItems(IList actual, IList expected, bool ownedLists, List<int> differingItems, int before)
     {
         if (differingItems.Count <= ShouldlyConfiguration.MaxEquivalencyDifferencesInMessages ||
             differingItems[0] >= ShouldlyConfiguration.MaxEnumerableItemsInMessages)
@@ -736,8 +746,8 @@ internal sealed class EquivalencyComparison
                 return;
         }
 
-        var actualCopy = actual as List<object?> ?? ToObjectList(actual);
-        var expectedCopy = expected as List<object?> ?? ToObjectList(expected);
+        var actualCopy = ownedLists ? (List<object?>)actual : ToObjectList(actual);
+        var expectedCopy = ownedLists ? (List<object?>)expected : ToObjectList(expected);
         _differences.RemoveRange(before, _differences.Count - before);
         _differences.Add(new(EquivalencyDifferenceKind.ItemsMismatch, SnapshotPath(), expectedCopy, actualCopy, differingItems: differingItems));
     }

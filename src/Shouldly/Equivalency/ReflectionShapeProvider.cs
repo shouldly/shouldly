@@ -547,7 +547,9 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             try
             {
                 var param = Expression.Parameter(typeof(object), "instance");
-                var typed = Expression.Convert(param, declaringType);
+                var typed = declaringType.IsValueType
+                    ? Expression.Unbox(param, declaringType)
+                    : Expression.Convert(param, declaringType);
                 Expression access = member is PropertyInfo prop
                     ? Expression.Property(typed, prop)
                     : Expression.Field(typed, (FieldInfo)member);
@@ -573,7 +575,9 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
             try
             {
                 var param = Expression.Parameter(typeof(object), "instance");
-                var typed = Expression.Convert(param, declaringType);
+                var typed = declaringType.IsValueType
+                    ? Expression.Unbox(param, declaringType)
+                    : Expression.Convert(param, declaringType);
                 Expression access = member is PropertyInfo prop
                     ? Expression.Property(typed, prop)
                     : Expression.Field(typed, (FieldInfo)member);
