@@ -3,7 +3,7 @@
   <PropertyGroup>
     <LangVersion>15</LangVersion>
     <Nullable>enable</Nullable>
-    <Version>5.0.0-preview.4</Version>
+    <Version>5.0.0-preview.5</Version>
     <AnalysisLevel>5</AnalysisLevel>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>enable</ImplicitUsings>
