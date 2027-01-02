@@ -3,7 +3,7 @@ subject [Microsoft.Win32.SafeHandles.SafeFileHandle]
 
     Cannot compare members of
 Microsoft.Win32.SafeHandles.SafeFileHandle
-    because its contents are not exposed through public properties; compare a derived value or register an equality rule with ShouldlyConfiguration.UseEquality
+    because its contents are not exposed through public properties; compare a derived value, or register an equality rule with EquivalencyOptions.UseEquality, or with ShouldlyConfiguration.UseEquality for every assertion
 
 Additional Info:
     Some additional context

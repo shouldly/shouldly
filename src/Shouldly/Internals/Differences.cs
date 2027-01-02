@@ -68,6 +68,24 @@ sealed class Differences
     /// </summary>
     public UnpairedItems? Unpaired => _unpaired.Get(this, static d => d.FindUnpaired());
 
+    /// <summary>
+    /// Whether two sequences compared in order hold the same items, only in another order. False when either is
+    /// longer than a message shows, since not all of its items are known.
+    /// </summary>
+    public bool OnlyOrderDiffers()
+    {
+        if (InOrder is not { FirstIsPair: true, CutShort: false })
+            return false;
+
+        var actual = Equality.ItemsOf(Actual!, Expected!)!.ReadForMessage(out _);
+        var expected = Equality.ItemsOf(Expected!, Actual!)!.ReadForMessage(out _);
+        if (actual.Count != expected.Count)
+            return false;
+
+        var (onlyInActual, onlyInExpected) = UnorderedCollection.Unpaired(actual, expected, WholeItemsEqual);
+        return onlyInActual.Count == 0 && onlyInExpected.Count == 0;
+    }
+
     private EqualityStep? FindStep()
     {
         if (NullEquivalence.IsNull(Actual) || NullEquivalence.IsNull(Expected) || Equality.ComparesValuesItself)
@@ -153,8 +171,15 @@ sealed class Differences
     // the top level is. A caller-supplied comparer is left to decide for itself. A default ImmutableArray<T> can't be
     // read, so the comparison treats it as null (#1406). Dictionaries and sets aren't compared in order, so a part of
     // each can't stand for the whole.
-    private bool ItemsEqual(object? actual, object? expected)
+    private bool ItemsEqual(object? actual, object? expected) => ItemsEqual(actual, expected, out _);
+
+    // Two nested sequences that are the same as far as a message shows aren't known to be equal.
+    private bool WholeItemsEqual(object? actual, object? expected) =>
+        ItemsEqual(actual, expected, out var cutShort) && !cutShort;
+
+    private bool ItemsEqual(object? actual, object? expected, out bool cutShort)
     {
+        cutShort = false;
         if (!Equality.ComparesElementsItself
             && actual is not null
             && expected is not null
@@ -167,7 +192,8 @@ sealed class Differences
         {
             var actualRead = EqualityStep.ItemsOf(actual, expected)!.ReadForMessage(out var actualTruncated);
             var expectedRead = EqualityStep.ItemsOf(expected, actual)!.ReadForMessage(out var expectedTruncated);
-            if (actualTruncated || expectedTruncated)
+            cutShort = actualTruncated || expectedTruncated;
+            if (cutShort)
                 return Equality<List<object?>>.Default.Equal(actualRead, expectedRead);
         }
 

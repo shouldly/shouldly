@@ -361,7 +361,7 @@ episodes
 ```
 <!-- endInclude -->
 
-When the two items there read the same, the line goes on to say [why they are unequal](#when-both-values-read-the-same), wherever in the enumerable they are: `first difference at index 0: at Lines, they are different instances, …`.
+When the two items there read the same, the line goes on to say [why they are unequal](#when-both-values-read-the-same), wherever in the enumerable they are: `first difference at index 0: at Lines, they are different instances, …`. When the message shows both enumerables whole and each item can be paired with an equal one in the other, it says that instead: `first difference at index 0: the items are the same, in another order`.
 
 A message shows at most [`MaxEnumerableItemsInMessages`](../configuration.md#maxenumerableitemsinmessages) items. When the first difference is further on than that, the `difference` section would have nothing to mark, so the message leaves it out and says `the first difference is after the 1000 items shown`.
 

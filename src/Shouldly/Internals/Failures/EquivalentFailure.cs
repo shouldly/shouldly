@@ -109,7 +109,7 @@ sealed class EquivalentFailure([CallerMemberName] string name = "") : Failure(na
             $"""
                  Cannot compare members of
              {difference.Detail}
-                 because its contents are not exposed through public properties; compare a derived value or register an equality rule with ShouldlyConfiguration.UseEquality
+                 because its contents are not exposed through public properties; compare a derived value, or register an equality rule with EquivalencyOptions.UseEquality, or with ShouldlyConfiguration.UseEquality for every assertion
              """,
 
         // The values aren't shown: a value that nests without end can have a ToString that never ends either.
