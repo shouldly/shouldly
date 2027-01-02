@@ -110,6 +110,24 @@ public class JsonScenario
             Element("""{"x":1,"x":2}""").ShouldBeEquivalentTo(Node("""{"x":1}""")));
     }
 
+    [Fact]
+    public void LargeJsonReportsDifferenceByPathAndTruncatesText()
+    {
+        JsonArray MakeArray(int lastValue)
+        {
+            var array = new JsonArray();
+            for (var i = 0; i < 3000; i++)
+                array.Add(new JsonObject { ["v"] = i == 2999 ? lastValue : i });
+            return array;
+        }
+
+        var message = Should.Throw<ShouldAssertException>(() => MakeArray(1).ShouldBeEquivalentTo(MakeArray(2))).Message;
+
+        message.ShouldContain("$[2999].v should be 2 but was 1");
+        message.ShouldContain("see ShouldlyConfiguration.MaxStringLengthInMessages)");
+        message.Length.ShouldBeLessThan(5000);
+    }
+
     private class Message
     {
         public int Id { get; set; }

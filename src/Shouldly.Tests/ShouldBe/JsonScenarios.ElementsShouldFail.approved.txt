@@ -3,6 +3,8 @@ Element("""{"name":"Alice"}""")
 {"name":"Bob"}
     but was
 {"name":"Alice"}
+    difference
+$.name should be "Bob" but was "Alice"
 
 Additional Info:
     Some additional context

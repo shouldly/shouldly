@@ -238,4 +238,19 @@ public class ScopedEqualityRuleScenarios
         new { Payload = new JValue("a") }.ShouldBeEquivalentTo(new { Payload = new JValue("A") });
         Should.Throw<ShouldAssertException>(() => new JValue("a").ShouldBe(new JValue("b")));
     }
+
+    [Fact]
+    public void UseEqualityForJTokenFormatsTokensAsJsonText()
+    {
+        using var _ = EqualityRules.RestoreAfterwards();
+        ShouldlyConfiguration.UseEquality<JToken>(JToken.DeepEquals);
+
+        var message = Should.Throw<ShouldAssertException>(() =>
+            JToken.Parse("""{"a":1}""").ShouldBeEquivalentTo(JToken.Parse("""{"b":1}"""))).Message;
+
+        message.ShouldContain("""{"b":1}""");
+        message.ShouldContain("""{"a":1}""");
+        message.ShouldContain("the equality rule for JToken says they are not equal");
+        message.ShouldNotContain("[[[] (1)]]");
+    }
 }

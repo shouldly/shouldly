@@ -8,6 +8,8 @@ subject [Shouldly.Tests.ShouldBeEquivalentTo.JsonScenario+Message]
 {"id":2}
     but was
 {"id":1}
+    difference
+$.id should be 2 but was 1
 
 at path:
 subject [Shouldly.Tests.ShouldBeEquivalentTo.JsonScenario+Message]
@@ -17,6 +19,8 @@ subject [Shouldly.Tests.ShouldBeEquivalentTo.JsonScenario+Message]
 {"tags":["b"]}
     but was
 {"tags":["a"]}
+    difference
+$.tags[0] should be "b" but was "a"
 
 Additional Info:
     Some additional context

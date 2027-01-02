@@ -91,6 +91,35 @@ public class NewtonsoftJsonScenarios
         Should.Throw<ShouldAssertException>(() => ((object)new JValue(1)).ShouldBe(TokenOfAnotherCopy()));
     }
 
+    [Fact]
+    public void FailureMessageShowsTokensAsJsonText()
+    {
+        var actual = JToken.Parse("""{"a":1}""");
+        var expected = JToken.Parse("""{"b":1}""");
+
+        var shouldBeMessage = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+        shouldBeMessage.ShouldContain("""{"b":1}""");
+        shouldBeMessage.ShouldContain("""{"a":1}""");
+        shouldBeMessage.ShouldNotContain("[[[] (1)]]");
+
+        var equivMessage = Should.Throw<ShouldAssertException>(() => actual.ShouldBeEquivalentTo(expected)).Message;
+        equivMessage.ShouldContain("""{"b":1}""");
+        equivMessage.ShouldContain("""{"a":1}""");
+        equivMessage.ShouldNotContain("[[[] (1)]]");
+    }
+
+    [Fact]
+    public void LargeTokenFailureMessageIsTruncated()
+    {
+        var actual = new JArray(Enumerable.Range(0, 500).Select(i => new JObject { ["v"] = i }));
+        var expected = new JArray(Enumerable.Range(0, 500).Select(i => new JObject { ["v"] = i + 1 }));
+
+        var message = Should.Throw<ShouldAssertException>(() => actual.ShouldBe(expected)).Message;
+        message.ShouldContain("(truncated to 1000 of ");
+        message.ShouldContain("see ShouldlyConfiguration.MaxStringLengthInMessages)");
+        message.Length.ShouldBeLessThan(5000);
+    }
+
     private static object TokenOfAnotherCopy() => Activator.CreateInstance(AnotherCopy)!;
 
     private static readonly Type AnotherCopy = AssemblyBuilder.DefineDynamicAssembly(new("Merged"), AssemblyBuilderAccess.Run)

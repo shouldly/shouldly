@@ -75,16 +75,15 @@ sealed class Differences
 
         var usesOwnRules = !Equality.UsesCustomComparer && !Equality.IgnoresOrder && Equality.Case is null && Equality.Tolerance is null;
         var step = usesOwnRules ? EqualityStep.ByRule(Expected, Actual) : null;
-        return step is { Kind: not EqualityStepKind.Json }
-            ? step
-            : EqualityStep.Structural(Expected, Actual);
+        return step ?? EqualityStep.Structural(Expected, Actual);
     }
 
     // Whether the check could have walked the two: a string or a JSON value is never walked against a collection
-    // of another kind, and a union is compared as what it holds.
+    // of another kind, two JSON values are compared as JSON rather than as collections, and a union is compared as what it holds.
     private bool CouldBeWalked =>
         Actual is not null && Expected is not null &&
         !(Actual is string && Expected is string) &&
+        !(JsonValues.IsJson(CapturedSequence.Original(Actual)) && JsonValues.IsJson(CapturedSequence.Original(Expected))) &&
         !Equality.ComparesWhatUnionsHold(Actual, Expected) &&
         !EqualityStep.AreDifferentKindsOfValue(Expected, Actual);
 
