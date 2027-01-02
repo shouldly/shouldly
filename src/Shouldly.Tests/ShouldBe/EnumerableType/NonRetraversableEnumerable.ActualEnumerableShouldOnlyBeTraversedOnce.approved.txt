@@ -5,3 +5,4 @@ CreateTestEnumerable()
 [1, 2, 3]
     difference
 [*1*, 2, *3*]
+    the items are the same, in another order

@@ -79,7 +79,11 @@ abstract class Equality
     /// enumerates its values does (issue #1537).
     /// </summary>
     public IEnumerable? ItemsOf(object value, object other) =>
-        (ComparesEntriesOf(value, other) ? null : Elements?.TypedItemsOf(value)) ?? EqualityStep.ItemsOf(value, other);
+        ComparesEntriesOf(value, other)
+            ? EqualityStep.ItemsOf(value, other)
+            : Elements?.TypedItemsOf(value)
+              ?? SelfEnumerable.ItemsOf(value)
+              ?? EqualityStep.ItemsOf(value, other);
 
     /// <summary>
     /// Whether two sequences are compared by their entries, whatever elements this compares: they are both
@@ -372,6 +376,16 @@ abstract class Equality
                     EqualityStep.ByRule(expected, actual) is { } ruled)
                     return ruled.Verdict;
 
+                if (ReferenceEquals(elements, Equality<T>.Default) &&
+                    SelfEnumerable.EitherEnumeratesItsOwnKind(expected, actual) &&
+                    EqualityStep.ByRule(expected, actual) is null)
+                    return SelfEnumerable.Equal(
+                        expected,
+                        actual,
+                        SelfEnumerable.ItemsOf(expected) ?? EqualityStep.ItemsOf(expected, actual)!,
+                        SelfEnumerable.ItemsOf(actual) ?? EqualityStep.ItemsOf(actual, expected)!,
+                        ignoreOrder: true);
+
                 anyOrder = true;
             }
             else if (ReferenceEquals(elements, Equality<T>.Default))
@@ -383,6 +397,12 @@ abstract class Equality
                     return step.Verdict;
                 if (step.Kind == EqualityStepKind.String)
                     return string.Equals((string)(object)expected, (string)(object)actual);
+                if (step.Kind == EqualityStepKind.SelfEnumerable)
+                    return SelfEnumerable.Equal(
+                        expected,
+                        actual,
+                        step.ExpectedItems!,
+                        step.ActualItems!);
                 if (step.Kind is not (EqualityStepKind.Sequence or EqualityStepKind.UnorderedCollection))
                     return Equality<object?>.Default.Equal(CapturedSequence.Original(actual), CapturedSequence.Original(expected));
 

@@ -90,13 +90,26 @@ readonly struct EqualityStep
         // Anything it can enumerate, a Memory<T> included. Multidimensional arrays must match in rank and
         // dimension lengths instead of flattening, and the order an inherently unordered dictionary or set
         // enumerates in isn't part of its value (#1430).
-        if (ItemsOf(expected, actual) is { } expectedItems && ItemsOf(actual, expected) is { } actualItems)
+        var expectedItems = SelfEnumerable.ItemsOf(expected) ?? ItemsOf(expected, actual);
+        var actualItems = SelfEnumerable.ItemsOf(actual) ?? ItemsOf(actual, expected);
+        if (expectedItems is not null && actualItems is not null)
         {
             if (!HaveSameArrayShape(expected, actual))
                 return new(EqualityStepKind.ArrayShapeMismatch);
 
+            var ignoresOrder = UnorderedCollection.IgnoresOrder(actual, expected);
+
+            // A type that enumerates its own kind, such as a tree node enumerating its children, is compared by the
+            // values themselves as well as by their items, so that two nodes with the same children but different
+            // state don't pass as equal.
+            if (!ignoresOrder && SelfEnumerable.EitherEnumeratesItsOwnKind(expected, actual))
+                return new(
+                    EqualityStepKind.SelfEnumerable,
+                    expectedItems: expectedItems,
+                    actualItems: actualItems);
+
             return new(
-                UnorderedCollection.IgnoresOrder(actual, expected) ? EqualityStepKind.UnorderedCollection : EqualityStepKind.Sequence,
+                ignoresOrder ? EqualityStepKind.UnorderedCollection : EqualityStepKind.Sequence,
                 expectedItems: expectedItems,
                 actualItems: actualItems);
         }
@@ -181,6 +194,12 @@ enum EqualityStepKind
 
     /// <summary>Two collections at least one of which is a dictionary or a set: items matched in any order.</summary>
     UnorderedCollection,
+
+    /// <summary>
+    /// A value whose type enumerates its own kind: its own equality and its items are both compared, so a tree node
+    /// isn't equal to another by its children alone.
+    /// </summary>
+    SelfEnumerable,
 
     /// <summary>Two sequences: items compared in order.</summary>
     Sequence,

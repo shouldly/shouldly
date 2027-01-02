@@ -5,6 +5,7 @@ new List<int> { 1, 3, 2 }
 [1, 3, 2]
     difference
 [1, *3*, *2*]
+    the items are the same, in another order
 
 Additional Info:
     Some additional context
