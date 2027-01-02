@@ -23,8 +23,7 @@ static class ExplanationWording
 
     private const string ByCustomComparer = "the custom comparer says they are not equal";
 
-    // Why the two items at the first difference are unequal says nothing when each is found elsewhere in the other.
-    private const string ByOrder = "the items are the same, in another order";
+    private const string ItemsInAnotherOrder = "the items are the same, in another order";
 
     /// <summary>
     /// The line that explains a failed comparison, or null when the message already shows why it failed.
@@ -95,7 +94,12 @@ static class ExplanationWording
                     : null;
 
             case EqualityStepKind.Sequence:
-                return differences.InOrder is { } inOrder ? InSequences(inOrder, differences) : null;
+                return SameItemsInAnotherOrder(differences)
+                    ? ItemsInAnotherOrder
+                    : differences.InOrder is { } inOrder ? InSequences(inOrder, differences.Equality) : null;
+
+            case EqualityStepKind.SelfEnumerable:
+                return InSelfEnumerable(differences, depth: 0);
 
             case EqualityStepKind.ArrayShapeMismatch:
                 return (actual is Array && expected is Array || ReadTheSame(actual, expected)) &&
@@ -110,7 +114,7 @@ static class ExplanationWording
         }
     }
 
-    private static string? InSequences(SequenceDifference found, Differences differences)
+    private static string? InSequences(SequenceDifference found, Equality comparison)
     {
         if (found.FirstIndex is not { } index)
         {
@@ -122,16 +126,43 @@ static class ExplanationWording
         var where = $"first difference at index {index}";
         if (found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected))
         {
-            if (differences.OnlyOrderDiffers())
-                return $"{where}: {ByOrder}";
-
-            var finding = differences.Equality.ComparesElementsItself
+            var finding = comparison.ComparesElementsItself
                 ? new(ByCustomComparer)
                 : ByShouldlyEquality(found.FirstActual, found.FirstExpected, depth: 1);
             return finding is null ? where : $"{where}: {finding.Render()}";
         }
 
         return index >= FirstIndexWorthStating ? where : null;
+    }
+
+    private static bool SameItemsInAnotherOrder(Differences differences) =>
+        differences.Equality is { IgnoresOrder: false, UsesCustomComparer: false, Case: null, Tolerance: null } &&
+        differences.Unpaired is { ActualCutShort: false, ExpectedCutShort: false, OnlyInActual.Count: 0, OnlyInExpected.Count: 0 };
+
+    // A value that enumerates its own kind is told apart by its own equality when that fails, and otherwise by its
+    // items, as a sequence is.
+    private static string? InSelfEnumerable(Differences differences, int depth)
+    {
+        var (actual, expected) = (differences.Actual!, differences.Expected!);
+        var originalActual = CapturedSequence.Original(actual);
+        var originalExpected = CapturedSequence.Original(expected);
+
+        if (!EqualityComparer<object?>.OwnEquality(originalExpected, originalActual))
+            return $"but {ByTheirOwnEquality(originalActual, originalExpected, depth).Render()}";
+
+        if (differences.InOrder is not { FirstIndex: { } index } found)
+            return null;
+
+        var where = $"first difference at index {index}";
+        if (found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected))
+        {
+            var finding = ByShouldlyEquality(found.FirstActual, found.FirstExpected, depth + 1);
+            return finding is null ? where : $"{where}: {finding.Render()}";
+        }
+
+        return found.FirstIsPair
+            ? $"{where}: {Differ(found.FirstActual, found.FirstExpected)}"
+            : where;
     }
 
     /// <summary>
@@ -170,14 +201,12 @@ static class ExplanationWording
 
             case EqualityStepKind.Sequence:
             {
+                if (SameItemsInAnotherOrder(differences))
+                    return new(ItemsInAnotherOrder);
                 if (differences.InOrder is not { FirstIndex: { } index } found)
                     return null;
 
-                var readTheSame = found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected);
-                if (readTheSame && differences.OnlyOrderDiffers())
-                    return new(ByOrder);
-
-                var finding = readTheSame
+                var finding = found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected)
                     ? ByShouldlyEquality(found.FirstActual, found.FirstExpected, depth + 1)
                     : null;
                 return (finding ?? new("they differ")).Under($"[{index}]");
@@ -187,6 +216,28 @@ static class ExplanationWording
                 return actual is Array actualArray && expected is Array expectedArray
                     ? new($"their array dimensions differ (expected {ArrayDimensions(expectedArray)}, actual {ArrayDimensions(actualArray)})")
                     : ByTheirOwnEquality(actual, expected, depth);
+
+            // A value whose type enumerates its own kind is told apart by its own equality when that fails, and
+            // otherwise by its items, as a sequence is.
+            case EqualityStepKind.SelfEnumerable:
+            {
+                var originalActual = CapturedSequence.Original(actual);
+                var originalExpected = CapturedSequence.Original(expected);
+                if (!EqualityComparer<object?>.OwnEquality(originalExpected, originalActual))
+                    return ByTheirOwnEquality(originalActual, originalExpected, depth);
+                if (differences.InOrder is not { FirstIndex: { } index } found)
+                    return null;
+
+                var finding = found.FirstIsPair && ReadTheSame(found.FirstActual, found.FirstExpected)
+                    ? ByShouldlyEquality(found.FirstActual, found.FirstExpected, depth + 1)
+                    : null;
+                if (finding is not null)
+                    return finding.Under($"[{index}]");
+
+                return (found.FirstIsPair
+                    ? new Finding(Differ(found.FirstActual, found.FirstExpected))
+                    : new Finding("they differ")).Under($"[{index}]");
+            }
 
             // A key/value pair or a tuple is compared item by item, each by Shouldly's equality.
             case EqualityStepKind.Tuple when Tuples.TryFindUnequalComponent(expected, actual, Equality<object?>.Default.Comparer, out var name, out var expectedComponent, out var actualComponent):
@@ -273,13 +324,14 @@ static class ExplanationWording
     private static Finding? InMembers(object actual, object expected, int depth)
     {
         if (depth >= MaxDepth ||
-            EquivalencyShapes.TryGetShape(expected.GetType()) is not { Kind: EquivalencyNodeKind.Complex } expectedShape ||
-            EquivalencyShapes.TryGetShape(actual.GetType()) is not { Kind: EquivalencyNodeKind.Complex } actualShape)
+            EquivalencyShapes.TryGetShape(expected.GetType()) is not { } expectedShape ||
+            EquivalencyShapes.TryGetShape(actual.GetType()) is not { } actualShape ||
+            expectedShape.Kind != EquivalencyNodeKind.Complex && !expectedShape.IsRecord)
             return null;
 
         try
         {
-            foreach (var expectedMember in expectedShape.Members)
+            foreach (var expectedMember in expectedShape.AllMembers)
             {
                 if (actualShape.FindMember(expectedMember.Name) is not { } actualMember)
                     continue;

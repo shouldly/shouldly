@@ -5,3 +5,4 @@ new[] { 3, 2, 1 }
 [3, 2, 1]
     difference
 [*3*, 2, *1*]
+    the items are the same, in another order

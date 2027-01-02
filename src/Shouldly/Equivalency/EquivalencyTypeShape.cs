@@ -40,6 +40,11 @@ internal abstract class EquivalencyTypeShape
     public abstract IReadOnlyList<EquivalencyMemberShape> Members { get; }
 
     /// <summary>
+    /// Every public instance member of the type, including those of a collection beyond its items.
+    /// </summary>
+    public virtual IReadOnlyList<EquivalencyMemberShape> AllMembers => Members;
+
+    /// <summary>
     /// Whether <see cref="FindMember"/> can tell. A provider with a closed set of shapes may know how a collection holds
     /// its items and nothing of its members.
     /// </summary>

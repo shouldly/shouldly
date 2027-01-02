@@ -348,6 +348,8 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
 
         public override IReadOnlyList<EquivalencyMemberShape> Members => _members;
 
+        public override IReadOnlyList<EquivalencyMemberShape> AllMembers => _allMembers;
+
         public override Type? ElementType { get; }
 
         public override Type? KeyType { get; }
