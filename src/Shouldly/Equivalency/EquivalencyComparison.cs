@@ -62,6 +62,10 @@ internal sealed class EquivalencyComparison
     // it does without, unless it is there to say where a shape was missing or the stack ran out (see IsEquivalent).
     private readonly bool _tracksPaths;
 
+    // Where the values being compared are in the paths to ignore, or null where no path leads. Items, and the keys and
+    // values of a dictionary, are where their collection is.
+    private IgnoredPaths? _ignored;
+
     // Whether two values couldn't be compared for want of a shape.
     private bool _lacksShape;
 
@@ -83,6 +87,7 @@ internal sealed class EquivalencyComparison
         _activeValues = [];
         _missing = new();
         _tracksPaths = true;
+        _ignored = IgnoredPaths.From(options.MembersToIgnore);
     }
 
     private EquivalencyComparison(EquivalencyComparison parent, bool tracksPaths)
@@ -92,6 +97,7 @@ internal sealed class EquivalencyComparison
         _activePairs = parent._activePairs;
         _activeValues = parent._activeValues;
         _missing = parent._missing;
+        _ignored = parent._ignored;
         _isTrial = true;
         _tracksPaths = tracksPaths;
     }
@@ -242,7 +248,7 @@ internal sealed class EquivalencyComparison
         VisitedPair pair = default;
         if (tracked)
         {
-            pair = new(actual, expected);
+            pair = new(actual, expected, _ignored);
 
             // An in-progress ancestor pair reappearing is a cycle: treat it as equivalent (already
             // being compared). A pair already recorded in _visitedPairs was fully compared earlier in
@@ -256,7 +262,7 @@ internal sealed class EquivalencyComparison
         var isValue = actual is ValueType && expected is ValueType;
         if (isValue)
         {
-            pair = new(actual, expected);
+            pair = new(actual, expected, _ignored);
             if (IsRepeatedValue(pair, declared.ByAValue))
                 return;
 
@@ -472,10 +478,11 @@ internal sealed class EquivalencyComparison
             return true; // There are members to compare, even if they can't be.
 
         var comparedAny = false;
+        var ignored = _ignored;
         for (var i = 0; i < shape.Members.Count; i++)
         {
             var member = shape.Members[i];
-            if (_options.MembersToIgnore.Contains(member.Name))
+            if (_options.MembersToIgnore.Contains(member.Name) || ignored?.Below(member.Name) is { IsEnd: true })
                 continue;
 
             comparedAny = true;
@@ -491,7 +498,9 @@ internal sealed class EquivalencyComparison
             }
             else if (TryReadMembers(actualMember, actual, member, expected, memberStep, out var actualValue, out var expectedValue))
             {
+                _ignored = ignored?.Below(member.Name);
                 CompareNodes(actualValue, expectedValue, new(actualMember.DeclaredType, member.DeclaredType, byAValue: actual is ValueType && expected is ValueType), memberStep);
+                _ignored = ignored;
             }
 
             if (_trialFailed)
@@ -1381,22 +1390,26 @@ internal sealed class EquivalencyComparison
         private readonly object _actual;
         private readonly object _expected;
 
-        public VisitedPair(object actual, object expected)
+        // What was left out of the two depends on where they are in the paths to ignore.
+        private readonly IgnoredPaths? _ignored;
+
+        public VisitedPair(object actual, object expected, IgnoredPaths? ignored)
         {
             _actual = actual;
             _expected = expected;
+            _ignored = ignored;
         }
 
         public bool HasSameTypesAs(VisitedPair other) =>
             _expected.GetType() == other._expected.GetType() && _actual.GetType() == other._actual.GetType();
 
         public bool HasSameBitsAs(VisitedPair other) =>
-            BoxedBits.Same(_expected, other._expected) && BoxedBits.Same(_actual, other._actual);
+            _ignored == other._ignored && BoxedBits.Same(_expected, other._expected) && BoxedBits.Same(_actual, other._actual);
 
         public bool IsOneValueTwice => BoxedBits.Same(_expected, _actual);
 
         public bool Equals(VisitedPair other) =>
-            ReferenceEquals(_actual, other._actual) && ReferenceEquals(_expected, other._expected);
+            ReferenceEquals(_actual, other._actual) && ReferenceEquals(_expected, other._expected) && _ignored == other._ignored;
 
         public override bool Equals(object? obj) =>
             obj is VisitedPair other && Equals(other);
