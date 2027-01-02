@@ -449,14 +449,14 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
         public override object? GetValue(object instance)
         {
             if (_compiledGetter is { } getter)
-                return getter(instance);
+                return InvokeCompiled(getter, instance);
 
             if (!_getterCompiled && ++_accessCount >= 2)
             {
                 _getterCompiled = true;
                 _compiledGetter = TryCompileGetter(_member);
                 if (_compiledGetter is { } compiled)
-                    return compiled(instance);
+                    return InvokeCompiled(compiled, instance);
             }
 
             return _member switch
@@ -464,6 +464,19 @@ internal sealed class ReflectionShapeProvider : IEquivalencyShapeProvider
                 PropertyInfo property => property.GetValue(instance),
                 _ => ((FieldInfo)_member).GetValue(instance),
             };
+        }
+
+        private static object? InvokeCompiled(Func<object, object?> getter, object instance)
+        {
+            try
+            {
+                return getter(instance);
+            }
+            catch (TargetInvocationException ex)
+            {
+                // Match PropertyInfo.GetValue's one-layer wrapper so TryReadMember unwraps back to the getter's own exception.
+                throw new TargetInvocationException(ex);
+            }
         }
 
         public override bool TryCompareSameType(

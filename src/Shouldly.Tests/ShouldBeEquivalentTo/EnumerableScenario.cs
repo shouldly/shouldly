@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Shouldly.Tests.ShouldBeEquivalentTo;
 
 public class EnumerableScenario
@@ -153,6 +155,25 @@ public class EnumerableScenario
             new StatefulStruct().ShouldBeEquivalentTo(new StatefulStruct());
             new StatefulStruct().ShouldBeEquivalentTo(new { Next = (int?)1, Current = 1 });
         }
+    }
+
+    [Fact]
+    public void ShouldPreserveTargetInvocationExceptionThrownByGetterOnColdAndWarmShapes()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            var ex = Should.Throw<ShouldAssertException>(() =>
+                new ThrowingTargetInvocation().ShouldBeEquivalentTo(new ThrowingTargetInvocation()));
+            var aggregate = ex.InnerException.ShouldBeOfType<AggregateException>();
+            aggregate.InnerExceptions.Count.ShouldBe(2);
+            aggregate.InnerExceptions[0].ShouldBeOfType<TargetInvocationException>();
+            aggregate.InnerExceptions[1].ShouldBeOfType<TargetInvocationException>();
+        }
+    }
+
+    private sealed class ThrowingTargetInvocation
+    {
+        public int? Value => throw new TargetInvocationException(new InvalidOperationException("inner"));
     }
 
     private struct StatefulStruct
