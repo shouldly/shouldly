@@ -6,16 +6,16 @@ namespace Shouldly.Internals.Failures;
 /// </summary>
 readonly struct CaseNearMiss
 {
-    private CaseNearMiss(int index, string text)
+    private CaseNearMiss(int? index, string text)
     {
         Index = index;
         Text = text;
     }
 
-    /// <summary>Where the match starts in the actual string.</summary>
-    public int Index { get; }
+    /// <summary>Where the match starts in the actual string or sequence, or null for an unordered collection.</summary>
+    public int? Index { get; }
 
-    /// <summary>The match, as the actual string has it.</summary>
+    /// <summary>The match, as the actual string or sequence has it.</summary>
     public string Text { get; }
 
     /// <summary>
@@ -27,6 +27,56 @@ readonly struct CaseNearMiss
         actual.IndexOf(expected, StringComparison.OrdinalIgnoreCase) is >= 0 and var index
             ? new CaseNearMiss(index, actual.Substring(index, expected.Length))
             : null;
+
+    /// <summary>
+    /// The first element of <paramref name="actual"/> equal to <paramref name="expected"/> when case is ignored, for a
+    /// containment assertion that failed. Null when <paramref name="expected"/> is not a string or no element matches.
+    /// </summary>
+    public static CaseNearMiss? In<T>(IEnumerable<T> actual, T expected)
+    {
+        if (expected is not string expectedString)
+            return null;
+
+        var unordered = IsUnordered(actual);
+        var index = 0;
+        foreach (var item in actual)
+        {
+            if (item is string actualString && string.Equals(actualString, expectedString, StringComparison.OrdinalIgnoreCase))
+                return new CaseNearMiss(unordered ? null : index, actualString);
+            index++;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first element of <paramref name="actual"/> equal to <paramref name="expected"/> when case is ignored, for a
+    /// span containment assertion that failed.
+    /// </summary>
+    public static CaseNearMiss? In<T>(ReadOnlySpan<T> actual, T expected)
+    {
+        if (expected is not string expectedString)
+            return null;
+
+        for (var index = 0; index < actual.Length; index++)
+        {
+            if (actual[index] is string actualString && string.Equals(actualString, expectedString, StringComparison.OrdinalIgnoreCase))
+                return new CaseNearMiss(index, actualString);
+        }
+
+        return null;
+    }
+
+    private static bool IsUnordered(object actual)
+    {
+        var original = CapturedSequence.Original(actual);
+        if (UnorderedCollection.IgnoresOrder(original, original))
+            return true;
+
+        var type = original.GetType();
+        return type.IsGenericType &&
+               type.GetGenericTypeDefinition() == typeof(Dictionary<,>.KeyCollection);
+    }
 
     /// <summary>
     /// The start of <paramref name="actual"/> when it starts with <paramref name="expected"/> once case is ignored.
@@ -53,12 +103,13 @@ readonly struct CaseNearMiss
     /// </summary>
     public string Excerpt(string actual, int length)
     {
-        if (Index + Text.Length <= length)
+        var index = Index ?? 0;
+        if (index + Text.Length <= length)
             return actual.Clip(length, "...");
 
         var start = Text.Length >= length
-            ? Index
-            : Math.Max(0, Math.Min(Index + Text.Length / 2 - length / 2, actual.Length - length));
+            ? index
+            : Math.Max(0, Math.Min(index + Text.Length / 2 - length / 2, actual.Length - length));
         var end = Math.Min(actual.Length, start + length);
 
         return (start > 0 ? "..." : "") + actual[start..end] + (end < actual.Length ? "..." : "");
@@ -66,9 +117,15 @@ readonly struct CaseNearMiss
 
     /// <summary>The lines a failure message ends with to point at the match.</summary>
     public string Word() =>
-        $"""
+        Index is { } index
+            ? $"""
 
-             found differing only in case at index {Index}
-         {Text.ToStringAwesomely()}
-         """;
+                   found differing only in case at index {index}
+               {Text.ToStringAwesomely()}
+               """
+            : $"""
+
+                   found differing only in case
+               {Text.ToStringAwesomely()}
+               """;
 }

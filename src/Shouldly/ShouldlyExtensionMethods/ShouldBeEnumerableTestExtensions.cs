@@ -28,7 +28,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         if (!Membership.Contains(actual, expected))
-            throw Fail.ShouldContain.With(expected).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldContain.With(expected, nearMiss: CaseNearMiss.In(actual, expected)).For(actual, customMessage, actualExpression);
     }
 
     /// <summary>
@@ -44,7 +44,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         using var captured = CapturedSequence.Of(actual);
         actual = captured.Items!;
         if (!Membership.Contains(actual, expected, comparer))
-            throw Fail.ShouldContain.With(expected).For(actual, customMessage, actualExpression);
+            throw Fail.ShouldContain.With(expected, nearMiss: CaseNearMiss.In(actual, expected)).For(actual, customMessage, actualExpression);
     }
 
     /// <summary>

@@ -36,7 +36,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!Membership.Contains(actual, expected))
-            throw Fail.ShouldContain.With(expected).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldContain.With(expected, nearMiss: CaseNearMiss.In(actual, expected)).For(actual.ToArray(), customMessage, actualExpression);
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!Membership.Contains(actual, expected))
-            throw Fail.ShouldContain.With(expected).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldContain.With(expected, nearMiss: CaseNearMiss.In(actual, expected)).For(actual.ToArray(), customMessage, actualExpression);
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!Membership.Contains(actual, expected, comparer))
-            throw Fail.ShouldContain.With(expected).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldContain.With(expected, nearMiss: CaseNearMiss.In(actual, expected)).For(actual.ToArray(), customMessage, actualExpression);
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ public static partial class ShouldBeEnumerableTestExtensions
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null)
     {
         if (!Membership.Contains(actual, expected, comparer))
-            throw Fail.ShouldContain.With(expected).For(actual.ToArray(), customMessage, actualExpression);
+            throw Fail.ShouldContain.With(expected, nearMiss: CaseNearMiss.In(actual, expected)).For(actual.ToArray(), customMessage, actualExpression);
     }
 
     /// <summary>
